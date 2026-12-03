@@ -106,7 +106,6 @@ private fun EditableTextSetScreen(
           items(items = values, key = { it }) { value ->
             ReorderableItem(reorderableLazyListState, key = value) { _ ->
               ListItem(
-                headlineContent = { Text(value) },
                 modifier =
                   Modifier.clickable {
                     editingValue = value
@@ -127,6 +126,7 @@ private fun EditableTextSetScreen(
                     )
                   }
                 },
+                content = { Text(value) },
               )
               HorizontalDivider()
             }
