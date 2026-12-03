@@ -24,11 +24,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -158,7 +159,11 @@ private fun ProfilesContent(
 
   menuProfile?.let { profile ->
     ModalBottomSheet(
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      sheetState =
+        rememberBottomSheetState(
+          initialValue = SheetValue.Hidden,
+          enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
       onDismissRequest = { menuProfile = null },
     ) {
       if (profile.imported && profile.type != File) {
