@@ -7,7 +7,7 @@ kaidl = "0.2.0"
 room = "3.0.3"
 ktor = "3.6.2"
 jvmTarget = "21"
-cmp = "1.12.2"
+cmp = "1.13.0"
 koin = "4.2.2"
 
 [libraries]
@@ -25,7 +25,7 @@ jetbrains-compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-too
 jetbrains-compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "cmp" }
 jetbrains-compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "cmp" }
 jetbrains-compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "cmp" }
-jetbrains-compose-material3 = "org.jetbrains.compose.material3:material3:1.11.0-alpha07"
+jetbrains-compose-material3 = "org.jetbrains.compose.material3:material3:1.13.0"
 jetbrains-androidx-lifecycle-viewmodelCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 jetbrains-androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 jetbrains-androidx-lifecycle-viewmodelNavigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
