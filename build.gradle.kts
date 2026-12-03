@@ -28,7 +28,12 @@ allprojects {
   plugins.withType<AndroidBasePlugin>().configureEach {
     extensions.configure<CommonExtension> {
       namespace = "com.github.kr328.clash.${project.name}"
-      compileSdk = 37
+      compileSdk {
+        version =
+          release(37) {
+            minorApiLevel = 2
+          }
+      }
       defaultConfig.apply {
         minSdk = 28
         // TODO: https://github.com/Goooler/golang-gradle-plugin/pull/76
@@ -64,7 +69,12 @@ allprojects {
     extensions.configure<KotlinMultiplatformExtension> {
       extensions.configure<KotlinMultiplatformAndroidLibraryTarget> {
         namespace = "com.github.kr328.clash.${project.name}"
-        compileSdk = 37
+        compileSdk {
+          version =
+            release(37) {
+              minorApiLevel = 2
+            }
+        }
         minSdk = 28
         compilerOptions.jvmTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
         androidResources.enable = true
