@@ -93,7 +93,7 @@ object Clash {
       dns,
       object : TunInterface {
         override fun markSocket(fd: Int) {
-          markSocket(fd)
+          val _ = markSocket(fd)
         }
 
         override fun querySocketUid(protocol: Int, source: String, target: String): Int {
