@@ -1,5 +1,6 @@
 package com.github.kr328.clash.core.concord
 
+import co.touchlab.kermit.Logger
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -16,9 +17,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -53,6 +58,9 @@ internal sealed interface StreamUpdate {
 internal class ConcordClient(private val transport: ConcordTransport = NativeTransport()) :
   Closeable {
   private val nextId = AtomicLong()
+  // Limit work before sending, while the native reply callback can still run without waiting.
+  // Active streams have their own credit window and never hold a permit.
+  private val requests = Semaphore(32)
   private val pending = mutableMapOf<Long, CompletableDeferred<JsonElement>>()
   private val streams = mutableMapOf<Long, Channel<JsonObject>>()
   private val disconnected = CompletableDeferred<IOException>()
@@ -131,7 +139,7 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
     method: String,
     params: JsonObject,
     cancelAfter: Job? = null,
-  ): JsonElement {
+  ): JsonElement = requests.withPermit {
     currentCoroutineContext().ensureActive()
     val reply = CompletableDeferred<JsonElement>()
     synchronized(this) {
@@ -140,7 +148,12 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
     }
     try {
       send(method, params, id)
-      return reply.await()
+      // An uncorrelated error cannot tell us which call, if any, will never get a reply.
+      withTimeoutOrNull(120000) { reply.await() }
+        ?: run {
+          cancel(id, cancelAfter)
+          throw IOException("Concord request timed out: $method")
+        }
     } catch (e: CancellationException) {
       cancel(id, cancelAfter)
       throw e
@@ -245,9 +258,14 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
       }
       return
     }
+    val error = frame["error"]
+    if (frame["id"] == JsonNull && error is JsonObject) {
+      // A refusal before admission has no request ID. Never log the payload or guess a caller.
+      Logger.w("Concord returned an error without a request ID")
+      return
+    }
     val id = frame.getValue("id").jsonPrimitive.long
     val reply = synchronized(this) { pending[id] } ?: return
-    val error = frame["error"]
     if (error != null) reply.completeExceptionally(RpcException(error.jsonObject))
     else reply.complete(frame.getValue("result"))
   }

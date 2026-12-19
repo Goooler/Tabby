@@ -36,9 +36,10 @@ internal object NativeBridge {
 
 @Keep
 internal class NativeReceiver {
-  val frames = Channel<ByteArray>(64)
+  // Request permits and stream credits apply backpressure upstream. Returning false here
+  // permanently closes the session, even when the consumer is only briefly descheduled.
+  val frames = Channel<ByteArray>(Channel.UNLIMITED)
 
-  // Never block a core worker. Returning false ends the session on overflow.
   fun deliver(message: ByteArray): Boolean = frames.trySend(message).isSuccess
 
   fun closed() {

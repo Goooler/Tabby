@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -40,6 +41,45 @@ class ConcordClientTest {
       incoming.close()
       sent.close()
     }
+  }
+
+  @Test
+  fun uncorrelatedErrorsLeavePendingRequestsAndSessionIntact() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val request = async { client.call("config.general") }
+        val id = wire.next("config.general").getValue("id")
+        wire.receive(""""id":null,"error":{"code":-32000,"message":"payload_too_large"}""")
+        wire.receive(""""id":$id,"result":true""")
+        check(request.await() == JsonPrimitive(true))
+        val next = async { client.call("engine.state") }
+        val second = wire.next("engine.state").getValue("id")
+        wire.receive(""""id":$second,"result":false""")
+        check(next.await() == JsonPrimitive(false))
+      }
+    }
+  }
+
+  @Test
+  fun missingReplyCancelsTheOriginalRequest() = runTest {
+    val wire = Transport()
+    ConcordClient(wire).use { client ->
+      val lost = async { runCatching { client.call("config.general") }.exceptionOrNull() }
+      val id = wire.next("config.general").getValue("id")
+      check(lost.await() is IOException)
+      check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
+    }
+  }
+
+  @Test
+  fun nativeBurstPreservesFrameOrderUntilReceiverCloses() = runBlocking {
+    val receiver = NativeReceiver()
+    repeat(200) { check(receiver.deliver(byteArrayOf(it.toByte()))) }
+    receiver.closed()
+    check(!receiver.deliver(byteArrayOf()))
+    repeat(200) { check(receiver.frames.receive().single() == it.toByte()) }
+    check(receiver.frames.receiveCatching().isClosed)
   }
 
   @Test
