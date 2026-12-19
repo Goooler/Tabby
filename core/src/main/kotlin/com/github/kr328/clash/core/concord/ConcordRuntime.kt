@@ -8,7 +8,6 @@ import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -41,6 +40,7 @@ internal class ConcordRuntime(
 ) {
   private val changes = Mutex()
   val proxies = Proxies(client)
+  val memory = MemoryPressure()
   val traffic = MutableStateFlow(TrafficSnapshot())
 
   @Volatile
@@ -66,6 +66,7 @@ internal class ConcordRuntime(
         coroutineScope {
           scope = this
           client.call("traffic.reset")
+          launch { memory.collect(client::reportPressure) }
           launch { proxies.watch() }
           launch {
             client.watch("traffic.watch").collect { update ->
@@ -206,16 +207,6 @@ internal class ConcordRuntime(
       work.await().getOrThrow()
     } finally {
       work.cancel()
-    }
-  }
-
-  fun releaseMemory() {
-    scope.launch {
-      try {
-        client.call("core.releaseMemory")
-      } catch (e: IOException) {
-        Logger.w("Concord memory release failed", e)
-      }
     }
   }
 

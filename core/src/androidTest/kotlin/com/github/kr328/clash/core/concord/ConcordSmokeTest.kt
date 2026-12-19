@@ -53,6 +53,9 @@ class ConcordSmokeTest {
       val checked = CheckedTransport(NativeTransport(), schema)
       ConcordClient(checked).use { client ->
         client.withSocketPair {
+          client.reportPressure(1)
+          client.reportPressure(2)
+          client.reportPressure(3)
           val updates =
             client
               .watch("traffic.watch", buildJsonObject { put("intervalMs", 50) })

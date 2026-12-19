@@ -104,8 +104,12 @@ object Clash {
     }
   }
 
-  fun forceGc() {
-    runtime?.releaseMemory()
+  fun onTrimMemory(level: Int) {
+    runtime?.memory?.trim(level)
+  }
+
+  fun onLowMemory() {
+    runtime?.memory?.lowMemory()
   }
 
   fun queryTunnelState() = TunnelState(runtime?.mode ?: TunnelState.Mode.Rule)

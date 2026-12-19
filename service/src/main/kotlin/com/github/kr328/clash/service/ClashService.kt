@@ -31,7 +31,12 @@ class ClashService : Service() {
 
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
+    Clash.onTrimMemory(level)
+  }
 
-    Clash.forceGc()
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onLowMemory() {
+    super.onLowMemory()
+    Clash.onLowMemory()
   }
 }

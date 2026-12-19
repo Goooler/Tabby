@@ -29,6 +29,7 @@ dependencies {
   implementation(libs.okhttp)
 
   testImplementation(libs.junit)
+  testImplementation(libs.kotlin.coroutine.test)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.junit)
 

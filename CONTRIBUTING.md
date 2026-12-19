@@ -151,6 +151,12 @@ open for recovery. The pinned release predates upstream commit `fcc50791`, so it
 can miss read failures after startup. The device test injects the fault event
 and uses native listeners and a socket pair to verify cleanup and recovery.
 
+Dynamic notifications reuse the runtime's `traffic.watch` samples. Pause the
+notification collector while the screen is off and continue to publish profile
+changes. Keep memory pressure handling scoped to the current runtime. UI hiding
+does not signal pressure. Only critical pressure calls `core.releaseMemory`
+during normal operation because it resets outbound sessions in this release.
+
 ### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,

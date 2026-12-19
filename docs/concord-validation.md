@@ -217,6 +217,12 @@ actions and check the VPN network ID, mixed port and actual exit after each burs
 - For Phase 5.4, transfer 16 MiB while awake, turn the screen off and transfer
   another 32 MiB. The dynamic notification stayed at 16 MiB while asleep and
   showed 48 MiB after wake. Forwarding, DNS and IPv6 still passed.
+- For Phase 5.5, send `RUNNING_MODERATE`, `RUNNING_LOW` and `RUNNING_CRITICAL`
+  with `adb shell am send-trim-memory io.github.goooler.tabby:background LEVEL`.
+  The API 37 emulator reported levels 1, 2 and 3 in order. Subsequent IPv4,
+  IPv6, DNS and system HTTP proxy requests reached the expected exits. Android
+  rejected synthetic `HIDDEN` for the foreground service. Unit tests cover that
+  case, duplicate requests, escalation and cancellation during shutdown.
 
 ## Before merging
 
