@@ -31,6 +31,8 @@ import java.io.FileNotFoundException
 import java.net.InetSocketAddress
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -77,6 +79,7 @@ object Clash {
   suspend fun withRuntime(tun: Tun?, block: suspend () -> Unit) {
     ConcordClient().use { client ->
       val hello = client.init(application)
+      currentCoroutineContext().ensureActive()
       tun
         ?.let { ConcordVpn(it, hello) }
         .use { vpn ->

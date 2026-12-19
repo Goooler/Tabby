@@ -17,6 +17,7 @@ class PreferenceProvider : PreferenceProvider() {
     fun createSharedPreferencesFromContext(context: Context): SharedPreferences {
       return when (context) {
         is BaseService,
+        is ClashService,
         is TunService -> context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
         else -> MultiProcessPreference(context, Authorities.SETTINGS_PROVIDER)
       }

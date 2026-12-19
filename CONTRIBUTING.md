@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 4 tracks [upgrade, VPN and performance validation](docs/concord-validation.md).
+See [upgrade, VPN and performance validation](docs/concord-validation.md) for migration results.
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
@@ -132,10 +132,18 @@ controller.
   `core.lastWarnings` results, including quarantined nodes. Use an MMDB-compatible GeoIP
   database and a DAT file for GeoSite.
 
+### Android service lifecycle
+
+Both foreground services pass start and stop commands to `ServiceRuns` on the
+main thread. Keep runtime cleanup asynchronous. A replacement can be requested
+during teardown but must wait for exclusive access to Concord. Scope revocation,
+status changes and foreground shutdown to the run that owns them.
+
 Network changes follow the best non-VPN Internet connection selected by Android.
 Coalesce callbacks for 200 ms. Only a change between two known physical networks
 should request a full Concord reset. Retry failed updates while the selection holds.
-Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers.
+Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers,
+rapid restarts, revocation and late cleanup.
 
 ### Bridge and runtime tests
 

@@ -15,10 +15,12 @@ import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendBroadcastSelf
 import com.github.kr328.clash.service.util.sendProfileLoaded
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 
 class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadException>(service) {
   data class LoadException(val message: String)
@@ -62,9 +64,10 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
           selections,
         )
         loaded = current
-        StatusProvider.profile.value = StatusProvider.Profile(active.name)
-
-        service.sendProfileLoaded(current)
+        withContext(Dispatchers.Main.immediate) {
+          StatusProvider.profile.value = StatusProvider.Profile(active.name)
+          service.sendProfileLoaded(current)
+        }
 
         Logger.d("Profile ${active.name} loaded")
       } catch (e: Exception) {
@@ -74,12 +77,16 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         // profile. Validation errors during forwarding leave the last routes intact.
         if (service is VpnService && !Clash.isForwarding) {
           loaded = null
-          StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
-          service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
+          withContext(Dispatchers.Main.immediate) {
+            StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
+            service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
+          }
         } else if (loaded == null || !ImportedDao().exists(loaded)) {
           return enqueueEvent(LoadException(e.message ?: "Unknown"))
         } else if (!Clash.isForwarding) {
-          StatusProvider.profile.value = StatusProvider.Profile()
+          withContext(Dispatchers.Main.immediate) {
+            StatusProvider.profile.value = StatusProvider.Profile()
+          }
         }
       }
     }

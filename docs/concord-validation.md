@@ -178,9 +178,35 @@ With simulated unplug and a fresh BatteryStats window per build, Android attribu
 0.00117 and 0.00110 mAh to the respective Tabby UIDs, dominated by display accounting.
 These are emulator model estimates. Physical battery consumption remains unverified.
 
+## Network and lifecycle retest
+
+Phase 5.1 and 5.2 used a separate Android 17 ARM64 emulator with the same test
+exits. The service unit tests replay network changes and overlapping commands
+with a virtual clock. For the device checks, use the explicit start and stop
+actions and check the VPN network ID, mixed port and actual exit after each burst.
+
+- Wi-Fi to cellular, loss of all physical networks, mobile reconnection and
+  return to Wi-Fi kept the VPN network and HTTP proxy address stable. Debug logs
+  showed no full reset on initial selection or loss. Each move to a different
+  physical network ID requested one reset, including the new mobile ID after loss.
+- Start followed immediately by stop left no VPN. Start, stop and start ended
+  on B. Three consecutive starts kept the same tunnel and proxy address.
+  Across five Release start/stop cycles the process held zero TUN descriptors
+  after every stop. Total descriptor counts after stop were 103, 103, 103, 103
+  and 102.
+- A second authorized test app called `VpnService.prepare` to take VPN ownership.
+  Android revoked Tabby's VPN. The mixed listener closed, and a new authorized
+  start restored B, DNS and IPv6. A separate invalid-start retest kept the VPN
+  blocked until profile repair.
+- In proxy-only mode, a rapid restart and duplicate starts kept the mixed port
+  routing to B without establishing a VPN. Stop closed the port. A malformed
+  initial profile left both the VPN and the mixed listener inactive.
+- Only API 37 ran on device. The API 28–30 network request path still needs
+  device coverage. Local exits cannot verify long-lived WAN flows across handover.
+
 ## Before merging
 
-- Test boot, permission revocation and service death separately. Android can
+- Test boot and unexpected service death separately. Android can
   route outside the VPN before establishment and after teardown without lockdown.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
   flows and metered power measurements. Include a 16 KiB device and a sustained
