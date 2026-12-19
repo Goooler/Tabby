@@ -22,15 +22,21 @@
         android:value="explanation_for_special_use" />
     </service>
     <service
-      android:name=".TunService"
+      android:name=".VpnSessionService"
       android:exported="false"
       android:foregroundServiceType="specialUse"
       android:label="@string/tabby"
-      android:permission="android.permission.BIND_VPN_SERVICE"
       android:process=":background">
       <property
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="explanation_for_special_use" />
+    </service>
+    <service
+      android:name=".TunService"
+      android:exported="false"
+      android:label="@string/tabby"
+      android:permission="android.permission.BIND_VPN_SERVICE"
+      android:process=":background">
       <intent-filter>
         <action android:name="android.net.VpnService" />
       </intent-filter>

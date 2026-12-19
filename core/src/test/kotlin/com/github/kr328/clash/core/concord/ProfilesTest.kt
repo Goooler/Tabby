@@ -132,6 +132,27 @@ class ProfilesTest {
   }
 
   @Test
+  fun implicitCachePrefersCurrentFileAndNeverCrossesProfiles() {
+    val a = folder.newFolder("existing")
+    val b = folder.newFolder("other")
+    val config =
+      Json.parseToJsonElement(
+          """{"proxy-providers":{"P":{"type":"http","url":"http://127.0.0.1:18090/nodes"}}}""",
+        )
+        .jsonObject
+    fun path(dir: File) = androidOverlay(dir, config, defaults, defaults).providers.single().file
+    val current = path(a)
+    val legacy = current.resolveSibling("34e317dabd33d8ad4fd229180ce9f885")
+    checkNotNull(legacy.parentFile).mkdirs()
+    legacy.writeText("old")
+    check(path(a) == legacy)
+    check(path(b).name == current.name)
+    current.writeText("new")
+    check(path(a) == current)
+    check(legacy.readText() == "old")
+  }
+
+  @Test
   fun invalidSubscriptionValuesDoNotOverflow() {
     val status =
       checkNotNull(

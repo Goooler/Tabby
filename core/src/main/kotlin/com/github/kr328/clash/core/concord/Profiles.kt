@@ -112,8 +112,15 @@ private fun providerFiles(
     val path =
       provider.text("path")?.takeIf(String::isNotBlank)
         ?: url?.let {
-          val digest = MessageDigest.getInstance("SHA-256").digest(it.encodeToByteArray())
-          "$kind/${digest.toHexString()}"
+          val bytes = it.encodeToByteArray()
+          fun cachePath(algorithm: String) =
+            "$kind/${MessageDigest.getInstance(algorithm).digest(bytes).toHexString()}"
+          // Older Tabby releases used mihomo's URL hash as the cache filename.
+          // Reuse an existing file in place so upgrades also work offline.
+          val current = cachePath("SHA-256")
+          val root = dir.resolve("providers")
+          if (root.resolve(current).isFile) current
+          else cachePath("MD5").takeIf { path -> root.resolve(path).isFile } ?: current
         }
     if (path == null || provider.text("type") == "inline") {
       put(name, provider)

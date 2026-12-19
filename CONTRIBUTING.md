@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-See [upgrade, VPN and performance validation](docs/concord-migration.md) for migration results.
+See the [migration plan, fixes and test results](docs/concord-migration.md).
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
@@ -19,9 +19,9 @@ The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0
 ```text
 Tabby/
 ├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
-├── core/         # Concord Android libraries and Kotlin service API
+├── core/         # Concord Android libraries, Ktor downloads and Kotlin service API
 │   └── model/    # Core data models (KMP)
-├── service/      # Background VPN service, profile management
+├── service/      # Background VPN service and profile management
 │   ├── database/ # Room database, entities, and DAOs
 │   └── remote/   # IPC interfaces via kaidl
 ├── common/       # Shared constants, store providers, and utility extensions; includes Android-specific helpers
@@ -57,7 +57,7 @@ androidApp → ui/*
 | DI         | Koin 4                                                                   |
 | IPC        | kaidl (custom AIDL generator)                                            |
 | DB         | Room                                                                     |
-| Network    | Ktor CIO                                                                 |
+| Network    | Ktor Client (CIO)                                                        |
 | Core proxy | Concord Android release binaries                                         |
 | Code style | ktfmt (Google style) via Spotless                                        |
 | Build      | Gradle 9+ with Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
@@ -95,7 +95,10 @@ archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
 `libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
 the RPC schema. No local Go or Rust toolchain is required.
 
-To upgrade, change the release tag in `gradle/libs.versions.toml`.
+Once the [Renovate configuration](.github/renovate.json5) reaches `trunk`, Renovate
+tracks stable `android-v` releases and updates only `concord` in
+`gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
+disabled. For a manual upgrade, change the same catalog entry.
 
 If the C header or RPC schema changes, `:core:prepareConcord` fails. Review the
 interface changes and adapt the bindings before updating the affected hashes in
@@ -121,6 +124,9 @@ after a complete, nonempty transfer.
 
 Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
 The staging directory and each imported profile keep their own `providers/` directory.
+With no explicit provider path, prefer an existing SHA-256 URL filename, then
+reuse the old mihomo MD5 filename within the same profile and provider kind.
+New caches use SHA-256. Explicit provider paths take precedence.
 Existing persistent overrides stay in `clash/override.json`. Session overrides take
 precedence and are cleared when the service exits.
 
@@ -167,6 +173,16 @@ main thread. Keep runtime cleanup asynchronous. A replacement can be requested
 during teardown but must wait for exclusive access to Concord. Scope revocation,
 status changes and foreground shutdown to the run that owns them.
 
+`VpnSessionService` owns the sticky foreground start and the notification.
+Bind `TunService` in the same process for the lifetime of that run. Android can
+unbind the VPN interface on process death without restarting that component.
+Keep the system VPN binder and the always-on start entry point in `TunService`.
+During sticky recovery, use the existing VPN grant. Never call
+`VpnService.prepare` to reclaim a different VPN. Clear the restart marker
+before cleanup on an explicit stop or revocation. The Auto Restart preference
+still controls boot and package replacement. Android schedules recovery of
+an active session and can defer repeated crashes.
+
 Network changes follow the best non-VPN Internet connection selected by Android.
 Coalesce callbacks for 200 ms. Only a change between two known physical networks
 should request a full Concord reset. Retry failed updates while the selection holds.
@@ -194,6 +210,19 @@ to exercise JNI against the pinned release. The tests use local fixtures for sub
 provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
 TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
 Run `./gradlew --non-interactive :ui:home:testAndroidHostTest` for the dashboard state tests.
+
+### VPN integration test
+
+Use a dedicated API 31+ emulator with neither Tabby nor its test package
+installed. Build with `./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest`
+and run `python3 .github/test_concord_vpn.py emulator-5554` with its serial.
+The script grants VPN consent on this guest and removes both installs on exit.
+It probes from the shell UID. A loopback fixture distinguishes direct requests
+from requests routed through the SOCKS5 proxy and never forwards to the Internet.
+The test covers blocked startup, repair, background process death, invalid live
+reload and stop. It terminates only the target app's worker and requires a new
+worker PID, a new Android VPN network and the same SOCKS5 exit without a start
+command.
 
 ## Build Commands
 
@@ -289,12 +318,13 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
-| `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord on an x86_64 emulator |
+| `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |
 
-Both workflows run `python3 .github/check_concord_apks.py` after packaging to check
-signatures, 16 KB zip alignment, ABI splits and pinned native libraries.
+Only Build runs the emulator tests. Build and the tag-triggered Release workflow
+run `python3 .github/check_concord_apks.py` after packaging to check
+signatures, 16 KB zip alignment, ABI splits and packaged native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
 
 ## Pull Request Guidelines

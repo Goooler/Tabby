@@ -4,14 +4,15 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.ProxyInfo
 import android.net.VpnService
+import android.os.Binder
 import android.os.Build
+import android.os.IBinder
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
+import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.mainIntent
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
 import com.github.kr328.clash.service.store.ServiceStore
-import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -22,36 +23,25 @@ class TunService : VpnService() {
   private val self: TunService
     get() = this
 
-  private val controller = ClashServiceController(this, ::createTun)
+  internal class LocalBinder(val service: TunService) : Binder()
 
-  override fun onCreate() {
-    super.onCreate()
+  @Volatile internal var revoked: (() -> Unit)? = null
 
-    StaticNotificationModule.createNotificationChannel(this)
+  override fun onBind(intent: Intent): IBinder? =
+    if (intent.action == SERVICE_INTERFACE) super.onBind(intent) else LocalBinder(this)
+
+  // Android starts the VPN component directly for always-on VPN.
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    startForegroundService(VpnSessionService::class.intent)
+    stopSelf(startId)
+    return START_NOT_STICKY
   }
 
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) =
-    controller.onStart(intent, startId)
-
-  override fun onRevoke() = controller.onRevoke()
-
-  override fun onDestroy() {
-    controller.onDestroy()
-    super.onDestroy()
+  override fun onRevoke() {
+    revoked?.invoke()
   }
 
-  override fun onTrimMemory(level: Int) {
-    super.onTrimMemory(level)
-    Clash.onTrimMemory(level)
-  }
-
-  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-  override fun onLowMemory() {
-    super.onLowMemory()
-    Clash.onLowMemory()
-  }
-
-  private fun createTun(): Clash.Tun {
+  internal fun createTun(): Clash.Tun {
     val store = ServiceStore(self)
 
     val builder =

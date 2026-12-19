@@ -7,7 +7,7 @@ import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.glue.store.UiStore
 import com.github.kr328.clash.service.ClashService
-import com.github.kr328.clash.service.TunService
+import com.github.kr328.clash.service.VpnSessionService
 
 fun Context.startClashService(): Intent? {
   val startTun = UiStore().enableVpn
@@ -16,7 +16,7 @@ fun Context.startClashService(): Intent? {
     val vpnRequest = VpnService.prepare(this)
     if (vpnRequest != null) return vpnRequest
 
-    startForegroundService(TunService::class.intent)
+    startForegroundService(VpnSessionService::class.intent)
   } else {
     startForegroundService(ClashService::class.intent)
   }
@@ -26,6 +26,7 @@ fun Context.startClashService(): Intent? {
 
 fun Context.stopClashService() {
   // Deliver stop through the same Android command queue, even during core initialization.
-  val service = if (UiStore().enableVpn) TunService::class.intent else ClashService::class.intent
+  val service =
+    if (UiStore().enableVpn) VpnSessionService::class.intent else ClashService::class.intent
   startService(service.setAction(Intents.ACTION_CLASH_REQUEST_STOP))
 }

@@ -3,4 +3,24 @@
   extends: [
     'github>goooler/renovate-config:default.json5',
   ],
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^gradle\\/libs\\.versions\\.toml$/'],
+      matchStrings: ['(?:^|\\n)(?<depName>concord) = "(?<currentValue>android-v[0-9.+]+)"'],
+      datasourceTemplate: 'github-releases',
+      packageNameTemplate: 'Goooler/concord',
+      // The number after "+" orders releases, including +9 to +10.
+      versioningTemplate: 'regex:^android-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\+(?<build>\\d+))?$',
+    },
+  ],
+  packageRules: [
+    {
+      matchPackageNames: ['Goooler/concord'],
+      pinDigests: false,
+      separateMajorMinor: false,
+      draftPR: true,
+      automerge: false,
+    },
+  ],
 }
