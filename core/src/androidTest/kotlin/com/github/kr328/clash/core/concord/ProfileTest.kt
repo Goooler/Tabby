@@ -59,6 +59,8 @@ class ProfileTest {
             engine.proxies.test("Pick", "Local")
             engine.proxies.test("Pick")
             engine.patchMode(TunnelState.Mode.Global)
+            // A superseded Binder call can reach the mutex after a newer mode has committed.
+            engine.patchMode(TunnelState.Mode.Direct) { false }
             check(engine.proxies.names(engine.mode, false).first() == "GLOBAL")
             file.writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,Missing"))
             check(runCatching { engine.load(dir, persistent, session, emptyMap()) }.isFailure)

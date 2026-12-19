@@ -70,6 +70,7 @@ class Broadcasts(private val context: Application) {
             event.tryEmit(Event.ServiceRecreated)
           }
           Intents.ACTION_CLASH_STARTED -> {
+            trafficBlockedFlow.value = false
             clashRunning = true
             profileLoaded = false
             event.tryEmit(Event.Started)

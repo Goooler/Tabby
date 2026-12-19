@@ -3,9 +3,11 @@ package com.github.kr328.clash.core.concord
 import android.content.Context
 import android.os.Build
 import com.github.kr328.clash.core.model.ConfigurationOverride
+import com.github.kr328.clash.core.model.Provider
 import java.io.File
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -308,4 +310,49 @@ internal suspend fun ConcordClient.prepareProfile(
     source.delete()
     built.delete()
   }
+}
+
+internal suspend fun ConcordClient.applyProfile(params: JsonObject): JsonObject {
+  suspend fun apply(): JsonObject {
+    call("config.apply", params)
+    val general = call("config.general").jsonObject
+    check(!general.flag("fellBack")) { "Concord rejected the profile" }
+    return general
+  }
+
+  val overlay = params.obj("overlay")
+  if (overlay.obj("proxy-providers").isEmpty() && overlay.obj("rule-providers").isEmpty())
+    return apply()
+
+  // Even cached providers can load after config.apply returns. An empty group can
+  // route through COMPATIBLE (direct). Subscribe before applying so we cannot miss
+  // the first result. On resync recheck the live list without applying again.
+  var general: JsonObject? = null
+  watch("events.watch").first { update ->
+    if (general == null) general = apply()
+    val pending = providers().filter { it.updatedAt == 0L }
+    if (pending.isEmpty()) return@first true
+    if (update is StreamUpdate.Batch) {
+      for (item in update.data) {
+        val event = item.jsonObject
+        if (
+          event.text("type") != "resourceUpdate" ||
+            event.text("phase") != "failed" ||
+            event.text("error") == "superseded"
+        )
+          continue
+        val kind =
+          when (event.text("kind")) {
+            "proxyProvider" -> Provider.Type.Proxy
+            "ruleProvider" -> Provider.Type.Rule
+            else -> continue
+          }
+        check(pending.none { it.name == event.text("name") && it.type == kind }) {
+          "Concord could not load a provider"
+        }
+      }
+    }
+    false
+  }
+  return checkNotNull(general)
 }

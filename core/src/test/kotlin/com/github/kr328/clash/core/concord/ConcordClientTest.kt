@@ -83,6 +83,29 @@ class ConcordClientTest {
   }
 
   @Test
+  fun tunFaultsSurviveBatchesAndStreamResync() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val updates = async { client.watch("engine.state").take(3).toList() }
+        val id = wire.next("engine.state").getValue("id")
+        val ok = """{"state":"running","faults":[{"service":"dns"}]}"""
+        val fault = """{"state":"running","faults":[{"service":"tun"}]}"""
+        wire.receive(""""id":$id,"result":{"sub":1,"snapshot":$ok}""")
+        wire.next("$/credit")
+        wire.receive(""""method":"$/event","params":{"sub":1,"seq":1,"data":[$fault,$ok]}""")
+        wire.next("$/credit")
+        wire.receive(""""method":"$/event","params":{"sub":1,"seq":2,"resync":true}""")
+        wire.next("$/cancel")
+        val retry = wire.next("engine.state").getValue("id")
+        wire.receive(""""id":$retry,"result":{"sub":2,"snapshot":$fault}""")
+        check(updates.await().map { it.hasTunFault() } == listOf(false, true, true))
+        check(wire.next("$/cancel").getValue("params").jsonObject["id"] == retry)
+      }
+    }
+  }
+
+  @Test
   fun deferOnlyTheFinalWatchCancellationUntilShutdownCompletes() = runBlocking {
     withTimeout(5000) {
       for (pending in listOf(true, false)) {

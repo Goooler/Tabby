@@ -14,4 +14,7 @@ dependencies {
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.androidx.core)
   implementation(libs.rikkax.multiprocess)
+
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlin.coroutine.test)
 }

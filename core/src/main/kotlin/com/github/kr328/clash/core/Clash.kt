@@ -31,7 +31,10 @@ import java.io.FileNotFoundException
 import java.net.InetSocketAddress
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -44,6 +47,9 @@ import kotlinx.serialization.json.put
 object Clash {
   val coreVersion = BuildConfig.CONCORD_VERSION
   @Volatile private var runtime: ConcordRuntime? = null
+  val onTunFault
+    get() = checkNotNull(runtime).onTunFault
+
   val isForwarding: Boolean
     get() = runtime?.activeProfile != null
 
@@ -77,6 +83,7 @@ object Clash {
   suspend fun withRuntime(tun: Tun?, block: suspend () -> Unit) {
     ConcordClient().use { client ->
       val hello = client.init(application)
+      currentCoroutineContext().ensureActive()
       tun
         ?.let { ConcordVpn(it, hello) }
         .use { vpn ->
@@ -97,15 +104,22 @@ object Clash {
     }
   }
 
-  fun forceGc() {
-    runtime?.releaseMemory()
+  fun onTrimMemory(level: Int) {
+    runtime?.memory?.trim(level)
+  }
+
+  fun onLowMemory() {
+    runtime?.memory?.lowMemory()
   }
 
   fun queryTunnelState() = TunnelState(runtime?.mode ?: TunnelState.Mode.Rule)
 
-  fun queryTrafficNow() = runtime?.traffic ?: Traffic(0)
+  val traffic
+    get() = checkNotNull(runtime).traffic.asStateFlow()
 
-  fun queryTrafficTotal() = runtime?.total ?: Traffic(0)
+  fun queryTrafficNow() = runtime?.traffic?.value?.now ?: Traffic(0)
+
+  fun queryTrafficTotal() = runtime?.traffic?.value?.total ?: Traffic(0)
 
   suspend fun notifyDnsChanged(dns: List<String>, interfaceChanged: Boolean) {
     runtime
@@ -169,13 +183,9 @@ object Clash {
     }
 
   suspend fun load(path: File, selections: Map<String, String>) {
-    checkNotNull(runtime)
-      .load(
-        path,
-        queryOverride(OverrideSlot.Persist),
-        queryOverride(OverrideSlot.Session),
-        selections,
-      )
+    checkNotNull(runtime).load(path, queryOverride(OverrideSlot.Persist), selections) {
+      queryOverride(OverrideSlot.Session)
+    }
   }
 
   fun queryProviders(): List<Provider> = blocking(emptyList()) { it.client.providers() }
@@ -195,30 +205,35 @@ object Clash {
   }
 
   // Return true if the service should rebuild the merged profile.
-  @Synchronized
   fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride): Boolean {
+    val mode = storeOverride(slot, configuration) ?: return true
+    // Never hold the override monitor while waiting for a load or a Binder-initiated RPC.
+    return !blocking(false) { engine ->
+      engine.patchMode(mode) { queryOverride(OverrideSlot.Session) === configuration }
+      true
+    }
+  }
+
+  @Synchronized
+  private fun storeOverride(
+    slot: OverrideSlot,
+    configuration: ConfigurationOverride,
+  ): TunnelState.Mode? {
     if (slot == OverrideSlot.Session) {
       val old = session
       session = configuration
-      val mode = configuration.mode
-      if (mode != null && old.copy(mode = mode) == configuration) {
-        return !blocking(false) {
-          it.patchMode(mode)
-          true
-        }
-      }
-    } else {
-      val data = json.encodeToString(configuration).encodeToByteArray()
-      val file = overrideFile.startWrite()
-      try {
-        file.write(data)
-        overrideFile.finishWrite(file)
-      } catch (e: Exception) {
-        overrideFile.failWrite(file)
-        throw e
-      }
+      return configuration.mode?.takeIf { old.copy(mode = it) == configuration }
     }
-    return true
+    val data = json.encodeToString(configuration).encodeToByteArray()
+    val file = overrideFile.startWrite()
+    try {
+      file.write(data)
+      overrideFile.finishWrite(file)
+    } catch (e: Exception) {
+      overrideFile.failWrite(file)
+      throw e
+    }
+    return null
   }
 
   @Synchronized

@@ -3,6 +3,8 @@ package com.github.kr328.clash.core.concord
 import android.os.ParcelFileDescriptor
 import com.github.kr328.clash.core.Clash
 import java.io.Closeable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,6 +40,7 @@ internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Clos
   }
 
   suspend fun start(client: ConcordClient) {
+    currentCoroutineContext().ensureActive()
     val handle = device.dup().use { NativeBridge.adoptFd(it.detachFd()) }
     check(handle != 0L) { "Cannot transfer TUN descriptor" }
     client.call(
