@@ -88,7 +88,7 @@ androidApp → ui/*
 
 Gradle caches two ABI archives, `concord.h` and `api.json` from
 [Goooler/concord](https://github.com/Goooler/concord/releases) as Ivy dependencies.
-`:core:prepareConcord` checks every artifact against `core/concord/SHA256SUMS` and verifies
+`:core:prepareConcord` checks the SHA-256 pins in [the core build script](core/build.gradle.kts) and verifies
 both libraries against each ABI's `dist.json`. CMake links `libconcord_jni.so` to the verified
 `libconcord.so`. Only the instrumentation APK includes the RPC schema. No local Go or Rust
 toolchain is required.
@@ -100,7 +100,7 @@ checksums in one draft PR with automatic merging disabled. The
 uses each current digest to find the matching ZIP in the release's `SHA256SUMS`.
 
 For a manual upgrade, set `concord` in `gradle/libs.versions.toml` and update
-both ZIP entries in `core/concord/SHA256SUMS`. Copy the new hashes from the
+both ZIP entries in `core/build.gradle.kts`. Copy the new hashes from the
 release and prefix each ZIP filename with `<release-tag>/` locally. Gradle
 requires both prefixes to match the catalog. Keep the `concord.h` and `api.json`
 hashes pinned. If either file changes, Build fails at `:core:prepareConcord`.

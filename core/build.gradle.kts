@@ -47,7 +47,17 @@ val prepareConcord =
   tasks.register<PrepareConcord>("prepareConcord") {
     releaseTag.set(concordVersion)
     artifacts.from(concord)
-    checksums.set(layout.projectDirectory.file("concord/SHA256SUMS"))
+    // Renovate updates both ZIPs. Changes to the C header or RPC schema need review.
+    checksums.put(
+      "android-v0.1.0+3/concord-android-arm64-v8a.zip",
+      "865a212dd0cd63eb737b9e42f5f18958e8adc1adc6adeaf026be5462fb07853a",
+    )
+    checksums.put(
+      "android-v0.1.0+3/concord-android-x86_64.zip",
+      "d820b86ab23fb34af94716f53f33b57f4d07afad768191eb96b73bbea6ac3d01",
+    )
+    checksums.put("concord.h", "58205d1b3e0ac26a40f4ec06d85b3fbc3bd52fc6dad2943fc0ea142db7b4e14e")
+    checksums.put("api.json", "ea395b318945c5ba72d298df0f72a299ba89d4feea7794c4f4608cba926c9b86")
     destination.set(concordDir)
   }
 
@@ -77,29 +87,22 @@ abstract class PrepareConcord : DefaultTask() {
   @get:PathSensitive(PathSensitivity.NAME_ONLY)
   abstract val artifacts: ConfigurableFileCollection
 
-  @get:InputFile
-  @get:PathSensitive(PathSensitivity.NONE)
-  abstract val checksums: RegularFileProperty
+  @get:Input abstract val checksums: MapProperty<String, String>
 
   @get:OutputDirectory abstract val destination: DirectoryProperty
 
   @TaskAction
   fun prepare() {
-    val hashes =
-      checksums.get().asFile.readLines().associate {
-        it.substringAfter("  ") to it.substringBefore("  ")
-      }
     val output = destination.get().asFile
     output.deleteRecursively()
     for (archive in artifacts) {
       // Gradle can append the Ivy revision to the downloaded asset name.
       val asset = archive.nameWithoutExtension.removeSuffix("-${releaseTag.get()}")
-      // Renovate updates the versioned ABI entries. Header and schema pins require review.
       val checksumKey =
         if (archive.extension == "zip") "${releaseTag.get()}/$asset.zip"
         else "$asset.${archive.extension}"
-      check(archive.inputStream().use { sha256(it) } == hashes.getValue(checksumKey)) {
-        "Invalid SHA-256 for ${archive.name}"
+      check(archive.inputStream().use { sha256(it) } == checksums.get()[checksumKey]) {
+        "Missing or invalid SHA-256 for $checksumKey"
       }
       when (archive.extension) {
         "h" -> {

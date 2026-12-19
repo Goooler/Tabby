@@ -42,7 +42,7 @@ Review `a1119942` and the [Gradle artifact checks](../core/build.gradle.kts).
   releases. The release notes identify the upstream revision. The fork's tag
   identifies the packaging workflow. Pin the two ABI archives, `concord.h` and
   `api.json` together in the [catalog](../gradle/libs.versions.toml) and
-  [checksums](../core/concord/SHA256SUMS). The pinned tag is `android-v0.1.0+3`.
+  [core build script](../core/build.gradle.kts). The pinned tag is `android-v0.1.0+3`.
 - [x] Build for API 28 and newer with NDK 29. Check ELF alignment and APK
   alignment independently. Both `arm64-v8a` and `x86_64` package
   `libconcord.so`, `libconcord_tsnet.so` and `libconcord_jni.so`.
