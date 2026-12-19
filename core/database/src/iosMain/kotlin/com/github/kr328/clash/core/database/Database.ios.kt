@@ -2,7 +2,6 @@ package com.github.kr328.clash.core.database
 
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import kotlin.time.Clock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
@@ -19,8 +18,6 @@ fun openDatabase(): Database =
   Room.databaseBuilder<Database>(name = "${documentDirectory()}/$DATABASE_NAME")
     .setDriver(BundledSQLiteDriver())
     .build()
-
-actual fun currentTimeMillis(): Long = Clock.System.now().toEpochMilliseconds()
 
 @OptIn(ExperimentalForeignApi::class)
 private fun documentDirectory(): String = memScoped {

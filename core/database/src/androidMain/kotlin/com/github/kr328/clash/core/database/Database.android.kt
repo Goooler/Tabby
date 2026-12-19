@@ -27,5 +27,3 @@ fun openDatabase(context: Context): Database {
     .setDriver(BundledSQLiteDriver())
     .build()
 }
-
-actual fun currentTimeMillis(): Long = System.currentTimeMillis()
