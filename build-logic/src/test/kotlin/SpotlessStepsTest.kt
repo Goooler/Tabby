@@ -64,27 +64,23 @@ class SpotlessStepsTest {
   }
 
   @Test
-  fun retainsDynamicConcordArtifactsWhenSorting() {
+  fun keepsConcordArtifactsAfterRegularDependenciesWhenSorting() {
     val source =
       """
       |dependencies {
       |  implementation(libs.bytesize)
       |  implementation(libs.androidx.core)
-      |  for ((archive, _) in concordPlatforms.values) {
-      |    concord(variantOf(archive) { artifactType("zip") })
-      |  }
+      |  addConcordArtifacts(concord)
       |}
       """
         .trimMargin()
     val expected =
       """
       |dependencies {
-      |  for ((archive, _) in concordPlatforms.values) {
-      |    concord(variantOf(archive) { artifactType("zip") })
-      |  }
-      |
       |  implementation(libs.androidx.core)
       |  implementation(libs.bytesize)
+      |
+      |  addConcordArtifacts(concord)
       |}
       """
         .trimMargin()
