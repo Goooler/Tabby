@@ -26,7 +26,7 @@ keep their authentication settings. Network settings offer CUBIC, Reno and BBR f
 Concord's TUN stack. Check **Profile warnings** on the home screen for quarantined
 nodes and ignored settings.
 
-Use `trunk` for daily use. See the [migration test results](docs/concord-validation.md)
+Use `trunk` for daily use. See the [migration test results](docs/concord-migration.md#validation-results)
 for the upgrade checks, performance comparison and remaining gaps.
 
 ## Download from the stable branch

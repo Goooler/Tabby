@@ -6,8 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-See the [migration plan and fixes](docs/concord-migration.md) and the
-[upgrade, VPN and performance results](docs/concord-validation.md).
+See the [migration plan, fixes and test results](docs/concord-migration.md).
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
