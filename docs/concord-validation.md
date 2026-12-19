@@ -1,6 +1,6 @@
 # Concord migration validation
 
-[Issue #488](https://github.com/Goooler/Tabby/issues/488) · 2026-12-19
+[Issue #488](https://github.com/Goooler/Tabby/issues/488) · [Migration plan and fixes](concord-migration.md) · 2026-12-19
 
 **Hold the merge.** The upgrade retained the test data and Concord forwarded
 traffic through the Android VPN. The [startup fix](#startup-protection-retest)
