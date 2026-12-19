@@ -2,21 +2,24 @@
 
 [Issue #488](https://github.com/Goooler/Tabby/issues/488) · [Merge checks](#merge-checks) · [Upstream follow-up](#upstream-follow-up) · [Validation results](#validation-results) · [Build and test instructions](../CONTRIBUTING.md#concord-android-artifacts)
 
-**Review status as of 2026-12-19 — keep `trunk` on mihomo.** The `concord`
-branch implements the 15 original migration goals. The remaining
-[merge checks](#merge-checks) cover additional subscriptions and physical devices.
-See the [runtime review](#runtime-review) for fixes to RPC, DNS,
-override ordering and memory pressure.
+**Rollout on 2026-12-19.** Phases 0–5 landed on `trunk` through
+[#492](https://github.com/Goooler/Tabby/pull/492)–[#497](https://github.com/Goooler/Tabby/pull/497).
+[Phase 6](#phase-6--upgrade-recovery-and-regression-coverage) covers offline
+upgrades, VPN recovery and release validation in [#498](https://github.com/Goooler/Tabby/pull/498).
+All 15 original goals in #488 are checked. The [merge checks](#merge-checks)
+track the remaining subscription and physical device coverage.
 
 Use [Phases 0–3](#phase-0--build-and-packaging) to review the replacement,
 [Phase 4](#phase-4--compare-release-builds) to compare behavior and
-[Phases 5–6](#phase-5--android-runtime-fixes) to trace regressions to fixes.
-Commit IDs refer to the `concord` branch. The [validation results](#validation-results)
-identify the builds behind each measurement.
+[Phase 5](#phase-5--android-runtime-fixes) to trace Android regressions.
+The [runtime review](#runtime-review) covers RPC, DNS, overrides and memory pressure.
+The [validation results](#validation-results) identify the tested APKs,
+including builds from the [original series](https://github.com/Goooler/Tabby/pull/491/commits)
+before the work was split into phase PRs.
 
 ## Scope and design decisions
 
-Build one core per branch. Keep the existing [Kotlin facade](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
+Ship Concord as the only core. Keep the existing [Kotlin facade](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
 and [Binder interface](../service/remote/src/main/kotlin/com/github/kr328/clash/service/remote/IClashManager.kt)
 where practical. Leave unrelated renaming, a runtime core switch and build
 flavors out of this migration. The comparison baseline is Tabby `e922ff8e`
@@ -35,7 +38,7 @@ implementation suggestions in the issue.
 
 ## Phase 0 — Build and packaging
 
-Review `a1119942` and the [Gradle artifact checks](../core/build.gradle.kts).
+Review [#492](https://github.com/Goooler/Tabby/pull/492) and the [Gradle artifact checks](../core/build.gradle.kts).
 
 - [x] Build from stable upstream tags with the [fork workflow](https://github.com/Goooler/concord/blob/trunk/.github/workflows/android-release.yaml).
   Prefix the upstream tag with `android-`, cache build inputs and skip complete
@@ -49,13 +52,13 @@ Review `a1119942` and the [Gradle artifact checks](../core/build.gradle.kts).
   `libconcord.so`, `libconcord_tsnet.so` and `libconcord_jni.so`.
   The [APK check](../.github/check_concord_apks.py) verifies signatures, splits
   and packaged hashes. All 14 native libraries in the universal APK passed
-  the 16 KiB ELF load-segment check. See [6.3](#phase-6--upgrade-recovery-and-regression-coverage) for runtime coverage.
+  the 16 KiB ELF load-segment check. See [6.3](#phase-63--16-kib-runtime) for runtime coverage.
 - [x] Remove the Go Gradle plugin, mihomo submodule and old Go and JNI bridge.
   The fork still ships a Go-based Tailscale library. Compare whole APKs.
 
 ## Phase 1 — JNI and JSON-RPC
 
-Review `08eb85b3` with the [schema-checked JNI tests](../core/src/androidTest/kotlin/com/github/kr328/clash/core/concord/ConcordSmokeTest.kt).
+Review [#493](https://github.com/Goooler/Tabby/pull/493) with the [schema-checked JNI tests](../core/src/androidTest/kotlin/com/github/kr328/clash/core/concord/ConcordSmokeTest.kt).
 
 - [x] Bind startup, host registration, callbacks, send, close and descriptor
   adoption in [concord_jni.cpp](../core/src/main/cpp/concord_jni.cpp).
@@ -69,7 +72,7 @@ Review `08eb85b3` with the [schema-checked JNI tests](../core/src/androidTest/ko
 
 ## Phase 2 — Profiles and runtime
 
-Review `5d61c6e5` and the later transport change `d8a4735e`.
+Review [#494](https://github.com/Goooler/Tabby/pull/494) and the [Ktor retest](#subscription-transport-retest).
 
 - [x] Stream subscriptions and providers through [Ktor](#subscription-transport-retest).
   Preserve `Tabby/<version>`, usage and interval headers, progress, custom
@@ -105,7 +108,7 @@ release memory. Keep the last proxy subscription until cleanup ends.
 
 ## Phase 3 — Compatibility and UI
 
-Review `119ab89a` and `d01c6ee2`.
+Review [#495](https://github.com/Goooler/Tabby/pull/495).
 
 - [x] Keep encrypted profiles off the selection and refresh paths. Expose only
   their encrypted status. Never send stored keys through Binder, UI or logs.
@@ -123,6 +126,7 @@ Review `119ab89a` and `d01c6ee2`.
 
 ## Phase 4 — Compare Release builds
 
+Review the [startup protection change in #496](https://github.com/Goooler/Tabby/pull/496).
 Use the same signing key, version code, guest and test profile for the
 [release pair](#release-pair). Probe from a separate UID.
 The local SOCKS5 fixtures identify exits A and B. The direct canary answers
@@ -138,8 +142,8 @@ The local SOCKS5 fixtures identify exits A and B. The direct canary answers
 
 ## Phase 5 — Android runtime fixes
 
-The [FlClash integration](https://github.com/concord-net/FlClash) informed this
-review. The following results come from Tabby.
+The [FlClash integration](https://github.com/concord-net/FlClash) informed the
+changes in [#497](https://github.com/Goooler/Tabby/pull/497). The results below come from Tabby.
 
 | Area | Failure or cost | Change and verification |
 | --- | --- | --- |
@@ -172,9 +176,9 @@ review. The following results come from Tabby.
 | 6.2 Recovery | `79ec8d1f` and `27f7485a` reproduced process loss. `ff6ed2bc` separates the sticky [VPN session](../service/src/main/kotlin/com/github/kr328/clash/service/VpnSessionService.kt) from the system VPN binding in the same process. | [Release tests](#automatic-recovery-retest) covered provider startup, forwarding, boot, explicit stop, revocation, takeover and invalid profiles. |
 | 6.3 Page size | `48400c00` exercised a 16 KiB ARM64 guest. Both page sizes were retested after the Ktor change. | All 19 core tests passed on API 36 with 16 KiB pages and API 37 with 4 KiB pages. [Release probes](#phase-63--16-kib-runtime) covered DNS, IPv6, rules, system proxy and repair. |
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
-| 6.5 Sustained operation | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. Only the pre-Ktor build completed the one-hour run. | [Later runs](#interrupted-release-runs) stopped during review. Repeat the full workload on the reviewed Release after sign-off. |
-| 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | Run the [integration test](../.github/test_concord_vpn.py) on an empty emulator. The [x86_64 CI run](https://github.com/Goooler/Tabby/actions/runs/50457741885) predates the recovery checks. The expanded test passed locally on both ARM64 guests. |
-| 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. Confirm the first live update after the configuration reaches `trunk`. |
+| 6.5 Sustained operation | [All 200 earlier stops](#earlier-start-and-stop-cycles) released the TUN descriptors. The [Phase 6 Release](#phase-6-release-endurance-test) ran for one hour on both page sizes in parallel. | All 31 transfer and routing rounds passed on API 36. API 37 completed 721 exchanges on one TCP connection. Both guests released all TUN descriptors on stop. |
+| 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | The [VPN integration test](../.github/test_concord_vpn.py) passed locally on both ARM64 guests and in [API 35 x86_64 CI](https://github.com/Goooler/Tabby/actions/runs/50472559023/job/155739666919) on `ed6f93f0`. |
+| 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. Verify the first live Renovate PR against the next fork release. |
 
 ### What automatic recovery protects
 
@@ -256,29 +260,32 @@ devices remains unknown.
 
 ## Merge checks
 
-Keep the migration branch separate until the remaining checks have evidence
-or an explicit release decision. Update the [validation results](#validation-results)
-when the core or the forwarding path changes.
+Use this checklist for the release decision. Update the [validation results](#validation-results)
+when the core or the forwarding path changes. Keep emulator measurements
+separate from physical device tests.
 
 - [x] Reproduce and retest the [RPC, DNS and mode-change fixes](#reproduced-with-controlled-inputs).
 - [x] Compare one [existing subscription](#existing-subscription-and-live-exits)
   across an offline upgrade and refresh. Check live AnyTLS and VLESS exits
   and the advertised system proxy.
+- [x] Compare [signed APK sizes](#release-performance) and [local throughput, CPU
+  and PSS](#release-performance-retest) against the mihomo baseline.
+- [x] Run the [Phase 6 Release endurance test](#phase-6-release-endurance-test)
+  on both page sizes and check the listeners, sockets and TUN after stop.
 - [ ] Verify a working remote VMess exit. Test additional subscriptions with
   external proxy and rule providers, implicit cache paths and authenticated
   mixed ports. Include older database upgrades.
 - [ ] Repeat Wi-Fi and cellular handovers with long-lived WAN traffic on physical
   devices. Cover loss, reconnection, repeated crashes, lockdown and vendor
   background restrictions. Include a physical 16 KiB device.
-- [ ] Compare signed builds on the same hardware and workloads. Measure battery,
-  CPU, PSS, throughput and APK sizes. Repeat sustained forwarding with the final
-  build and inspect sockets, descriptors and worker activity after shutdown.
+- [ ] Compare battery use, CPU, PSS and WAN throughput on the same physical
+  hardware with matched workloads and signed builds.
 - [ ] Recheck Motorola XT2603-1 and affected Lenovo devices from Home, Quick
   Settings and external stop actions in both modes. Timestamp request, cleanup,
   stopped broadcast, UI and tile refresh, `stopSelf(startId)` and `onDestroy()`.
   Verify settings unlock promptly and rapid restart survives late destruction.
-- [ ] Attach the final comparison, known compatibility changes and outstanding
-  risks to the migration PR before merging into `trunk`.
+- [ ] Summarize the comparison, compatibility changes and unresolved risks
+  in the release notes.
 
 ## Upstream follow-up
 
@@ -370,7 +377,8 @@ test build and address different failure paths.
 - [Release pair](#release-pair), [workload](#workload), [upgrade](#upgrade-and-forwarding) and [performance](#release-performance)
 - [Startup protection](#startup-protection-retest), [network changes](#network-and-lifecycle-retest), [fault recovery](#fault-recovery-and-notification-retest) and [shutdown](#android-11-shutdown-timeout)
 - [Offline upgrade](#phase-61--offline-upgrade-with-implicit-cache-paths), [process loss](#automatic-recovery-retest) and [16 KiB pages](#phase-63--16-kib-runtime)
-- [Profile compatibility](#phase-64--profile-compatibility), [Ktor downloads](#subscription-transport-retest) and [sustained forwarding](#phase-65--repeated-starts-and-sustained-forwarding)
+- [Profile compatibility](#phase-64--profile-compatibility), [Ktor downloads](#subscription-transport-retest) and [repeated starts](#earlier-start-and-stop-cycles)
+- [Phase 6 Release endurance test](#phase-6-release-endurance-test), [pre-Ktor baseline](#pre-ktor-baseline) and [interrupted runs](#interrupted-release-runs)
 
 ### Release pair
 
@@ -712,16 +720,6 @@ rule-set rejection, IPv6, system proxy and DNS passed offline on Concord.
 The original mihomo probe sent the rule-set target to B on its first run,
 so this run only establishes rejection on the upgraded build.
 
-### Phase 6.3 — 16 KiB runtime
-
-The Android 16 ARM64 emulator (`BE2A.250530.026.F3`) reported 16384 from
-`adb shell getconf PAGE_SIZE`. All 15 JNI tests at the time passed. The ARM64
-Release APK installed, forwarded through B, applied A and REJECT rules and
-passed IPv6, system HTTP proxy and both DNS probes. Stop closed the mixed
-listener and a new start returned to B. With malformed YAML the VPN stayed
-registered and the canary timed out. Repair restored B on the same proxy
-endpoint. A later invalid reload retained B.
-
 ### Phase 6.2 — Restart and process loss
 
 On API 37 ARM64, enabling the same `RestartReceiver` component as the app's
@@ -802,6 +800,16 @@ run a second crash within a minute led Android to schedule a 30-minute delay.
 Tabby leaves retry timing to Android. A missing tunnel can permit direct
 connections during that gap. Use Android's **Always-on VPN** and **Block
 connections without VPN** when direct fallback is unacceptable.
+
+### Phase 6.3 — 16 KiB runtime
+
+The Android 16 ARM64 emulator (`BE2A.250530.026.F3`) reported 16384 from
+`adb shell getconf PAGE_SIZE`. All 15 JNI tests at the time passed. The ARM64
+Release APK installed, forwarded through B, applied A and REJECT rules and
+passed IPv6, system HTTP proxy and both DNS probes. Stop closed the mixed
+listener and a new start returned to B. With malformed YAML the VPN stayed
+registered and the canary timed out. Repair restored B on the same proxy
+endpoint. A later invalid reload retained B.
 
 ### Phase 6.4 — Profile compatibility
 
@@ -885,6 +893,59 @@ runtime test was performed.
 
 ### Phase 6.5 — Repeated starts and sustained forwarding
 
+#### Phase 6 Release endurance test
+
+On 2026-12-19 two ARM64 emulators ran the same signed Tabby 3.3.1 Release
+from [`ed6f93f0`](https://github.com/Goooler/Tabby/commit/ed6f93f018f7f54625c7755d825efe6292d5fc8b)
+with Concord `android-v0.1.0+3`. The APK installed on both guests had SHA-256
+`86d4fc03c3f7137902d0fe7f1e3ed3a4bd10c7c1ec9b3acfd0ee35dcc1e0b3a7`.
+
+An ADB disconnect broke port forwarding about nine seconds into the initial
+attempt. Both workloads restarted from zero using local SOCKS5 fixtures
+independent of ADB forwarding. A separate app UID generated the traffic.
+
+- **API 36, 16 KiB** (`BE2A.250530.026.F3`). Every two minutes, download
+  four 16 MiB bodies through B and verify each length. Check the private and
+  public targets, mixed listener, A and REJECT rules, IPv6, Android HTTP
+  proxy and both DNS targets. The emulator's host alias reaches the fixtures.
+- **API 37, 4 KiB** (`CE2A.260420.051.A2`). Send one numbered request every
+  five seconds on a single TCP connection. Check each reply and hold the
+  connection until VPN stop. The server in the guest closes its listening
+  socket after accepting the connection, so the client cannot reconnect.
+
+**All 31 transfer and routing rounds passed** from minute 0 through 60.
+The server logged 124 transfers through B (1,984 MiB) and no requests to
+the direct canary. **All 721 TCP exchanges passed** in 3,600.005 seconds
+with a maximum round trip of 48 ms. Stopping the VPN reset the client
+connection and the server observed EOF.
+
+Each guest kept the same background PID across 61 samples taken once per
+minute before any scheduled transfer. The counts include the in-process
+recorder. CPU time is the difference between samples 0 and 60, excluding
+the final transfer. PSS peaks refer to sampled values.
+
+| Guest | PSS at minutes 0 → 10 → 60 (KiB) | Peak PSS (KiB) | CPU (s) | FDs / sockets / TUN | Threads |
+| --- | --- | ---: | ---: | --- | --- |
+| API 36, 16 KiB | 40,999 → 37,395 → 35,643 | 41,632 | 33.882 | 101 / 7 / 3 | 22 |
+| API 37, 4 KiB | 33,275 → 33,903 → 34,377 | 34,427 | 9.815 | 109 / 7 / 3 | 22–27 |
+
+After stop, both mixed ports and both advertised HTTP proxy addresses
+refused new connections. TUN counts stayed at zero at 5, 30 and 75 seconds.
+Both processes stayed alive. FD and socket counts held steady across all
+three observations.
+
+| Guest | FDs / sockets | Threads at 5 → 30 → 75 s | PSS at 75 s (KiB) | CPU from 5 to 75 s (ms) |
+| --- | --- | --- | ---: | ---: |
+| API 36, 16 KiB | 94 / 5 | 28 → 25 → 22 | 38,813 | 91 |
+| API 37, 4 KiB | 101 / 4 | 28 → 26 → 22 | 33,611 | 97 |
+
+The API 37 process gained 1,102 KiB of PSS during forwarding. The API 36
+process used more memory after stop than at minute 60. A single hour cannot
+establish a long-term memory trend. The workloads differ, so these measurements
+cannot isolate page-size effects or predict physical battery use.
+
+#### Earlier start and stop cycles
+
 Each ARM64 Release test used a single background process for 100 start/stop
 cycles. On every start the private, public and mixed probes reached B. Every
 stop closed the listener and reduced the TUN descriptor count from three to
@@ -899,21 +960,22 @@ On the Ktor build, Binder threads rose from 7 to 16 and threads named
 `concord` from 3 to 4. The latter disappeared within 30 seconds after the last
 stop. Total threads fell to 34 at 75 seconds and stayed there at five minutes.
 
-The 16 KiB guest also ran for one hour in a fresh process. Sample every minute
-and transfer 64 MiB every two minutes, including both endpoints. All 31
+#### Pre-Ktor baseline
+
+The 16 KiB guest ran for one hour in a fresh process. The test sampled every
+minute and transferred 64 MiB every two minutes, including both endpoints. All 31
 transfers and exit checks passed. Across 61 samples the process retained 99
 file descriptors, seven sockets and three TUN descriptors. PSS grew from
 28,061 KiB to 37,370 at minute 10 and 38,178 at minute 60. Threads ranged from
 22 to 25. Stop closed the listener and released all three TUN descriptors.
-This run started before the Ktor switch. Its ARM64 APK SHA-256 was
+The ARM64 APK SHA-256 was
 `cf0431da27732c98c1d2f7d606fb10bb5fa44a69c0d1d921ddaeec0968b4941e`.
 
 #### Interrupted Release runs
 
-**Sustained testing of the reviewed build is deferred.** These local runs
-stopped manually during review. Keep them separate from the completed
-pre-Ktor hour above. All tests used independent app UIDs and local SOCKS5
-fixtures. No subscription traffic was used for sustained testing.
+These earlier runs stopped manually during review. Their samples are excluded
+from the one-hour results. All sustained tests used local SOCKS5 fixtures
+and separate app UIDs without sending traffic to subscription nodes.
 
 | ARM64 Release | Guest | Observed before stop |
 | --- | --- | --- |

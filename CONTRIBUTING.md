@@ -4,11 +4,9 @@ Thank you for contributing to this project.
 
 ## Project Overview
 
-**Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
-The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-See the [migration plan, fixes and test results](docs/concord-migration.md).
-Use `trunk` for daily use while device testing is in progress.
-The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
+**Tabby** is an Android proxy and VPN client written in Kotlin and Jetpack
+Compose. It uses Concord for forwarding. The [migration guide](docs/concord-migration.md)
+tracks the move from mihomo, the comparison builds and the remaining device tests.
 
 - **Application ID**: `io.github.goooler.tabby`
 - **Min SDK**: 28 | **Compile SDK**: 37 | **Target SDK**: 37
@@ -72,7 +70,7 @@ androidApp → ui/*
 ## Development Setup
 
 1. Fork this repository.
-2. Check out the migration branch with `git clone --branch concord https://github.com/Goooler/Tabby`.
+2. Clone your fork and branch from `trunk`.
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
@@ -95,8 +93,7 @@ archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
 `libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
 the RPC schema. No local Go or Rust toolchain is required.
 
-Once the [Renovate configuration](.github/renovate.json5) reaches `trunk`, Renovate
-tracks stable `android-v` releases and updates only `concord` in
+[Renovate](.github/renovate.json5) tracks stable `android-v` releases and updates only `concord` in
 `gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
 disabled. For a manual upgrade, change the same catalog entry.
 
@@ -152,7 +149,7 @@ that no active rule or group currently uses.
 
 ### Compatibility
 
-- Age support is retired on this branch. Keep the Room v2 columns and migration so existing
+- Age support is retired. Keep the Room v2 columns and migration so existing
   installations retain their data. The UI receives only the encrypted flag. Encrypted profiles
   cannot be selected or refreshed. Users can import an unencrypted copy.
 - On API 29 and newer, the system proxy option adds a separate HTTP listener on a random
