@@ -204,6 +204,20 @@ actions and check the VPN network ID, mixed port and actual exit after each burs
 - Only API 37 ran on device. The API 28–30 network request path still needs
   device coverage. Local exits cannot verify long-lived WAN flows across handover.
 
+## Fault recovery and notification retest
+
+- Phase 5.3 injected an `engine.state` TUN failure in the JNI test. The native
+  listener closed, the Android socket pair stayed open and the same profile
+  could start the listener again. This tests Tabby's response to a fault.
+  Repeat with an actual fatal read after upgrading past upstream `fcc50791`.
+- On the API 37 emulator, first verify the separate probe can reach the private
+  canary with the VPN off. Grant the probe local network access for this check.
+  All six requests timed out during invalid startup. Repair restored B and a
+  subsequent bad reload retained B. Stopping restored the direct canary.
+- For Phase 5.4, transfer 16 MiB while awake, turn the screen off and transfer
+  another 32 MiB. The dynamic notification stayed at 16 MiB while asleep and
+  showed 48 MiB after wake. Forwarding, DNS and IPv6 still passed.
+
 ## Before merging
 
 - Test boot and unexpected service death separately. Android can

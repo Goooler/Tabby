@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -109,9 +110,12 @@ object Clash {
 
   fun queryTunnelState() = TunnelState(runtime?.mode ?: TunnelState.Mode.Rule)
 
-  fun queryTrafficNow() = runtime?.traffic ?: Traffic(0)
+  val traffic
+    get() = checkNotNull(runtime).traffic.asStateFlow()
 
-  fun queryTrafficTotal() = runtime?.total ?: Traffic(0)
+  fun queryTrafficNow() = runtime?.traffic?.value?.now ?: Traffic(0)
+
+  fun queryTrafficTotal() = runtime?.traffic?.value?.total ?: Traffic(0)
 
   suspend fun notifyDnsChanged(dns: List<String>, interfaceChanged: Boolean) {
     runtime

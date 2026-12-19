@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.core.model.Traffic
+import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
@@ -19,6 +20,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
@@ -39,13 +41,7 @@ internal class ConcordRuntime(
 ) {
   private val changes = Mutex()
   val proxies = Proxies(client)
-  @Volatile
-  var traffic = Traffic(0)
-    private set
-
-  @Volatile
-  var total = Traffic(0)
-    private set
+  val traffic = MutableStateFlow(TrafficSnapshot())
 
   @Volatile
   var mode = TunnelState.Mode.Rule
@@ -78,8 +74,11 @@ internal class ConcordRuntime(
                   is StreamUpdate.Snapshot -> update.value
                   is StreamUpdate.Batch -> update.data.lastOrNull()
                 }?.jsonObject ?: return@collect
-              traffic = Traffic(data.number("up"), data.number("down"))
-              total = Traffic(data.number("totalUp"), data.number("totalDown"))
+              traffic.value =
+                TrafficSnapshot(
+                  Traffic(data.number("up"), data.number("down")),
+                  Traffic(data.number("totalUp"), data.number("totalDown")),
+                )
             }
           }
           try {
