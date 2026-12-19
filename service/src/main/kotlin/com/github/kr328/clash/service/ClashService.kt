@@ -4,65 +4,20 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.service.clash.ClashRuntime
-import com.github.kr328.clash.service.clash.clashRuntime
-import com.github.kr328.clash.service.clash.module.AppListCacheModule
-import com.github.kr328.clash.service.clash.module.CloseModule
-import com.github.kr328.clash.service.clash.module.ConfigurationModule
-import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
-import com.github.kr328.clash.service.clash.module.NetworkObserveModule
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.service.clash.launchRuntime
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.module.SuspendModule
-import com.github.kr328.clash.service.clash.module.TimeZoneModule
-import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withContext
 
 class ClashService : BaseService() {
-  private val self: ClashService
-    get() = this
-
   private var reason: String? = null
-  private val controller = ClashServiceController(this) { runtime.launch() }
+  private val controller = ClashServiceController(this) { startRuntime() }
 
-  private val runtime: ClashRuntime = clashRuntime {
-    val store = ServiceStore(self)
-
-    val close = install(CloseModule(self))
-    val config = install(ConfigurationModule(self))
-    val network = install(NetworkObserveModule(self))
-
-    if (store.dynamicNotification) install(DynamicNotificationModule(self))
-    else install(StaticNotificationModule(self))
-
-    install(AppListCacheModule(self))
-    install(TimeZoneModule(self))
-    install(SuspendModule(self))
-
-    try {
-      while (isActive) {
-        val quit = select {
-          close.onEvent { true }
-          config.onEvent {
-            reason = it.message
-
-            true
-          }
-          network.onEvent { false }
-        }
-
-        if (quit) break
-      }
-    } catch (e: Exception) {
-      Logger.e("Create clash runtime: ${e.message}", e)
-
-      reason = e.message
-    } finally {
-      withContext(NonCancellable) { controller.onFinished(reason) }
+  private fun startRuntime() {
+    launchRuntime(this) {
+      reason = it
+      controller.onFinished(it)
     }
   }
 
@@ -95,6 +50,6 @@ class ClashService : BaseService() {
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
 
-    runtime.requestGc()
+    Clash.forceGc()
   }
 }

@@ -13,14 +13,11 @@ import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.util.asSocketAddressText
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withContext
 
-class NetworkObserveModule(service: Service) : Module<Network>(service) {
+class NetworkObserveModule(service: Service) : Module<Network?>(service) {
   private val connectivity = service.getSystemService<ConnectivityManager>()!!
-  private val networks: Channel<Network> = Channel(Channel.UNLIMITED)
+  private val networks: Channel<Unit> = Channel(Channel.CONFLATED)
   private val request =
     NetworkRequest.Builder()
       .apply {
@@ -40,7 +37,8 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
 
   private val networkInfos = ConcurrentHashMap<Network, NetworkInfo>()
 
-  @Volatile private var curDnsList = emptyList<String>()
+  private var currentNetwork: Network? = null
+  private var curDnsList = emptyList<String>()
 
   private val callback =
     object : ConnectivityManager.NetworkCallback() {
@@ -54,17 +52,13 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         networkInfos.computeIfPresent(network) { _, info ->
           info.copy(losingMs = System.currentTimeMillis() + maxMsToLive)
         }
-        notifyDnsChange()
-
-        networks.trySend(network)
+        networks.trySend(Unit)
       }
 
       override fun onLost(network: Network) {
         Logger.i("NetworkObserve onLost network=$network")
         networkInfos.remove(network)
-        notifyDnsChange()
-
-        networks.trySend(network)
+        networks.trySend(Unit)
       }
 
       override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -72,9 +66,7 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
         networkInfos.computeIfPresent(network) { _, info ->
           info.copy(dnsList = linkProperties.dnsServers)
         }
-        notifyDnsChange()
-
-        networks.trySend(network)
+        networks.trySend(Unit)
       }
 
       override fun onUnavailable() {
@@ -95,15 +87,13 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
     }
   }
 
-  private fun unregister(): Boolean {
+  private fun unregister() {
     Logger.i("NetworkObserve start unregister")
     try {
       connectivity.unregisterNetworkCallback(callback)
     } catch (e: Exception) {
       Logger.w("NetworkObserve unregister failed", e)
     }
-
-    return false
   }
 
   private fun networkToInt(entry: Map.Entry<Network, NetworkInfo>): Int {
@@ -128,46 +118,24 @@ class NetworkObserveModule(service: Service) : Module<Network>(service) {
     } + (if (entry.value.isAvailable()) 0 else 10)
   }
 
-  private fun notifyDnsChange() {
-    val dnsList =
-      networkInfos
-        .asSequence()
-        .minByOrNull { networkToInt(it) }
-        ?.value
-        ?.dnsList
-        .orEmpty()
-        .map { x -> x.asSocketAddressText(53) }
-    val prevDnsList = curDnsList
-    if (dnsList.isNotEmpty() && prevDnsList != dnsList) {
-      Logger.i("notifyDnsChange $prevDnsList -> $dnsList")
-      curDnsList = dnsList
-      Clash.notifyDnsChanged(dnsList)
+  private suspend fun notifyDnsChange() {
+    val best = networkInfos.asSequence().minByOrNull { networkToInt(it) }
+    val servers = best?.value?.dnsList.orEmpty().map { it.asSocketAddressText(53) }
+    val changed = best?.key != currentNetwork
+    if (changed || servers != curDnsList) {
+      Clash.notifyDnsChanged(servers, changed)
+      if (changed) enqueueEvent(best?.key)
+      currentNetwork = best?.key
+      curDnsList = servers
     }
   }
 
   override suspend fun run() {
-    register()
-
+    if (!register()) return
     try {
-      while (true) {
-        val quit = select {
-          networks.onReceive {
-            enqueueEvent(it)
-
-            false
-          }
-        }
-        if (quit) {
-          return
-        }
-      }
+      for (change in networks) notifyDnsChange()
     } finally {
-      withContext(NonCancellable) {
-        unregister()
-
-        Logger.i("NetworkObserve dns = []")
-        Clash.notifyDnsChanged(emptyList())
-      }
+      unregister()
     }
   }
 }
