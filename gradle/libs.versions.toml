@@ -82,6 +82,6 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 jb-compose = { id = "org.jetbrains.compose", version.ref = "cmp" }
-ksp = "com.google.devtools.ksp:2.3.15"
+ksp = "com.google.devtools.ksp:2.3.16"
 download = "de.undercouch.download:5.7.0"
 spotless = "com.diffplug.spotless:8.12.0"
