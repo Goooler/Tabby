@@ -16,7 +16,6 @@ import com.github.kr328.clash.service.util.sendBroadcastSelf
 import com.github.kr328.clash.service.util.sendProfileLoaded
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
@@ -26,7 +25,6 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
   data class LoadException(val message: String)
 
   private val store = ServiceStore(service)
-  private val reload = Channel<Unit>(Channel.CONFLATED)
 
   override suspend fun run() {
     val broadcasts = receiveBroadcast {
@@ -36,23 +34,38 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
     var loaded: Uuid? = null
 
-    reload.trySend(Unit)
-
-    while (true) {
-      val changed: Uuid? = select {
-        broadcasts.onReceive {
-          if (it.action == Intents.ACTION_PROFILE_CHANGED)
-            it.getSerializableCompat(Intents.EXTRA_UUID)
-          else null
-        }
-        reload.onReceive { null }
+    suspend fun blockTraffic() {
+      withContext(Dispatchers.Main.immediate) {
+        StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
+        service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
       }
+    }
+
+    var initial = true
+    while (true) {
+      var changed: Uuid? = null
+      if (!initial) {
+        val intent =
+          select<Intent?> {
+            Clash.onTunFault { null }
+            broadcasts.onReceive { it }
+          }
+        if (intent == null) {
+          if (!Clash.isForwarding) {
+            loaded = null
+            blockTraffic()
+          }
+          continue
+        }
+        if (intent.action == Intents.ACTION_PROFILE_CHANGED)
+          changed = intent.getSerializableCompat(Intents.EXTRA_UUID)
+      }
+      initial = false
 
       try {
         val current = store.activeProfile ?: throw NullPointerException("No profile selected")
 
         if (current == loaded && changed != null && changed != loaded) continue
-
         val active =
           ImportedDao().queryByUUID(current) ?: throw NullPointerException("No profile selected")
 
@@ -77,10 +90,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         // profile. Validation errors during forwarding leave the last routes intact.
         if (service is VpnService && !Clash.isForwarding) {
           loaded = null
-          withContext(Dispatchers.Main.immediate) {
-            StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
-            service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
-          }
+          blockTraffic()
         } else if (loaded == null || !ImportedDao().exists(loaded)) {
           return enqueueEvent(LoadException(e.message ?: "Unknown"))
         } else if (!Clash.isForwarding) {

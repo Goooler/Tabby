@@ -46,6 +46,9 @@ import kotlinx.serialization.json.put
 object Clash {
   val coreVersion = BuildConfig.CONCORD_VERSION
   @Volatile private var runtime: ConcordRuntime? = null
+  val onTunFault
+    get() = checkNotNull(runtime).onTunFault
+
   val isForwarding: Boolean
     get() = runtime?.activeProfile != null
 

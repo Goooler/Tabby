@@ -9,12 +9,18 @@ import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +35,7 @@ import kotlinx.serialization.json.putJsonObject
 internal class ConcordRuntime(
   val client: ConcordClient,
   private val vpn: ConcordVpn?,
+  private val engineStates: () -> Flow<StreamUpdate> = { client.watch("engine.state") },
 ) {
   private val changes = Mutex()
   val proxies = Proxies(client)
@@ -50,6 +57,11 @@ internal class ConcordRuntime(
 
   private var ignoredSettings = emptyList<String>()
   private var applied = false
+  private var tunMonitor: Job? = null
+  private val faults = Channel<Unit>(Channel.CONFLATED)
+  val onTunFault
+    get() = faults.onReceive
+
   private lateinit var scope: CoroutineScope
 
   suspend fun run(block: suspend () -> Unit) {
@@ -99,6 +111,7 @@ internal class ConcordRuntime(
         ignored ->
         // A rejected embedded apply can install DIRECT before its error is delivered.
         // Never let a live listener or inherited TUN observe that intermediate state.
+        tunMonitor?.cancel()
         activeProfile = null
         try {
           withTimeout(60000) {
@@ -114,6 +127,7 @@ internal class ConcordRuntime(
             if (vpn != null) vpn.start(client) else client.call("engine.start")
             ignoredSettings = ignored
             activeProfile = dir.name
+            if (vpn != null) tunMonitor = scope.launch { monitorTun() }
           }
         } catch (e: Exception) {
           // Cancellation of the service is handled by run's finally block. Otherwise
@@ -124,6 +138,32 @@ internal class ConcordRuntime(
           throw e
         }
       }
+    }
+  }
+
+  private suspend fun monitorTun() {
+    engineStates()
+      .retryWhen { cause, _ ->
+        if (cause !is RpcException) return@retryWhen false
+        Logger.w("Retrying the Concord TUN monitor", cause)
+        delay(1000)
+        true
+      }
+      .first { it.hasTunFault() }
+    changes.withLock {
+      // A successful reload cancels the old monitor under this same lock, even
+      // when a late event belongs to a previous load of the same profile.
+      currentCoroutineContext().ensureActive()
+      activeProfile = null
+      Logger.e("Concord reported a TUN fault. Blocking VPN traffic.")
+      faults.trySend(Unit)
+      try {
+        withTimeout(5000) { retire(client) }
+      } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        Logger.w("Unable to retire the failed TUN", e)
+      }
+      proxies.reset()
     }
   }
 
@@ -230,5 +270,16 @@ internal class ConcordRuntime(
     if (clearNetwork)
       connection.call("network.update", buildJsonObject { put("dnsServers", strings(emptyList())) })
     connection.call("core.releaseMemory")
+  }
+}
+
+internal fun StreamUpdate.hasTunFault(): Boolean {
+  val states =
+    when (this) {
+      is StreamUpdate.Snapshot -> listOfNotNull(value)
+      is StreamUpdate.Batch -> data
+    }
+  return states.any { status ->
+    status.jsonObject.array("faults").any { it.jsonObject.text("service") == "tun" }
   }
 }

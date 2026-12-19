@@ -145,6 +145,12 @@ should request a full Concord reset. Retry failed updates while the selection ho
 Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers,
 rapid restarts, revocation and late cleanup.
 
+Each successful VPN profile commit owns an `engine.state` subscription. A reported
+TUN fault retires the reader and listeners while the Android descriptor stays
+open for recovery. The pinned release predates upstream commit `fcc50791`, so it
+can miss read failures after startup. The device test injects the fault event
+and uses native listeners and a socket pair to verify cleanup and recovery.
+
 ### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,

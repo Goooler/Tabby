@@ -16,11 +16,15 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.parcelableCreator
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
@@ -112,6 +116,64 @@ class ConcordSmokeTest {
               load()
               check(runtime.activeProfile == dir.name)
               Socket("127.0.0.1", port).close()
+            }
+          }
+        }
+        check(!device.fileDescriptor.valid())
+        ServerSocket(port).close()
+      }
+    }
+  }
+
+  @Test
+  fun tunFaultBlocksUntilReloadAndIgnoresRetiredReaders() = runBlocking {
+    withTimeout(30000) {
+      val dir = context.filesDir.resolve("imported/fault").apply { mkdirs() }
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      val port = ServerSocket(0).use { it.localPort }
+      val (device, peer) = ParcelFileDescriptor.createSocketPair()
+      peer.use {
+        val spec = Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
+        ConcordClient().use { client ->
+          ConcordVpn(spec, client.init(context)).use { tun ->
+            // Only engine.state is synthetic. Use the native reader and listener for each load.
+            val watches = Channel<Channel<StreamUpdate>>(Channel.UNLIMITED)
+            val runtime =
+              ConcordRuntime(client, tun) {
+                Channel<StreamUpdate>(Channel.UNLIMITED)
+                  .also { watches.trySend(it) }
+                  .consumeAsFlow()
+              }
+            runtime.run {
+              suspend fun load(): Channel<StreamUpdate> {
+                runtime.load(
+                  dir,
+                  ConfigurationOverride(mixedPort = port),
+                  ConfigurationOverride(),
+                  emptyMap(),
+                )
+                return watches.receive()
+              }
+              val fault =
+                StreamUpdate.Snapshot(
+                  Json.parseToJsonElement(
+                    """{"state":"running","faults":[{"service":"tun","reason":"other","message":"read failed"}]}""",
+                  ),
+                )
+              val old = load()
+              val current = load()
+              check(old.receiveCatching().isClosed)
+              check(old.trySend(fault).isFailure)
+              check(runtime.activeProfile == dir.name)
+              current.send(fault)
+              select<Unit> { runtime.onTunFault {} }
+              check(runtime.activeProfile == null && device.fileDescriptor.valid())
+              runtime.configuration() // Wait for listener retirement under the profile lock.
+              ServerSocket(port).close()
+              load()
+              check(runtime.activeProfile == dir.name)
+              Socket("127.0.0.1", port).close()
+              check(device.fileDescriptor.valid())
             }
           }
         }
