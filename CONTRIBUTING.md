@@ -97,10 +97,13 @@ the RPC schema. No local Go or Rust toolchain is required.
 `gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
 disabled. For a manual upgrade, change the same catalog entry.
 
-If the C header or RPC schema changes, `:core:prepareConcord` fails. Review the
-interface changes and adapt the bindings before updating the affected hashes in
-`core/concord/SHA256SUMS`. To obtain the new hashes, substitute the proposed tag
-in this command.
+For every Concord update, check the JNI bridge against the pinned C header
+(`concord.h`) and the JSON-RPC client against the pinned schema (`api.json`).
+Run the [bridge and runtime tests](#bridge-and-runtime-tests) to verify compatibility.
+
+If either file changes, `:core:prepareConcord` fails. Review the interface changes
+and adapt the bindings before updating the affected hashes in `core/concord/SHA256SUMS`.
+To obtain the new hashes, substitute the proposed tag in this command.
 
 ```bash
 gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
@@ -149,9 +152,11 @@ that no active rule or group currently uses.
 
 ### Compatibility
 
-- Age support is retired. Keep the Room v2 columns and migration so existing
-  installations retain their data. The UI receives only the encrypted flag. Encrypted profiles
-  cannot be selected or refreshed. Users can import an unencrypted copy.
+- Age support is retired. Keep the Room v2 columns and migration to preserve
+  existing encrypted profiles and their keys. Never expose stored keys to the
+  UI, logs or Binder clients. Use only the `encrypted` flag to communicate
+  encryption status. Encrypted profiles cannot be selected or refreshed.
+  Users can import an unencrypted copy.
 - On API 29 and newer, the system proxy option adds a separate HTTP listener on a random
   loopback address and dynamic port for the VPN session. Android supplies no credentials,
   so only this listener uses `users: []`. Local apps can use it without authentication.
