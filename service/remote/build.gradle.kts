@@ -5,11 +5,11 @@ plugins {
 }
 
 dependencies {
-  implementation(projects.core.model)
-  implementation(projects.core)
-
-  implementation(libs.kotlin.coroutine.android)
   api(libs.kaidl.runtime)
+
+  implementation(projects.core)
+  implementation(projects.core.model)
+  implementation(libs.kotlin.coroutine.android)
 
   ksp(libs.kaidl.compiler)
 }

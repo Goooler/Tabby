@@ -8,21 +8,21 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(projects.ui)
-
-      implementation(libs.composePreference)
-
-      implementation(libs.semver)
       implementation(libs.bundles.ktor.client)
+      implementation(libs.composePreference)
+      implementation(libs.kotlin.serialization.json)
       implementation(libs.ktor.client.content.negotiation)
       implementation(libs.ktor.client.serialization.json)
-      implementation(libs.kotlin.serialization.json)
+      implementation(libs.semver)
     }
     androidMain.dependencies {
       implementation(projects.glue)
     }
-    getByName("androidHostTest").dependencies {
-      implementation(libs.bundles.test)
-      implementation(libs.assertk)
+    named("androidHostTest") {
+      dependencies {
+        implementation(libs.assertk)
+        implementation(libs.bundles.test)
+      }
     }
   }
 }

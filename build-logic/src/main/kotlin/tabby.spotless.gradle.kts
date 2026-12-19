@@ -8,6 +8,7 @@ val ktfmtVersion = libs.ktfmt.get().version
 spotless {
   kotlin {
     target(if (isRoot) "build-logic/src/**/*.kt" else "src/**/*.kt")
+    addStep(forbidStarImports())
     ktfmt(ktfmtVersion).googleStyle()
   }
   kotlinGradle {
@@ -16,6 +17,8 @@ spotless {
     } else {
       target("*.gradle.kts")
     }
+    addStep(forbidStarImports())
+    addStep(sortDependencies())
     ktfmt(ktfmtVersion).googleStyle()
   }
 }
