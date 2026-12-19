@@ -7,8 +7,7 @@ import com.github.kr328.clash.core.database.PendingDao
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.remote.IProfileManager
-import com.github.kr328.clash.service.remote.ProfileParcelable
-import com.github.kr328.clash.service.remote.toParcelable
+import com.github.kr328.clash.service.remote.ProfileParcel
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.directoryLastModified
 import com.github.kr328.clash.service.util.generateProfileUUID
@@ -155,31 +154,31 @@ class ProfileManager(private val context: Context) :
     ProfileProcessor.delete(context, uuid)
   }
 
-  override suspend fun queryByUUID(uuid: Uuid): ProfileParcelable? {
-    return resolveProfile(uuid)?.toParcelable()
+  override suspend fun queryParcelByUUID(uuid: Uuid): ProfileParcel? {
+    return resolveProfile(uuid)?.let(::ProfileParcel)
   }
 
-  override suspend fun queryAll(): List<ProfileParcelable> {
+  override suspend fun queryAllParcels(): List<ProfileParcel> {
     val uuids =
       withContext(Dispatchers.IO) {
         (ImportedDao().queryAllUUIDs() + PendingDao().queryAllUUIDs()).distinct()
       }
 
-    return uuids.mapNotNull { resolveProfile(it)?.toParcelable() }
+    return uuids.mapNotNull { queryParcelByUUID(it) }
   }
 
-  override suspend fun queryActive(): ProfileParcelable? {
+  override suspend fun queryActiveParcel(): ProfileParcel? {
     val active = store.activeProfile ?: return null
 
     return if (ImportedDao().exists(active)) {
-      resolveProfile(active)?.toParcelable()
+      queryParcelByUUID(active)
     } else {
       null
     }
   }
 
-  override suspend fun setActive(profile: ProfileParcelable) {
-    ProfileProcessor.active(context, profile.uuid)
+  override suspend fun setActive(uuid: Uuid) {
+    ProfileProcessor.active(context, uuid)
   }
 
   private suspend fun resolveProfile(uuid: Uuid): Profile? {

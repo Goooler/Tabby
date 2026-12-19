@@ -79,7 +79,7 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
           EventState.ShowMessage(getString(Res.string.encrypted_profile_unsupported)),
         )
       } else if (profile.imported) {
-        withProfile { setActive(profile) }
+        withProfile { setActive(profile.uuid) }
       } else {
         eventState.tryEmit(
           EventState.ShowEditableMessage(

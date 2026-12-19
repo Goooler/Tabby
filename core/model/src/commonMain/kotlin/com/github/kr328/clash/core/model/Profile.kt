@@ -3,6 +3,7 @@ package com.github.kr328.clash.core.model
 import kotlin.uuid.Uuid
 import kotlinx.serialization.Serializable
 
+@Parcelize
 @Serializable
 data class Profile(
   val uuid: Uuid,
@@ -19,7 +20,7 @@ data class Profile(
   val imported: Boolean,
   val pending: Boolean,
   val encrypted: Boolean = false,
-) {
+) : Parcelable {
   enum class Type {
     File,
     Url,
