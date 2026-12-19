@@ -7,8 +7,8 @@ Thank you for contributing to this project.
 **Tabby** is an Android proxy and VPN client written in Kotlin and Jetpack
 Compose. It uses Concord for forwarding. The [migration guide](docs/concord-migration.md)
 tracks the move from mihomo, the comparison builds and the remaining device tests.
-The [Compose Multiplatform plan](docs/cmp-migration.md) tracks which Android
-screens will be shared with the macOS client and how to verify each step.
+The [CMP and KMP migration plan](docs/cmp-migration.md) covers moving UI and
+feature logic into shared libraries while keeping Android as the only app.
 
 - **Application ID**: `io.github.goooler.tabby`
 - **Min SDK**: 28 | **Compile SDK**: 37 | **Target SDK**: 37
