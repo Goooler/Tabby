@@ -4,11 +4,10 @@ plugins {
 }
 
 dependencies {
-  implementation(projects.core)
   implementation(projects.common)
-
-  implementation(libs.kotlin.coroutine.android)
+  implementation(projects.core)
   implementation(libs.androidx.room.runtime)
+  implementation(libs.kotlin.coroutine.android)
 
   ksp(libs.androidx.room.compiler)
 }

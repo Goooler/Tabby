@@ -265,7 +265,11 @@ command.
 Each module applies one convention plugin from [build-logic](build-logic/src/main/kotlin).
 Use `tabby.android.application` for the app, `tabby.android.library` for Android
 libraries and `tabby.android.multiplatform` for KMP libraries with Compose.
-All three apply `tabby.base` for Kotlin compiler options and Spotless.
+All three apply `tabby.base` for Kotlin compiler options and `tabby.spotless`
+for module formatting. The root project applies `tabby.spotless` directly so
+`./gradlew --non-interactive :spotlessCheck` checks the root Gradle scripts
+and all Kotlin sources and Gradle scripts in `build-logic`.
+
 Keep module-specific plugins, dependencies and build tasks in the module's
 `build.gradle.kts`.
 
@@ -281,7 +285,10 @@ Keep module-specific plugins, dependencies and build tasks in the module's
   - `androidx.compose.material3.ExperimentalMaterial3Api`
 - **Compiler flag**: `-Xcontext-sensitive-resolution`.
 - **Imports**: No wildcard imports (star import threshold is `Int.MAX_VALUE`).
-  `ktfmt` manages ordering automatically.
+  Spotless reports each wildcard import in Kotlin and Gradle Kotlin DSL files.
+  Replace these imports manually with explicit ones.
+- **Dependencies**: `spotlessApply` sorts Gradle dependency declarations by
+  configuration and places project dependencies before external libraries.
 - **Trailing commas**: allowed in both declarations and call sites.
 - **Indentation**: 2 spaces for Kotlin/Gradle, 4 spaces for C/CMake.
 
@@ -340,6 +347,7 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 | Job            | Gradle task                  | Description                              |
 |----------------|------------------------------|------------------------------------------|
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
+| `build-logic`  | `:build-logic:build`         | Build, validate and test convention plugins |
 | `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
 | `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |

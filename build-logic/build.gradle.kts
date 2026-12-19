@@ -21,14 +21,16 @@ fun pluginMarker(plugin: Provider<PluginDependency>) = plugin.map {
 }
 
 dependencies {
+  implementation(libs.gradle.dependencies.sorter)
+  // Make the shared catalog's type-safe accessors available to convention plugins.
+  implementation(files(libs.javaClass.superclass.protectionDomain.codeSource.location))
   implementation(pluginMarker(libs.plugins.android.application))
   implementation(pluginMarker(libs.plugins.android.library))
   implementation(pluginMarker(libs.plugins.android.multiplatform))
-  implementation(pluginMarker(libs.plugins.kotlin.multiplatform))
-  implementation(pluginMarker(libs.plugins.kotlin.compose))
   implementation(pluginMarker(libs.plugins.jb.compose))
+  implementation(pluginMarker(libs.plugins.kotlin.compose))
+  implementation(pluginMarker(libs.plugins.kotlin.multiplatform))
   implementation(pluginMarker(libs.plugins.spotless))
 
-  // Make the shared catalog's type-safe accessors available to convention plugins.
-  implementation(files(libs.javaClass.superclass.protectionDomain.codeSource.location))
+  testImplementation(libs.junit)
 }

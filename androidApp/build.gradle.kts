@@ -86,21 +86,17 @@ dependencies {
   implementation(projects.ui.crash)
   implementation(projects.ui.home)
   implementation(projects.ui.log)
-  implementation(projects.ui.proxy)
   implementation(projects.ui.profile)
+  implementation(projects.ui.proxy)
   implementation(projects.ui.settings)
-
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.core)
+  implementation(libs.jetbrains.androidx.navigation3.ui)
+  implementation(libs.jetbrains.compose.uiToolingPreview)
+  implementation(libs.koin.android)
   implementation(libs.kotlin.coroutine.android)
 
-  implementation(libs.androidx.core)
-  implementation(libs.androidx.activity.compose)
-
-  implementation(libs.jetbrains.compose.uiToolingPreview)
   debugImplementation(libs.jetbrains.compose.uiTooling)
-
-  implementation(libs.jetbrains.androidx.navigation3.ui)
-
-  implementation(libs.koin.android)
 
   androidTestImplementation(libs.bundles.androidTest)
 }

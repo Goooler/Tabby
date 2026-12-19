@@ -65,7 +65,8 @@ reorderable = "sh.calvin.reorderable:reorderable:3.1.0"
 junit = "junit:junit:4.13.2"
 assertk = "com.willowtreeapps.assertk:assertk:0.28.1"
 kermit = "co.touchlab:kermit:2.2.1"
-# Renovate tracks the ktfmt version used by Spotless in tabby.base.
+gradle-dependencies-sorter = "com.squareup:sort:0.21.0"
+# Renovate tracks the ktfmt version used by tabby.spotless.
 ktfmt = "org.jetbrains.kotlinx:ktfmt:0.65.1"
 
 [bundles]

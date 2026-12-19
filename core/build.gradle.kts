@@ -28,24 +28,29 @@ val concord =
     isTransitive = false
   }
 
+fun DependencyHandlerScope.addConcordArtifacts(configuration: Configuration) {
+  configuration(variantOf(libs.concord.header) { artifactType("h") })
+  configuration(variantOf(libs.concord.api) { artifactType("json") })
+  for ((archive, _) in concordPlatforms.values) {
+    configuration(variantOf(archive) { artifactType("zip") })
+  }
+}
+
 dependencies {
-  implementation(projects.core.model)
   implementation(projects.common)
+  implementation(projects.core.model)
   implementation(libs.androidx.core)
+  implementation(libs.bundles.ktor.client)
+  implementation(libs.bytesize)
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.kotlin.serialization.json)
-  implementation(libs.bytesize)
-  implementation(libs.bundles.ktor.client)
   implementation(libs.ktor.client.encoding)
 
   testImplementation(libs.bundles.test)
+
   androidTestImplementation(libs.bundles.androidTest)
 
-  concord(variantOf(libs.concord.header) { artifactType("h") })
-  concord(variantOf(libs.concord.api) { artifactType("json") })
-  for ((archive, _) in concordPlatforms.values) {
-    concord(variantOf(archive) { artifactType("zip") })
-  }
+  addConcordArtifacts(concord)
 }
 
 val concordDir = layout.buildDirectory.dir("generated/concord")
