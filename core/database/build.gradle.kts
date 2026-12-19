@@ -7,9 +7,7 @@ plugins {
 kotlin {
   compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
 
-  jvm("desktop")
-  iosArm64()
-  iosSimulatorArm64()
+  jvm()
 
   sourceSets {
     commonMain.dependencies {
@@ -23,9 +21,7 @@ kotlin {
 
 dependencies {
   add("kspAndroid", libs.androidx.room.compiler)
-  add("kspDesktop", libs.androidx.room.compiler)
-  add("kspIosArm64", libs.androidx.room.compiler)
-  add("kspIosSimulatorArm64", libs.androidx.room.compiler)
+  add("kspJvm", libs.androidx.room.compiler)
 }
 
 room3 {

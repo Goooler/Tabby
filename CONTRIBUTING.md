@@ -326,8 +326,8 @@ in [androidApp/build.gradle.kts](androidApp/build.gradle.kts).
 - The `service:remote` module defines IPC interfaces using `kaidl` annotations.
 - Keep profile fields in the shared `Profile` model. In `:core:model`,
   the Android target aliases `Parcelable` to `android.os.Parcelable` and registers
-  the common `@Parcelize` annotation with the compiler plugin. Desktop and
-  Native use an empty interface.
+  the common `@Parcelize` annotation with the compiler plugin. The JVM target
+  uses an empty interface.
 - kaidl 0.2.0 requires a direct Parcelable supertype. Keep `ProfileParcel` as
   a single-field wrapper for query results. `ProfileClient` unwraps them and
   delegates other calls to `IProfileManager`. Activation only needs a UUID.

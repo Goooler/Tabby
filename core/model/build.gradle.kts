@@ -13,9 +13,7 @@ kotlin {
       "plugin:org.jetbrains.kotlin.parcelize:additionalAnnotation=com.github.kr328.clash.core.model.Parcelize",
     )
   }
-  jvm("desktop")
-  iosArm64()
-  iosSimulatorArm64()
+  jvm()
 
   sourceSets {
     commonMain.dependencies {
