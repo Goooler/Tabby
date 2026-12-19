@@ -384,6 +384,21 @@ on this image. With both enabled a reboot also restored B.
 Keep unexpected process loss open. A service restart may reduce downtime but
 cannot block traffic while Android has no tunnel and lockdown is off.
 
+## Phase 6.4 — Profile compatibility
+
+All 17 JNI tests passed on the 4 KiB API 37 and 16 KiB API 36 ARM64 guests.
+The matrix commits Shadowsocks, Trojan, VMess, VLESS, Hysteria2 and TUIC nodes
+in select, fallback, URL test and load balance groups with Fake-IP DNS.
+It checks membership, quarantine status and the saved selection. These nodes
+point to a closed local port. Protocol handshakes and remote exits remain open.
+An inline proxy provider and a file-backed MRS IP-CIDR set load together.
+Other cases cover HTTP and YAML providers and a quarantined node.
+
+The API 37 Release build used the packaged geodata. Through its mixed listener,
+`GEOSITE,google` sent `www.google.com` to the local A fixture and `GEOIP,US`
+sent `8.8.8.8` there. The unmatched `198.51.100.77` used B. The local SOCKS
+fixtures returned distinct bodies without connecting to those destinations.
+
 ## Before merging
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before

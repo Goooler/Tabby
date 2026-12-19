@@ -32,6 +32,57 @@ class ProfileTest {
   private val dir = context.filesDir.resolve("imported/test").apply { mkdirs() }
 
   @Test
+  fun commonProtocolsAndGroupStrategiesSurviveProfileCommit() = runBlocking {
+    withTimeout(30000) {
+      val uuid = "00000000-0000-4000-8000-000000000001"
+      val nodes =
+        linkedMapOf(
+          "SS" to "ss, cipher: aes-128-gcm, password: test",
+          "Trojan" to "trojan, password: test",
+          "VMess" to "vmess, uuid: $uuid, alterId: 0, cipher: auto",
+          "VLESS" to "vless, uuid: $uuid",
+          "Hysteria2" to "hysteria2, password: test",
+          "TUIC" to "tuic, uuid: $uuid, password: test",
+        )
+      val groups = listOf("select", "fallback", "url-test", "load-balance")
+      dir
+        .resolve("config.yaml")
+        .writeText(
+          buildString {
+            appendLine("proxies:")
+            nodes.forEach { (name, spec) ->
+              appendLine("  - {name: $name, server: 127.0.0.1, port: 1, type: $spec}")
+            }
+            appendLine("proxy-groups:")
+            groups.forEach { group ->
+              appendLine(
+                "  - {name: group-$group, type: $group, proxies: ${nodes.keys.toList()}, url: 'http://127.0.0.1:1/', interval: 3600}",
+              )
+            }
+            appendLine("dns: {enable: true, enhanced-mode: fake-ip, nameserver: [127.0.0.1]}")
+            appendLine("rules: ['MATCH,group-select']")
+          },
+        )
+      ConcordClient().use { client ->
+        client.init(context)
+        val runtime = ConcordRuntime(client, null)
+        val blank = ConfigurationOverride()
+        runtime.run {
+          runtime.load(dir, blank, blank, mapOf("group-select" to "VLESS"))
+          val warnings = runtime.configuration().warnings
+          check(warnings.none { it.quarantined }) { warnings }
+          for (group in groups) {
+            val info = runtime.proxies.group("group-$group", ProxySort.Default)
+            check(info.proxies.map { it.name } == nodes.keys.toList()) { info }
+            if (group == "select") check(info.now == "VLESS") { info }
+          }
+          check(runtime.proxies.names(TunnelState.Mode.Rule, true) == listOf("group-select"))
+        }
+      }
+    }
+  }
+
+  @Test
   fun restartAndRejectInvalidReload() = runBlocking {
     withTimeout(30000) {
       val port = ServerSocket(0).use { it.localPort }

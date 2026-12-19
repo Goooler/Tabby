@@ -125,6 +125,53 @@ class SubscriptionTest {
   }
 
   @Test
+  fun inlineProxyAndBinaryRuleProviderLoadTogether() = runBlocking {
+    withTimeout(15000) {
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val dir = context.filesDir.resolve("imported/inline")
+      val providers = dir.resolve("providers").apply { mkdirs() }
+      // Zstd-compressed MRS v1 IP-CIDR set containing just 198.51.100.8/32.
+      providers
+        .resolve("test.mrs")
+        .writeBytes(
+          android.util.Base64.decode(
+            "KLUv/QRYLQEAuE1SUwEBAAAAAP//xjNkCAAA///GM2QIBQBEkQMEWAqsEDCAIiVKKoc=",
+            0,
+          ),
+        )
+      dir
+        .resolve("config.yaml")
+        .writeText(
+          """
+          proxy-providers:
+            Local:
+              type: inline
+              payload:
+                - {name: Loop, type: socks5, server: 127.0.0.1, port: 1}
+          rule-providers:
+            Blocked: {type: file, behavior: ipcidr, format: mrs, path: ./test.mrs}
+          proxy-groups:
+            - {name: Pick, type: select, use: [Local]}
+          rules:
+            - RULE-SET,Blocked,REJECT,no-resolve
+            - MATCH,Pick
+          """
+            .trimIndent(),
+        )
+      ConcordClient().use { client ->
+        client.init(context)
+        val runtime = ConcordRuntime(client, null)
+        val blank = ConfigurationOverride()
+        runtime.run {
+          runtime.load(dir, blank, blank, emptyMap())
+          check(client.providers().single { it.name == "Blocked" }.updatedAt > 0)
+          check(runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name == "Loop")
+        }
+      }
+    }
+  }
+
+  @Test
   fun offlineUpgradeReusesImplicitMihomoCaches() = runBlocking {
     withTimeout(15000) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
