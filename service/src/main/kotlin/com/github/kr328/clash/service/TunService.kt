@@ -8,6 +8,8 @@ import android.os.Build
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.util.mainIntent
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.util.parseInetSocketAddress
 import com.github.kr328.clash.service.clash.ClashRuntime
 import com.github.kr328.clash.service.clash.clashRuntime
 import com.github.kr328.clash.service.clash.module.AppListCacheModule
@@ -18,11 +20,12 @@ import com.github.kr328.clash.service.clash.module.NetworkObserveModule
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
 import com.github.kr328.clash.service.clash.module.SuspendModule
 import com.github.kr328.clash.service.clash.module.TimeZoneModule
-import com.github.kr328.clash.service.clash.module.TunModule
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
+import java.net.InetSocketAddress
+import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -41,7 +44,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     val store = ServiceStore(self)
 
     val close = install(CloseModule(self))
-    val tun = install(TunModule(self))
     val config = install(ConfigurationModule(self))
     val network = install(NetworkObserveModule(self))
 
@@ -53,26 +55,26 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     install(SuspendModule(self))
 
     try {
-      tun.open()
+      withTun {
+        while (isActive) {
+          val quit = select {
+            close.onEvent { true }
+            config.onEvent {
+              reason = it.message
 
-      while (isActive) {
-        val quit = select {
-          close.onEvent { true }
-          config.onEvent {
-            reason = it.message
-
-            true
-          }
-          network.onEvent { n ->
-            if (Build.VERSION.SDK_INT in 22..28) {
-              setUnderlyingNetworks(arrayOf(n))
+              true
             }
+            network.onEvent { n ->
+              if (Build.VERSION.SDK_INT in 22..28) {
+                setUnderlyingNetworks(arrayOf(n))
+              }
 
-            false
+              false
+            }
           }
-        }
 
-        if (quit) break
+          if (quit) break
+        }
       }
     } catch (e: Exception) {
       Logger.e("Create clash runtime: ${e.message}", e)
@@ -80,7 +82,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
       reason = e.message
     } finally {
       withContext(NonCancellable) {
-        tun.close()
         controller.onFinished(reason)
       }
     }
@@ -99,8 +100,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
   }
 
   override fun onDestroy() {
-    TunModule.requestStop()
-
     controller.onDestroy(reason)
 
     cancelAndJoinBlocking()
@@ -116,11 +115,17 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     runtime.requestGc()
   }
 
-  private fun TunModule.open() {
+  private fun listenHttp(): InetSocketAddress? {
+    val random = SecureRandom()
+    val r = { 1 + random.nextInt(199) }
+    return Clash.startHttp("127.${r()}.${r()}.${r()}:0")?.let(::parseInetSocketAddress)
+  }
+
+  private suspend fun withTun(block: suspend () -> Unit) {
     val store = ServiceStore(self)
 
-    val device =
-      with(Builder()) {
+    val builder =
+      Builder().apply {
         // Interface address
         addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
         if (store.allowIpv6) {
@@ -214,23 +219,17 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         if (store.allowBypass) {
           allowBypass()
         }
-
-        TunModule.TunDevice(
-          fd =
-            establish()?.detachFd()
-              ?: throw NullPointerException("Establish VPN rejected by system"),
-          stack = store.tunStackMode,
-          gateway =
-            "$TUN_GATEWAY/$TUN_SUBNET_PREFIX" +
-              if (store.allowIpv6) ",$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6" else "",
-          portal = TUN_PORTAL + if (store.allowIpv6) ",$TUN_PORTAL6" else "",
-          dns =
-            if (store.dnsHijacking) NET_ANY
-            else (TUN_DNS + if (store.allowIpv6) ",$TUN_DNS6" else ""),
-        )
       }
 
-    attach(device)
+    val addresses = buildList {
+      add("$TUN_GATEWAY/$TUN_SUBNET_PREFIX")
+      if (store.allowIpv6) add("$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6")
+    }
+    val dns = buildList {
+      add(if (store.dnsHijacking) NET_ANY else TUN_DNS)
+      if (store.allowIpv6) add(if (store.dnsHijacking) NET_ANY6 else TUN_DNS6)
+    }
+    Clash.withTun(self, TUN_MTU, addresses, dns, builder::establish, block)
   }
 
   companion object {

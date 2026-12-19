@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 0 covers packaging. Use `trunk` for a working VPN.
+Phase 1 connects JNI and JSON-RPC. Use `trunk` for a working VPN.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
 - **Application ID**: `io.github.goooler.tabby`
@@ -75,7 +75,7 @@ androidApp → ui/*
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
-   - NDK `29.0.14206865` (installed automatically by AGP)
+   - NDK `29.0.14206865` and CMake `4.1.2` for the JNI bridge
 4. Create `local.properties` in the project root:
    ```properties
    sdk.dir=/path/to/android-sdk
@@ -90,7 +90,9 @@ Gradle caches two ABI archives, `concord.h` and `api.json` from
 `:core:prepareConcord` checks the SHA-256 of `concord.h` and `api.json` against
 `core/concord/SHA256SUMS`. For each ABI it checks the target and verifies
 `libconcord.so` and `libconcord_tsnet.so` against the SHA-256 values in the
-archive's `dist.json`. The ZIP itself has no pinned digest.
+archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
+`libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
+the RPC schema. No local Go or Rust toolchain is required.
 
 To upgrade, change the release tag in `gradle/libs.versions.toml`.
 
@@ -104,6 +106,14 @@ gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
   --jq '.assets[] | select(.name == "concord.h" or .name == "api.json")
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
+
+### Bridge tests
+
+Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
+disconnects, credit and resubscription. Run `./gradlew --non-interactive :core:connectedDebugAndroidTest`
+on an ARM64 or x86_64 device to check the JNI session against the pinned schema. The test uses
+a socket pair for `tun.start` and verifies descriptor closure after both normal shutdown and
+a lost session. It does not change device routes or require VPN permission.
 
 ## Build Commands
 

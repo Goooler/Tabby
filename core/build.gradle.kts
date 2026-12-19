@@ -26,6 +26,11 @@ dependencies {
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.kotlin.serialization.json)
   implementation(libs.bytesize)
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlin.coroutine.test)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.junit)
+
   add(concord.name, "io.github.goooler.concord:concord:$concordVersion@h")
   add(concord.name, "io.github.goooler.concord:api:$concordVersion@json")
   for (abi in listOf("arm64-v8a", "x86_64")) {
@@ -46,8 +51,16 @@ android {
   buildFeatures.buildConfig = true
   defaultConfig {
     buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    ndk.abiFilters += listOf("arm64-v8a", "x86_64")
+    externalNativeBuild.cmake.arguments += listOf("-DCONCORD_DIR=$concordDir", "-DANDROID_STL=none")
+  }
+  externalNativeBuild.cmake {
+    path = file("src/main/cpp/CMakeLists.txt")
+    version = "4.1.2"
   }
   sourceSets.named("main") { jniLibs.srcDir(concordDir.resolve("jniLibs")) }
+  sourceSets.named("androidTest") { assets.srcDir(concordDir.resolve("schema")) }
 }
 
 tasks.named("preBuild") { dependsOn(prepareConcord) }
