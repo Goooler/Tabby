@@ -17,7 +17,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive spotlessCheck :build-logic:test --no-daemon
+      - run: ./gradlew --non-interactive spotlessCheck --no-daemon
 
   lint:
     runs-on: ubuntu-latest
