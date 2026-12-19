@@ -3,6 +3,7 @@ package com.github.kr328.clash.settings.vm
 import android.app.Application
 import android.os.Build
 import androidx.lifecycle.ViewModel
+import com.github.kr328.clash.core.Clash.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
@@ -30,7 +31,7 @@ internal class NetworkSettingsViewModel(
           allowBypass = serviceStore.allowBypass,
           allowIpv6 = serviceStore.allowIpv6,
           systemProxy = serviceStore.systemProxy,
-          tunStackMode = serviceStore.tunStackMode,
+          congestionController = serviceStore.congestionController,
           accessControlMode = serviceStore.accessControlMode,
         ),
       )
@@ -65,9 +66,9 @@ internal class NetworkSettingsViewModel(
     uiState.update { it.copy(systemProxy = value) }
   }
 
-  fun updateTunStackMode(value: String) {
-    serviceStore.tunStackMode = value
-    uiState.update { it.copy(tunStackMode = value) }
+  fun updateCongestionController(value: CongestionController) {
+    serviceStore.congestionController = value
+    uiState.update { it.copy(congestionController = value) }
   }
 
   fun updateAccessControlMode(value: AccessControlMode) {
@@ -83,7 +84,7 @@ internal class NetworkSettingsViewModel(
     val allowBypass: Boolean,
     val allowIpv6: Boolean,
     val systemProxy: Boolean,
-    val tunStackMode: String,
+    val congestionController: CongestionController,
     val accessControlMode: AccessControlMode,
   )
 }

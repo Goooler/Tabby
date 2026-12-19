@@ -68,7 +68,6 @@ import com.github.kr328.clash.settings.enabled
 import com.github.kr328.clash.settings.enhanced_mode
 import com.github.kr328.clash.settings.error
 import com.github.kr328.clash.settings.external_controller
-import com.github.kr328.clash.settings.external_controller_tls
 import com.github.kr328.clash.settings.fakeip
 import com.github.kr328.clash.settings.fakeip_filter
 import com.github.kr328.clash.settings.fakeip_filter_mode
@@ -91,12 +90,10 @@ import com.github.kr328.clash.settings.name_server_policy
 import com.github.kr328.clash.settings.override
 import com.github.kr328.clash.settings.prefer_h3
 import com.github.kr328.clash.settings.raw_cn
-import com.github.kr328.clash.settings.redirect_port
 import com.github.kr328.clash.settings.secret
 import com.github.kr328.clash.settings.silent
 import com.github.kr328.clash.settings.socks_port
 import com.github.kr328.clash.settings.strategy
-import com.github.kr328.clash.settings.tproxy_port
 import com.github.kr328.clash.settings.use_built_in
 import com.github.kr328.clash.settings.use_hosts
 import com.github.kr328.clash.settings.vm.OverrideSettingsViewModel
@@ -287,24 +284,6 @@ private fun LazyListScope.generalPreferenceItems(
     numericOnly = true,
   )
   overrideEditTextPreferenceItem(
-    key = "redirectPort",
-    title = Res.string.redirect_port,
-    placeholder = Res.string.dont_modify,
-    emptyLabel = CommonRes.string.disabled,
-    value = portText(configuration.redirectPort),
-    onValueChange = { actions.updateRedirectPort(parsePort(it)) },
-    numericOnly = true,
-  )
-  overrideEditTextPreferenceItem(
-    key = "tproxyPort",
-    title = Res.string.tproxy_port,
-    placeholder = Res.string.dont_modify,
-    emptyLabel = CommonRes.string.disabled,
-    value = portText(configuration.tproxyPort),
-    onValueChange = { actions.updateTproxyPort(parsePort(it)) },
-    numericOnly = true,
-  )
-  overrideEditTextPreferenceItem(
     key = "mixedPort",
     title = Res.string.mixed_port,
     placeholder = Res.string.dont_modify,
@@ -358,14 +337,6 @@ private fun LazyListScope.generalPreferenceItems(
     emptyLabel = CommonRes.string.default_,
     value = configuration.externalController,
     onValueChange = actions::updateExternalController,
-  )
-  overrideEditTextPreferenceItem(
-    key = "externalControllerTls",
-    title = Res.string.external_controller_tls,
-    placeholder = Res.string.dont_modify,
-    emptyLabel = CommonRes.string.default_,
-    value = configuration.externalControllerTLS,
-    onValueChange = actions::updateExternalControllerTls,
   )
   preference(
     key = "allowOrigins",
@@ -808,10 +779,6 @@ interface OverrideSettingsActions {
 
   fun updateSocksPort(value: Int?) = Unit
 
-  fun updateRedirectPort(value: Int?) = Unit
-
-  fun updateTproxyPort(value: Int?) = Unit
-
   fun updateMixedPort(value: Int?) = Unit
 
   fun updateAuthentication(value: List<String>?) = Unit
@@ -823,8 +790,6 @@ interface OverrideSettingsActions {
   fun updateBindAddress(value: String?) = Unit
 
   fun updateExternalController(value: String?) = Unit
-
-  fun updateExternalControllerTls(value: String?) = Unit
 
   fun updateAllowOrigins(value: List<String>?) = Unit
 

@@ -36,7 +36,6 @@ class ProfileManager(private val context: Context) :
     type: Profile.Type,
     name: String,
     source: String,
-    ageSecretKey: String?,
   ): Uuid {
     val uuid = generateProfileUUID()
     val pending =
@@ -50,7 +49,6 @@ class ProfileManager(private val context: Context) :
         total = 0,
         download = 0,
         expire = 0,
-        ageSecretKey = ageSecretKey,
       )
 
     PendingDao().insert(pending)
@@ -72,6 +70,7 @@ class ProfileManager(private val context: Context) :
     val imported =
       ImportedDao().queryByUUID(uuid) ?: throw FileNotFoundException("profile $uuid not found")
 
+    require(imported.ageSecretKey.isNullOrBlank()) { "Encrypted profiles are unsupported" }
     val pending =
       Pending(
         uuid = newUUID,
@@ -83,7 +82,6 @@ class ProfileManager(private val context: Context) :
         total = imported.total,
         download = imported.download,
         expire = imported.expire,
-        ageSecretKey = imported.ageSecretKey,
       )
 
     cloneImportedFiles(uuid, newUUID)
@@ -98,7 +96,6 @@ class ProfileManager(private val context: Context) :
     name: String,
     source: String,
     interval: Long,
-    ageSecretKey: String?,
   ) {
     val pending = PendingDao().queryByUUID(uuid)
 
@@ -120,7 +117,7 @@ class ProfileManager(private val context: Context) :
             total = 0,
             download = 0,
             expire = 0,
-            ageSecretKey = ageSecretKey,
+            ageSecretKey = imported.ageSecretKey,
           ),
         )
     } else {
@@ -133,7 +130,6 @@ class ProfileManager(private val context: Context) :
           total = 0,
           download = 0,
           expire = 0,
-          ageSecretKey = ageSecretKey,
         )
 
       PendingDao().update(newPending)
@@ -215,7 +211,7 @@ class ProfileManager(private val context: Context) :
       resolveUpdatedAt(uuid),
       imported != null,
       pending != null,
-      ageSecretKey = if (pending != null) pending.ageSecretKey else imported?.ageSecretKey,
+      encrypted = !pending?.ageSecretKey.isNullOrBlank() || !imported?.ageSecretKey.isNullOrBlank(),
     )
   }
 

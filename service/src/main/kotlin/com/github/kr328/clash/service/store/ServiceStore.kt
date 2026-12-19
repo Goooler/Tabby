@@ -3,6 +3,7 @@ package com.github.kr328.clash.service.store
 import android.content.Context
 import com.github.kr328.clash.common.store.Store
 import com.github.kr328.clash.common.store.asStoreProvider
+import com.github.kr328.clash.core.Clash.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.service.PreferenceProvider
 import kotlin.uuid.Uuid
@@ -39,7 +40,12 @@ class ServiceStore(context: Context) {
 
   var allowIpv6 by store.boolean(key = "allow_ipv6", defaultValue = false)
 
-  var tunStackMode by store.string(key = "tun_stack_mode", defaultValue = "system")
+  var congestionController by
+    store.enum(
+      "tun_congestion_controller",
+      CongestionController.CUBIC,
+      CongestionController.entries.toTypedArray(),
+    )
 
   var dynamicNotification by store.boolean(key = "dynamic_notification", defaultValue = true)
 }

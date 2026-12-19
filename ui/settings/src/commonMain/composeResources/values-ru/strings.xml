@@ -3,15 +3,6 @@
   <string name="access_control_mode">Режим контроля доступа</string>
   <string name="access_control_packages">Приложения с контролируемым доступом</string>
   <string name="access_control_packages_summary">Настройте доступ для приложения</string>
-  <string name="age_key_category">Ключ Age</string>
-  <string name="age_key_copy">Копировать</string>
-  <string name="age_key_generate">Сгенерировать</string>
-  <string name="age_key_generate_summary">Нажмите, чтобы сгенерировать</string>
-  <string name="age_key_to_public">Из секретного ключа</string>
-  <string name="age_public_key">Открытый ключ Age</string>
-  <string name="age_public_key_error">Недействительный открытый ключ Age</string>
-  <string name="age_secret_key">Секретный ключ Age</string>
-  <string name="age_secret_key_error">Недействительный секретный ключ Age</string>
   <string name="allow_all_apps">Разрешить все приложения</string>
   <string name="allow_bypass">Разрешить обход</string>
   <string name="allow_bypass_summary">Разрешить приложениям обходить VPN соединение</string>
@@ -52,7 +43,6 @@
   <string name="error">Ошибка</string>
   <string name="export_to_clipboard">Экспорт в буфер обмена</string>
   <string name="external_controller">Внешний контроллер</string>
-  <string name="external_controller_tls">Внешний контроллер TLS</string>
   <string name="fakeip">Сопоставление подставных IP доменам</string>
   <string name="fakeip_filter">Фильтр подставных IP</string>
   <string name="fakeip_filter_mode">Режим фильтрации Fake-IP</string>
@@ -63,7 +53,6 @@
   <string name="force_domain">Принудительный перехват доменов</string>
   <string name="force_enable">Включить принудительно</string>
   <string name="general">Основные</string>
-  <string name="geodata_mode">Режим геоданных</string>
   <string name="geofile_import_failed">Import failed</string>
   <string name="geofile_imported">%1$s imported</string>
   <string name="geofile_unknown_db_format">Unknown Database format</string>
@@ -110,7 +99,6 @@
   <string name="port_whitelist">Список портов для перехвата</string>
   <string name="prefer_h3">Предпочитать HTTP/3</string>
   <string name="press_to_import">Press to import...</string>
-  <string name="redirect_port">Порт перенаправления</string>
   <string name="reset_override_settings">Сбросить переопределённые настройки</string>
   <string name="reset_override_settings_message">Все переопределённые настройки будут сброшены</string>
   <string name="reverse">В обратном порядке</string>
@@ -148,13 +136,9 @@
   <string name="strict">Следовать настройкам конфигурации</string>
   <string name="system_apps">Системные приложения</string>
   <string name="system_proxy">Системный прокси</string>
-  <string name="system_proxy_summary">Дополнительно запустить HTTP прокси, помимо VPN</string>
+  <string name="system_proxy_summary">Настроить HTTP-прокси для VPN. Приложения на этом устройстве могут подключаться без пароля.</string>
   <string name="tcp_concurrent">Многопоточный TCP</string>
-  <string name="tproxy_port">Порт TProxy</string>
-  <string name="tun_stack_gvisor">Стек Gvisor</string>
-  <string name="tun_stack_mixed">Смешанный стек</string>
-  <string name="tun_stack_mode">Режим стека</string>
-  <string name="tun_stack_system">Системный стек</string>
+  <string name="tun_congestion_controller">Управление перегрузкой TUN</string>
   <string name="unified_delay">Унифицированная задержка</string>
   <string name="update_time">Время обновления</string>
   <string name="use_built_in">Использовать встроенный</string>

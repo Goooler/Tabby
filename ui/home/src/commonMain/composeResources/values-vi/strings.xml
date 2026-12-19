@@ -14,9 +14,12 @@
   <string name="github_issues">Sự cố trên GitHub</string>
   <string name="google_play">Google Play</string>
   <string name="help">Trợ giúp</string>
+  <string name="ignored_settings">Cài đặt bị bỏ qua</string>
   <string name="no_profile_selected">Không có cấu hình</string>
   <string name="open">Mở</string>
   <string name="profile">Cấu hình</string>
+  <string name="profile_warnings">Cảnh báo hồ sơ</string>
+  <string name="quarantined_nodes">Nút bị cách ly</string>
   <string name="sources">Nguồn</string>
   <string name="tips_help">Tabby là một phần mềm miễn phí và chúng tôi KHÔNG cung cấp bất kỳ dịch vụ trả phí nào cho nó</string>
   <string name="update_available">Có phiên bản mới</string>

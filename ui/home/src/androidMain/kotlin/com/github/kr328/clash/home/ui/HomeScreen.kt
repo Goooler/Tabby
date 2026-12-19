@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,10 +28,13 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.Res as CommonRes
+import com.github.kr328.clash.common.close
 import com.github.kr328.clash.common.loading
 import com.github.kr328.clash.common.logs
 import com.github.kr328.clash.common.not_selected
@@ -51,12 +58,16 @@ import com.github.kr328.clash.common.settings
 import com.github.kr328.clash.common.stopped
 import com.github.kr328.clash.common.tabby
 import com.github.kr328.clash.common.tap_to_start
+import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.format_profile_activated
 import com.github.kr328.clash.home.format_traffic_forwarded
 import com.github.kr328.clash.home.help
+import com.github.kr328.clash.home.ignored_settings
 import com.github.kr328.clash.home.no_profile_selected
 import com.github.kr328.clash.home.profile
+import com.github.kr328.clash.home.profile_warnings
+import com.github.kr328.clash.home.quarantined_nodes
 import com.github.kr328.clash.home.vm.HomeViewModel
 import com.github.kr328.clash.ui.component.Spacer
 import com.github.kr328.clash.ui.component.TabbyScaffold
@@ -68,6 +79,7 @@ import com.github.kr328.clash.ui.icon.BaselineSwapVerticalCircle
 import com.github.kr328.clash.ui.icon.BaselineSync
 import com.github.kr328.clash.ui.icon.BaselineViewList
 import com.github.kr328.clash.ui.icon.OutlineCheckCircle
+import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.OutlineNotInterested
 import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.PreviewTabby
@@ -136,6 +148,7 @@ internal fun HomeScreen(
     clashRunning = clashRunning,
     forwarded = uiState.forwarded,
     mode = uiState.mode,
+    configuration = uiState.configuration,
     profileName = uiState.profileName,
     hasProviders = uiState.hasProviders,
     isTransitioning = uiState.isTransitioning,
@@ -157,6 +170,7 @@ private fun HomeContent(
   forwarded: String?,
   mode: String?,
   profileName: String?,
+  configuration: UiConfiguration = UiConfiguration(),
   hasProviders: Boolean,
   isTransitioning: Boolean,
   onToggleStatus: () -> Unit,
@@ -256,6 +270,18 @@ private fun HomeContent(
         onClick = onOpenProfiles,
       )
 
+      if (clashRunning && configuration.hasWarnings) {
+        var expanded by remember(configuration, profileName) { mutableStateOf(false) }
+        val count = configuration.warnings.size + configuration.ignoredSettings.size
+        HomeActionLabel(
+          modifier = Modifier.padding(vertical = labelMarginVertical),
+          icon = TabbyIcons.OutlineInfo,
+          text = "${stringResource(Res.string.profile_warnings)} ($count)",
+          onClick = { expanded = true },
+        )
+        if (expanded) ProfileWarningsDialog(configuration) { expanded = false }
+      }
+
       AnimatedVisibility(visible = clashRunning && hasProviders) {
         HomeActionLabel(
           modifier = Modifier.padding(vertical = labelMarginVertical),
@@ -284,6 +310,59 @@ private fun HomeContent(
         onClick = onOpenHelp,
       )
     }
+  }
+}
+
+@Composable
+private fun ProfileWarningsDialog(configuration: UiConfiguration, onDismiss: () -> Unit) {
+  val (quarantined, others) =
+    remember(configuration) { configuration.warnings.partition { it.quarantined } }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(Res.string.profile_warnings)) },
+    text = {
+      LazyColumn {
+        if (quarantined.isNotEmpty()) {
+          item {
+            Text(
+              "${stringResource(Res.string.quarantined_nodes)} (${quarantined.size})",
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.error,
+            )
+          }
+          items(quarantined) { warning ->
+            WarningItem(warning.subject?.name ?: warning.path, warning.message)
+          }
+        }
+        if (configuration.ignoredSettings.isNotEmpty()) {
+          item {
+            WarningItem(
+              stringResource(Res.string.ignored_settings),
+              configuration.ignoredSettings.joinToString(),
+            )
+          }
+        }
+        items(others) { warning ->
+          WarningItem(
+            listOfNotNull(warning.subject?.name, warning.path.ifBlank { null }, warning.code)
+              .distinct()
+              .joinToString(" · "),
+            warning.message,
+          )
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text(stringResource(CommonRes.string.close)) }
+    },
+  )
+}
+
+@Composable
+private fun WarningItem(title: String, message: String) {
+  Column(Modifier.padding(vertical = 6.dp)) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(message, style = MaterialTheme.typography.bodyMedium)
   }
 }
 

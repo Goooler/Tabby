@@ -2,9 +2,6 @@
 
   <string name="accept_http_content">僅接受 http(s) 和 content 類型</string>
   <string name="active_unsaved_tips">設定檔需要在啟用之前儲存</string>
-  <string name="age_secret_key">Age 私鑰</string>
-  <string name="age_secret_key_error">格式無效。金鑰應以 AGE-SECRET-KEY- 開頭</string>
-  <string name="age_secret_key_hint">AGE-SECRET-KEY-…（選填）</string>
   <string name="at_least_15_minutes">至少 15 分鐘</string>
   <string name="auto_update">自動更新</string>
   <string name="auto_update_minutes">自動更新 (分鐘)</string>
@@ -15,6 +12,7 @@
   <string name="duplicate">複製</string>
   <string name="edit">編輯</string>
   <string name="empty_name">空白名稱</string>
+  <string name="encrypted_profile_unsupported">暫不支援加密設定檔，請匯入未加密的副本。</string>
   <string name="exit_without_save">退出而不儲存</string>
   <string name="exit_without_save_warning">所有變更將會丟失</string>
   <string name="file_name">檔名</string>
