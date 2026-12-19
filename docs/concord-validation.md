@@ -1,0 +1,168 @@
+# Concord migration validation
+
+[Issue #488](https://github.com/Goooler/Tabby/issues/488) · 2026-12-19
+
+**Hold the merge.** The upgrade retained the test data and Concord forwarded
+traffic through the Android VPN. A failed first start still allowed direct traffic
+with default Android settings. Physical battery and external network tests remain
+open.
+
+## Release pair
+
+| Build | Tabby revision | Core | ARM64 APK SHA-256 |
+| --- | --- | --- | --- |
+| Baseline | `e922ff8e` | mihomo `0455d0d2` | `842f086682aee055d1dc4086e96ee333ca5ba1e213ee38e6c567a24d56b8fdfe` |
+| Candidate | `d01c6ee2` | Concord `android-v0.1.0+3` | `9312d5eab8c8511bd54e82717402750630c9ea6cef69c1e57424bf1fe61e44db` |
+
+Both local Release APKs use the same signing certificate, package and version
+(`3.3.1`, code `3003001`). The test ran on a dedicated Android 17 ARM64 emulator
+(`CE2A.260420.051.A2`, 4 KiB pages, four cores, 3 GiB RAM, Apple M5 Pro host).
+The test driver granted VPN consent via ADB. Android lockdown was disabled
+except for the final startup test.
+
+## Workload
+
+- Seed the baseline with a file profile and a URL profile, usage counters, a provider
+  cache at `providers/nodes.yaml`, a saved `Pick → LocalB` selection and a persistent
+  mixed port override of 17890 over the profile's 17891. Use a separate test UID for
+  traffic. The test app has local network permission so it can reach the direct canary.
+- Enable IPv6, DNS hijacking and Android's HTTP proxy. Disable private bypass
+  except when testing that option. Open fresh TCP sockets with `Proxy.NO_PROXY`
+  through the Android VPN. Check the HTTP listeners separately using absolute URLs.
+- Two local SOCKS5 fixtures return distinct HTTP bodies for port 18080. The file
+  profile selects A. The URL profile uses A for `198.51.100.9`, rejects
+  `198.51.100.8` and uses the saved selector for other test destinations including
+  `198.51.100.77`, `2001:db8::7` and `10.0.2.2`. Only the last address has a
+  reachable direct HTTP server, which returns `DIRECT`. Cross-check client results
+  with the fixture's destination and exit logs.
+- Map the SOCKS servers and subscription server to guest loopback via `adb reverse`
+  on TCP ports 18081, 18082 and 18090. A direct connection from the baseline to a
+  SOCKS server on the host LAN alias timed out with local network access restricted.
+  A guest DNS fixture on UDP 18053 answers `phase.test` with `198.51.100.7`.
+  Query both `192.0.2.53:53` and the VPN's advertised `172.19.0.2:53`.
+
+## Upgrade and forwarding
+
+Stop the baseline, snapshot the rows and files, install the ARM64 candidate with
+`adb install -r` and repeat the snapshot before changing settings. The UID and first
+installation time stayed fixed. Both profile rows including usage and source,
+the active UUID, test preferences and selection row matched. SHA-256 matched for
+both YAML files, the override and the explicit provider cache. First launch used B
+and port 17890. A second start with the subscription server disconnected also used B.
+This covers replacement at the same version code with existing Room data. It does
+not exercise older database schemas or providers without explicit paths.
+
+| Probe | mihomo | Concord |
+| --- | --- | --- |
+| File profile | A | A |
+| URL profile, saved selector, IPv4 and IPv6 | B | B |
+| Explicit A and REJECT rules | A and closed | A and closed |
+| UDP DNS to both addresses | Fixture IP | Fixture IP |
+| Advertised HTTP proxy and mixed port | B and B | B and B |
+| Private bypass enabled | Direct to host, B to test IP | Direct to host, B to test IP |
+| Allow only the test package | B | B |
+| Exclude the test package | Direct to host | Direct to host |
+| Proxy-only start and restart | VPN absent, mixed port B | VPN absent, mixed port B |
+
+### Network changes, subscription refresh and shutdown
+
+On Concord, Android's default network switched from Wi-Fi to emulated LTE and back.
+New connections, IPv6, DNS and the system proxy passed on both networks and the proxy
+address stayed fixed. The SOCKS exits were on guest loopback, so this exercise
+covers network callbacks and forwarding after a change. It cannot establish whether
+an existing WAN connection survives a handover.
+
+While connected, request a subscription update with a new provider cache path.
+The fixture logged both `/profile` and `/nodes`. Repointing LocalB to A's port
+changed the observed exit to A. Restoring the original subscription returned it
+to B. With authentication enabled, the ordinary mixed port returned HTTP 407 to
+an unauthenticated client while the advertised system proxy forwarded to A.
+
+In a separate instrumented run of the Release background process, start and stop
+the VPN five times in one PID. Each start used B. Each stop removed Android's VPN
+network and closed port 17890. TUN descriptors alternated between three and zero.
+Total open descriptors after each stop were 105, 105, 105, 104 and 104. Socket
+counts settled at four after the first start, up from one before initialization.
+The service process remained available for IPC. These short runs cannot exclude
+slow leaks or periodic background work.
+
+Stopping during a held TCP request reset the client connection. Over the next
+ten seconds, the background process used one CPU tick and the fixture saw no
+new requests.
+
+## Failure behavior
+
+Send new requests to the direct canary every 45 ms after each response. For a live
+reload, replace the imported YAML with `proxies: [`, signal a reload, then restore the
+valid file and signal again three seconds later. The release service performs the
+reload. A test driver controls the file and broadcasts in the main process.
+
+| Scenario | mihomo | Concord |
+| --- | --- | --- |
+| Nine-second live window | 21 B, 15 DIRECT | 167 B, one socket error, zero DIRECT |
+| Five-second window straddling invalid startup | 10 DIRECT | 10 DIRECT |
+| Separate request after startup failure | DIRECT | DIRECT |
+
+The baseline stopped its VPN on the bad reload. Concord logged the parse failure,
+kept the VPN and system proxy endpoint and reloaded the valid file. The socket
+error means the transition was not lossless. Counts depend on response latency.
+A malformed file tests validation failure. The JNI test
+`rejectedCommitStopsForwardingUntilRecovery` separately injects failure at commit.
+
+**Startup remains a gap.** Both services terminated on invalid YAML before a
+working tunnel existed. The direct responses came over the underlying Android
+network.
+
+A separate run enabled **Always-on VPN** and **Block connections without VPN**
+in Android Settings. `dumpsys vpn_management` confirmed both flags.
+All 106 attempts in the invalid startup window failed to connect, with zero direct
+responses. Restoring a valid profile returned traffic to B. Stopping then blocked
+traffic again. This protection depends on Android settings.
+
+## Release performance
+
+Each APK started a fresh background process with the same URL profile. After the
+functional probes and a 64 MiB warm-up, the client downloaded 128 sequential 16 MiB
+HTTP bodies per trial over fresh VPN TCP connections through B. The client checked
+each body length. Throughput, CPU time and load PSS are medians of three 2 GiB
+trials.
+
+| Metric | mihomo | Concord | Change |
+| --- | ---: | ---: | ---: |
+| Throughput, MiB/s | 620.3 | 688.2 | +10.9% |
+| Background CPU seconds per 2 GiB | 1.62 | 1.28 | −21.0% |
+| Background idle PSS, MiB | 53.44 | 34.59 | −35.3% |
+| Background load PSS, MiB | 54.15 | 36.97 | −31.7% |
+| ARM64 APK, MiB | 41.03 | 42.24 | +2.93% |
+| x86_64 APK, MiB | 43.41 | 43.79 | +0.87% |
+| Universal APK, MiB | 69.17 | 66.34 | −4.09% |
+
+| Raw samples, in run order | mihomo | Concord |
+| --- | --- | --- |
+| Client elapsed seconds | 3.321, 3.227, 3.301 | 2.976, 2.977, 2.959 |
+| Background CPU ticks | 162, 162, 165 | 128, 128, 133 |
+| Load PSS, KiB | 54747, 55449, 56941 | 35729, 37853, 37937 |
+
+Measure elapsed time in the client with a monotonic clock. Sample user and system
+ticks in `/proc/<pid>/stat` at 100 Hz around each instrumentation invocation.
+Use `dumpsys meminfo` total PSS for `:background` just before the first trial and
+one second into each invocation. These samples exclude the UI and test client.
+The loopback path includes ADB transport and the host fixture. The results describe
+this workload only. They cannot predict WAN throughput or sustained thermal behavior.
+
+With simulated unplug and a fresh BatteryStats window per build, Android attributed
+0.00117 and 0.00110 mAh to the respective Tabby UIDs, dominated by display accounting.
+These are emulator model estimates. Physical battery consumption remains unverified.
+
+## Before merging
+
+- Decide whether a failed initial start should retain a blocking VPN. Test boot
+  and permission revocation separately. The default setup permits direct traffic
+  when the service stops.
+- Repeat on physical hardware with external exits, real subscriptions, long-lived
+  flows and metered power measurements. Include a 16 KiB device and a sustained
+  run to check background work and memory growth.
+- Exercise providers with implicit cache paths and representative rule providers
+  from existing installations. The two controlled profiles cover SOCKS5 only.
+- Link these results from the migration PR and update them if the core or the
+  forwarding path changes.

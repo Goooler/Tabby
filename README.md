@@ -9,7 +9,9 @@ The experimental `concord` branch runs Tabby's proxy and VPN services with
 [Concord](https://github.com/Goooler/Tabby/issues/488). It supports unencrypted profiles,
 subscription updates, proxy selection and latency tests. A failed validation leaves the
 current profile running. If the core rejects a reload during activation, Tabby pauses
-forwarding until a valid profile loads.
+forwarding until a valid profile loads. If the initial profile fails to load,
+the VPN service stops. Android can route traffic outside the VPN unless
+**Always-on VPN** and **Block connections without VPN** are enabled.
 
 Existing age-encrypted profiles remain stored but cannot be activated or updated.
 Import an unencrypted copy to use one on this branch.
@@ -20,7 +22,8 @@ keep their authentication settings. Network settings offer CUBIC, Reno and BBR f
 Concord's TUN stack. Check **Profile warnings** on the home screen for quarantined
 nodes and ignored settings.
 
-Use `trunk` for daily use while device routing tests are pending.
+Use `trunk` for daily use. See the [migration test results](docs/concord-validation.md)
+for the upgrade checks, performance comparison and remaining gaps.
 
 ## Download from the stable branch
 
