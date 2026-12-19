@@ -33,7 +33,10 @@ allprojects {
             minorApiLevel = 2
           }
       }
-      defaultConfig.minSdk = 28
+      defaultConfig.apply {
+        minSdk = 28
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+      }
       ndkVersion = "29.0.14206865"
       compileOptions.apply {
         sourceCompatibility(libs.versions.jvmTarget.get())

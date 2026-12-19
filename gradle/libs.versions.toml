@@ -1,5 +1,4 @@
 [versions]
-concord = "android-v0.1.0+3"
 agp = "9.5.3"
 coroutines = "1.11.0"
 kotlin = "2.5.0"
@@ -10,8 +9,15 @@ ktor = "3.6.2"
 jvmTarget = "21"
 cmp = "1.13.0"
 koin = "4.2.2"
+# Renovate updates this GitHub release tag. Gradle fetches the assets via Ivy without a Maven repository.
+concord = "android-v0.1.0+3"
 
 [libraries]
+concord-header = { module = "io.github.goooler.concord:concord", version.ref = "concord" }
+concord-api = { module = "io.github.goooler.concord:api", version.ref = "concord" }
+concord-android-arm64 = { module = "io.github.goooler.concord:concord-android-arm64-v8a", version.ref = "concord" }
+concord-android-x64 = { module = "io.github.goooler.concord:concord-android-x86_64", version.ref = "concord" }
+
 kotlin-coroutine-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlin-coroutine-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlin-coroutine-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -61,6 +67,11 @@ assertk = "com.willowtreeapps.assertk:assertk:0.28.1"
 kermit = "co.touchlab:kermit:2.2.1"
 # Dummy to get renovate updates, the version is used in rootProject build.gradle with spotless.
 ktfmt = "org.jetbrains.kotlinx:ktfmt:0.65.1"
+
+[bundles]
+test = ["junit", "kotlin-coroutine-test"]
+androidTest = ["androidx-test-runner", "junit"]
+ktor-client = ["ktor-client-core", "ktor-client-cio"]
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

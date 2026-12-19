@@ -16,6 +16,12 @@
   ],
   packageRules: [
     {
+      // The GitHub Releases manager above updates the shared version for these Ivy artifacts.
+      matchManagers: ['gradle'],
+      matchPackageNames: ['io.github.goooler.concord:*'],
+      enabled: false,
+    },
+    {
       matchPackageNames: ['Goooler/concord'],
       pinDigests: false,
       separateMajorMinor: false,

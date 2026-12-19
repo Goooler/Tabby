@@ -93,6 +93,18 @@ archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
 `libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
 the RPC schema. No local Go or Rust toolchain is required.
 
+Gradle runs `:core:prepareConcord` before CMake configuration, JNI library
+merging and device test asset merging. Kotlin compilation and host tests
+can run without preparing the native artifacts. To verify the downloads
+separately, run `./gradlew --non-interactive :core:prepareConcord`.
+
+`tabby.abis` in `gradle.properties` selects the Concord archives, NDK targets
+and APK splits. For a local x86_64 emulator build, run
+`./gradlew --non-interactive -Ptabby.abis=x86_64 androidApp:assembleDebug`.
+The universal APK also contains only the selected ABIs. Use the default
+ABI list for releases. The packaging check independently requires both
+`arm64-v8a` and `x86_64`.
+
 [Renovate](.github/renovate.json5) tracks stable `android-v` releases and updates only `concord` in
 `gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
 disabled. For a manual upgrade, change the same catalog entry.
