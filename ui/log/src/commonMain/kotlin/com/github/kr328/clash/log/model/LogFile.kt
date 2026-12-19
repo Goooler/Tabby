@@ -1,5 +1,7 @@
 package com.github.kr328.clash.log.model
 
+import kotlin.time.Clock
+
 data class LogFile(val fileName: String, val created: Long) {
   companion object {
     private val REGEX_FILE = """(?:concord|clash)-(\d+)\.log""".toRegex()
@@ -11,7 +13,7 @@ data class LogFile(val fileName: String, val created: Long) {
     }
 
     fun new(): LogFile {
-      val current = System.currentTimeMillis()
+      val current = Clock.System.now().toEpochMilliseconds()
       val fileName = "concord-$current.log"
 
       return LogFile(fileName, current)

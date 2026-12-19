@@ -9,15 +9,6 @@ import com.github.kr328.clash.log.ui.LogcatScreen
 import com.github.kr328.clash.log.ui.LogsScreen
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
-import kotlinx.serialization.Serializable
-
-sealed interface LogRoute : NavKey {
-  @Serializable data object Root : LogRoute
-}
-
-@Serializable private data object Logs : LogRoute
-
-@Serializable private data class Logcat(val fileName: String? = null) : LogRoute
 
 fun EntryProviderScope<NavKey>.logsEntries() {
   entry<LogRoute.Root> {
