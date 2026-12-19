@@ -8,11 +8,11 @@
       customType: 'regex',
       managerFilePatterns: [
         '/^gradle\\/libs\\.versions\\.toml$/',
-        '/^core\\/build\\.gradle\\.kts$/',
+        '/^core\\/concord\\/SHA256SUMS$/',
       ],
       matchStrings: [
         '(?<depName>concord) = "(?<currentValue>android-v[0-9.+]+)"',
-        '"(?<currentValue>android-v[0-9.+]+)/(?<depName>concord-android-(?:arm64-v8a|x86_64)\\.zip)",\\s*"(?<currentDigest>[a-f0-9]{64})"',
+        '(?<currentDigest>[a-f0-9]{64})  (?<currentValue>android-v[0-9.+]+)/(?<depName>concord-android-(?:arm64-v8a|x86_64)\\.zip)',
       ],
       datasourceTemplate: 'github-release-attachments',
       packageNameTemplate: 'Goooler/concord',

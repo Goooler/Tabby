@@ -88,7 +88,7 @@ androidApp → ui/*
 
 Gradle caches two ABI archives, `concord.h` and `api.json` from
 [Goooler/concord](https://github.com/Goooler/concord/releases) as Ivy dependencies.
-`:core:prepareConcord` checks the SHA-256 pins in [the core build script](core/build.gradle.kts) and verifies
+`:core:prepareConcord` checks every artifact against `core/concord/SHA256SUMS` and verifies
 both libraries against each ABI's `dist.json`. CMake links `libconcord_jni.so` to the verified
 `libconcord.so`. Only the instrumentation APK includes the RPC schema. No local Go or Rust
 toolchain is required.
@@ -99,12 +99,19 @@ checksums in one draft PR with automatic merging disabled. The
 [GitHub release attachments datasource](https://docs.renovatebot.com/modules/datasource/github-release-attachments/)
 uses each current digest to find the matching ZIP in the release's `SHA256SUMS`.
 
-For a manual upgrade, set `concord` in `gradle/libs.versions.toml` and update
-both ZIP entries in `core/build.gradle.kts`. Copy the new hashes from the
-release and prefix each ZIP filename with `<release-tag>/` locally. Gradle
-requires both prefixes to match the catalog. Keep the `concord.h` and `api.json`
-hashes pinned. If either file changes, Build fails at `:core:prepareConcord`.
-Review the C and RPC changes and adapt the bindings before updating those hashes.
+Compare the proposed hashes with GitHub's [release asset digests](https://docs.github.com/en/rest/releases/assets).
+Substitute the proposed tag in this example.
+
+```bash
+gh release view android-v0.1.0+3 -R Goooler/concord --json assets --jq '.assets[] | [.name, .digest] | @tsv'
+```
+
+For a manual upgrade, set `concord` in `gradle/libs.versions.toml` and copy the
+two ZIP digests without `sha256:` into `core/concord/SHA256SUMS`. Prefix each ZIP
+filename with `<release-tag>/` to match the catalog. Gradle checks the committed
+values so a replacement asset under the same tag fails verification. Keep the
+`concord.h` and `api.json` hashes pinned until you have reviewed any C and RPC
+changes and adapted the bindings.
 
 Check the Build results for both ABI splits and the universal APK. Verify the
 packaged libraries against the manifests and run `zipalign -c -P 16 4 <apk>`
