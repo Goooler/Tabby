@@ -5,7 +5,7 @@
 **Review status as of 2026-12-19 — keep `trunk` on mihomo.** The `concord`
 branch implements the 15 original migration goals. The remaining
 [merge checks](#merge-checks) cover additional subscriptions and physical devices.
-See the [runtime review](#runtime-review) for follow-up work on RPC, DNS,
+See the [runtime review](#runtime-review) for fixes to RPC, DNS,
 override ordering and memory pressure.
 
 Use [Phases 0–3](#phase-0--build-and-packaging) to review the replacement,
@@ -171,7 +171,7 @@ review. The following results come from Tabby.
 | 6.2 Recovery | `79ec8d1f` and `27f7485a` reproduced process loss. `ff6ed2bc` separates the sticky [VPN session](../service/src/main/kotlin/com/github/kr328/clash/service/VpnSessionService.kt) from the system VPN binding in the same process. | [Release tests](#automatic-recovery-retest) covered provider startup, forwarding, boot, explicit stop, revocation, takeover and invalid profiles. |
 | 6.3 Page size | `48400c00` exercised a 16 KiB ARM64 guest. Both page sizes were retested after the Ktor change. | All 19 core tests passed on API 36 with 16 KiB pages and API 37 with 4 KiB pages. [Release probes](#phase-63--16-kib-runtime) covered DNS, IPv6, rules, system proxy and repair. |
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
-| 6.5 Sustained operation | `2a19ba23` records 100 cycles per guest and one hour of intermittent transfers on the pre-Ktor 16 KiB build. | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. All 31 transfers of 64 MiB passed. |
+| 6.5 Sustained operation | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. Only the pre-Ktor build completed the one-hour run. | [Later runs](#interrupted-release-runs) stopped during review. Repeat the full workload on the reviewed Release after sign-off. |
 | 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | Run the [integration test](../.github/test_concord_vpn.py) on an empty emulator. The [x86_64 CI run](https://github.com/Goooler/Tabby/actions/runs/50457741885) predates the recovery checks. The expanded test passed locally on both ARM64 guests. |
 | 6.7 Core updates | `cda59a47` adds a [release checker](../.github/update_concord.py) and [draft PR workflow](../.github/workflows/concord.yml). Verify checksums, stop on C header or schema changes and skip unchanged versions. | Offline tests covered unchanged, simulated and incompatible releases. Scheduled execution and draft creation with a new compatible release remain to be observed. |
 
@@ -190,66 +190,57 @@ enable Android's **Always-on VPN** and **Block connections without VPN**.
 
 ## Runtime review
 
-Reviewed the signed build's runtime sources at `ff6ed2bc` against
-[Concord at the pin](https://github.com/concord-net/concord/tree/62ba5f98e7de41dc517dc0166fa4b15f241a26c4)
+Compared `ff6ed2bc` with [Concord at the pin](https://github.com/concord-net/concord/tree/62ba5f98e7de41dc517dc0166fa4b15f241a26c4)
 and [FlClash v0.9.7-pre.1](https://github.com/concord-net/FlClash/tree/75e06dad8d33cb9967868e1c9e45e313b7fc7b99).
-Five temporary JVM tests exercised the first four cases below without
-changing the Release app. None of these probes measures field incidence.
+Five temporary JVM tests exercised the first four cases before and after the
+fixes. These inputs establish how failures occur. Their frequency on physical
+devices remains unknown.
 
 ### Reproduced with controlled inputs
 
-1. **An error with a null ID ends the RPC session.** Inject an error with
-   `"id":null` while a call is pending. [ConcordClient](../core/src/main/kotlin/com/github/kr328/clash/core/concord/ConcordClient.kt)
-   fails numeric parsing, closes the transport and fails both that call and
-   the next one. A separate test negotiated a 256-byte limit. Tabby rejected
-   an oversized request locally and the next call succeeded. The pinned
-   [server](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/rpc/src/session.rs#L120-L149)
-   normally retains Tabby's short numeric ID on oversized replies. Handle
-   valid uncorrelated errors separately, redact diagnostics and bound the
-   wait for outstanding calls. Never guess which request failed.
-2. **A full reply queue signals disconnect.** With no consumer,
+1. **Null RPC IDs** · `5cd46682`. Injecting an error with `"id":null` used
+   to fail both the pending and next call. [ConcordClient](../core/src/main/kotlin/com/github/kr328/clash/core/concord/ConcordClient.kt)
+   now logs a fixed warning and waits for the matching reply. A missing
+   reply cancels the original request after 120 seconds unless the caller
+   times out sooner. A separate 256-byte limit test confirmed oversized
+   requests are rejected locally. The [server](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/rpc/src/session.rs#L120-L149)
+   usually retains short IDs even when it rejects a reply.
+2. **Bursts of replies** · `5cd46682`. Without a consumer, frame 65 used
+   to signal a [broken connection](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/ffi/src/hub.rs#L40-L50).
    [NativeReceiver](../core/src/main/kotlin/com/github/kr328/clash/core/concord/NativeBridge.kt)
-   accepted 64 frames and rejected frame 65. [Concord](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/ffi/src/hub.rs#L40-L50)
-   treats that as a broken connection. Credits limit stream batches. Ordinary
-   replies share this queue and logs use a separate session. Stress concurrent
-   calls with a slow consumer before changing capacity. Bound outstanding
-   work and preserve delivery order without blocking native workers or
-   admitting unlimited queued bytes.
-3. **A delayed handover can clear DNS.** After Wi-Fi, announce a second link
-   and wait 250 ms before providing its properties. [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/clash/module/PhysicalNetwork.kt)
-   published empty DNS with a reset, then the new DNS without a reset. The
-   [pinned resolver](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/dns/src/system.rs#L115-L163)
-   can use default nameservers in the gap. No physical outage was demonstrated.
-   [Android](https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback#onAvailable%28android.net.Network%29)
-   orders callbacks and cautions against synchronous queries inside them.
-   Distinguish pending properties from confirmed empty DNS and link loss.
-   If a fallback is needed, query after debounce and recheck the selected link
-   as part of publication. [FlClash](https://github.com/concord-net/FlClash/blob/75e06dad8d33cb9967868e1c9e45e313b7fc7b99/android/service/src/main/java/com/follow/clash/service/NetworkObserver.kt#L132-L154)
-   also checks for missing properties at publication.
-4. **Mode changes block override access.** Delay the `config.patch` reply.
-   A concurrent session read stayed blocked for the full 250 ms delay and
-   completed after the reply. [Clash.patchOverride](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
-   holds the object monitor during the 10-second RPC timeout, including
-   time spent waiting for the runtime mutex. Move waiting outside the
-   monitor while preserving the order of competing patches, clears and reloads.
-   Test that a late reply cannot restore a superseded mode.
+   now accepts a [200-frame burst](../core/src/test/kotlin/com/github/kr328/clash/core/concord/ConcordClientTest.kt)
+   in order. Limit concurrent requests to 32 and grant stream credits
+   separately. The nonblocking queue has no byte cap. Watch memory under
+   cancellation storms and unusually large responses.
+3. **Delayed link properties** · `eaa80b54`. A 250 ms delay after Wi-Fi
+   handover published empty DNS and could [trigger fallback](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/dns/src/system.rs#L115-L163).
+   Following [Android's callback guidance](https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback#onAvailable%28android.net.Network%29)
+   and [FlClash's publication check](https://github.com/concord-net/FlClash/blob/75e06dad8d33cb9967868e1c9e45e313b7fc7b99/android/service/src/main/java/com/follow/clash/service/NetworkObserver.kt#L132-L154),
+   [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/clash/module/PhysicalNetwork.kt)
+   requests a snapshot after debounce if properties are pending. It waits for
+   the callback if that fails. Tests cover one reset, superseded snapshots,
+   explicit empty DNS and link loss.
+4. **Mode changes** · `486280e1`. Holding a `config.patch` reply for 250 ms
+   blocked concurrent reads for that entire interval. [Clash](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
+   now releases its monitor before waiting. The read completed while the
+   reply was still withheld. Under the runtime mutex, queued patches check
+   that the override is still current and reloads read the latest session.
 
 ### Platform and ABI limits
 
-5. **Memory pressure depends on the OS.** On API 34–37 the framework omits
-   the running trim levels, MODERATE, COMPLETE and `onLowMemory()`.
+5. **Memory pressure** · `eb57e112`. On API 34–37 the framework omits
+   running trim signals, MODERATE, COMPLETE and `onLowMemory()`.
    [MemoryPressure](../core/src/main/kotlin/com/github/kr328/clash/core/concord/MemoryPressure.kt)
-   ignores UI_HIDDEN and maps BACKGROUND to level 1. Synthetic trim tests
-   exercise levels 2 and 3. They cannot demonstrate automatic critical
-   pressure reporting on these guests. [Android's callback reference](https://developer.android.com/reference/android/content/ComponentCallbacks2#TRIM_MEMORY_RUNNING_CRITICAL)
-   describes per-app LOW and CRITICAL signals from API 38. FlClash gates
-   [polling](https://github.com/concord-net/FlClash/blob/75e06dad8d33cb9967868e1c9e45e313b7fc7b99/android/service/src/main/java/com/follow/clash/service/modules/MemoryPressureModule.kt#L15-L31)
-   on MITM. Measure background costs before adding a timer.
-6. **The pinned caller supplies a writable buffer.** The [Android ABI](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android/src/abi.rs#L71-L86)
-   starts with 223 bytes and only grows the allocation. The proposed null
-   destination with zero capacity is unreachable from this caller. Skipping
-   zero-length copies in [JNI](../core/src/main/cpp/concord_jni.cpp) is
-   optional hardening for a future ABI.
+   checks [system memory](https://developer.android.com/reference/android/app/ActivityManager#getMemoryInfo%28android.app.ActivityManager.MemoryInfo%29)
+   once per coalesced background trim on those releases. Low memory raises
+   pressure from 1 to 2. There is no timer. Only a critical signal requests
+   `core.releaseMemory` during forwarding because it resets outbound sessions.
+   Level 3 was tested synthetically. [Android's reference](https://developer.android.com/reference/android/content/ComponentCallbacks2#TRIM_MEMORY_RUNNING_CRITICAL)
+   describes per-app LOW and CRITICAL signals from API 38.
+6. **Empty package names** · `e55e042e`. The [Android ABI](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android/src/abi.rs#L71-L86)
+   starts with 223 writable bytes and only grows the allocation. The null
+   destination case is unreachable with the pin. [JNI](../core/src/main/cpp/concord_jni.cpp)
+   now skips zero-length copies defensively.
 
 ### Checks against the pinned core
 
@@ -268,7 +259,7 @@ Keep the migration branch separate until the remaining checks have evidence
 or an explicit release decision. Update the [validation results](#validation-results)
 when the core or the forwarding path changes.
 
-- [ ] Resolve or explicitly accept the [RPC, DNS and mode-change risks](#reproduced-with-controlled-inputs).
+- [x] Reproduce and retest the [RPC, DNS and mode-change fixes](#reproduced-with-controlled-inputs).
 - [x] Compare one [existing subscription](#existing-subscription-and-live-exits)
   across an offline upgrade and refresh. Check live AnyTLS and VLESS exits
   and the advertised system proxy.
@@ -302,7 +293,7 @@ points to `08d5aa52`. Check inclusion again at the next stable Android release.
 - [ ] Repeat [AnyTLS](https://github.com/concord-net/concord/commit/5e5ab754b291f6182e2dc0e1bad60519c6c5d4e6)
   stream opening, bidirectional transfer and close. Check cancellation and
   late replies against the new [RPC ID lifetime](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3).
-  The host's null-ID handling requires its own test.
+  Retain the host regression for uncorrelated errors.
 - [ ] After a stable Android build includes the [TUN read fix](https://github.com/concord-net/concord/commit/fcc50791e1156c1e0f3c30a21bda3c1aa185bc82),
   inject a fatal device read after startup. Confirm that forwarding stops and
   reloading repairs the same VPN. The current pin predates the fix.
@@ -855,6 +846,32 @@ file descriptors, seven sockets and three TUN descriptors. PSS grew from
 22 to 25. Stop closed the listener and released all three TUN descriptors.
 This run started before the Ktor switch. Its ARM64 APK SHA-256 was
 `cf0431da27732c98c1d2f7d606fb10bb5fa44a69c0d1d921ddaeec0968b4941e`.
+
+#### Interrupted Release runs
+
+**Sustained testing of the reviewed build is deferred.** These local runs
+stopped manually during review. Keep them separate from the completed
+pre-Ktor hour above. All tests used independent app UIDs and local SOCKS5
+fixtures. No subscription traffic was used for sustained testing.
+
+| ARM64 Release | Guest | Observed before stop |
+| --- | --- | --- |
+| `ff6ed2bc` | API 36, 16 KiB | 30 samples at minutes 0–29. All 15 transfers of 64 MiB and all 15 routing, system proxy, IPv6 and DNS checks passed. |
+| `ff6ed2bc` | API 37, 4 KiB | The fixture received 248 sequential requests on one TCP connection over 20 min 35 s. Stopping the VPN reset the connection. |
+| `e55e042e` | API 36, 16 KiB | Only the initial 64 MiB transfer and route checks ran. Stop closed the listener and released the three TUN descriptors. |
+
+The first run retained the same process and three TUN descriptors.
+Descriptors ranged from 99 to 100, sockets from 7 to 8 and threads from 21
+to 24. PSS rose from 35,325 KiB to 38,189 at minute 10 and 38,953 at minute
+29. The peak was 40,456 KiB. Stop released the TUN descriptors. These partial
+samples cannot establish long-term memory or battery behavior.
+
+The signed `e55e042e` ARM64 APK SHA-256 was
+`81c2b4a60e158247f1118f443cc1d0cf440cff7788efee9f620d172cf88d4ec9`.
+All three APKs passed packaging checks. The post-review build passed 47
+host tests. On each ARM64 guest, all 20 core device tests and the VPN
+integration test passed. The [live subscription comparison](#existing-subscription-and-live-exits)
+used the earlier build.
 
 #### Release performance retest
 
