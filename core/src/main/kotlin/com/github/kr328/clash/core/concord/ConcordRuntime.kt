@@ -117,9 +117,7 @@ internal class ConcordRuntime(
           withTimeout(60000) {
             if (applied) pause(client)
             applied = true
-            client.call("config.apply", params)
-            val general = client.call("config.general").jsonObject
-            check(!general.flag("fellBack")) { "Concord rejected the profile" }
+            val general = client.applyProfile(params)
             mode =
               Json.decodeFromJsonElement(TunnelState.Mode.serializer(), general.getValue("mode"))
             proxies.reset()

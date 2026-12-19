@@ -201,8 +201,13 @@ actions and check the VPN network ID, mixed port and actual exit after each burs
 - In proxy-only mode, a rapid restart and duplicate starts kept the mixed port
   routing to B without establishing a VPN. Stop closed the port. A malformed
   initial profile left both the VPN and the mixed listener inactive.
-- Only API 37 ran on device. The API 28–30 network request path still needs
-  device coverage. Local exits cannot verify long-lived WAN flows across handover.
+- Repeat the Release handover test on Android 9, 10 and 11 ARM64 emulators.
+  Wait for Wi-Fi to become the default before disabling it. All three exercised
+  the older network request path. Each requested three resets across cellular
+  handover, reconnection after loss and return to Wi-Fi. A and B, rejection,
+  IPv6 and DNS passed at all four connected checkpoints. System HTTP proxy
+  probes passed on API 29 and 30 and were skipped on API 28. Local exits
+  cannot verify long-lived WAN flows across handover.
 
 ## Fault recovery and notification retest
 
@@ -223,6 +228,30 @@ actions and check the VPN network ID, mixed port and actual exit after each burs
   IPv6, DNS and system HTTP proxy requests reached the expected exits. Android
   rejected synthetic `HIDDEN` for the foreground service. Unit tests cover that
   case, duplicate requests, escalation and cancellation during shutdown.
+
+## Provider startup retest
+
+On API 28, four of eight clean runs of the original 11-test suite failed the
+initial cached provider assertion. Diagnostics showed `COMPATIBLE` and no update
+timestamp while the cache contained Loop1. Concord implements that fallback as
+a direct outbound. The test identified an unsafe window without demonstrating
+an actual direct request through it.
+
+Phase 5.6 waits for the first publication of each external provider before
+starting forwarding. The expanded suite covers a delayed HTTP response, HTTP
+failure and retry, a missing rule file and repair, and the cached-node assertion.
+For the Release VPN check, remove the explicit group members, take the provider
+cache away and disconnect the fixture endpoint on API 28. The probe reached the
+direct canary before starting. All six requests timed out while blocked. Restore
+the cache and reload without stopping the VPN. Exit B, IPv6 and DNS returned.
+The probe reached the direct canary again after stop.
+
+Run the 13 JNI tests with fresh instrumentation app data before each pass.
+API 28, 29 and 37 each passed ten consecutive runs. On API 30, five passed
+before one process timed out during cleanup in the profile warning test, then
+failed to answer new sessions. After restarting the test process, twelve
+consecutive runs passed. The cause remains unknown. Reproduce with native
+symbols before attributing this timeout to the core or the bridge.
 
 ## Before merging
 

@@ -116,6 +116,13 @@ before committing. It holds the Android VPN descriptor across reloads. On shutdo
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
 controller.
 
+External proxy and rule providers can publish asynchronously after `config.apply`.
+Subscribe to `events.watch` before applying and check `provider.list` on snapshots
+and events. Keep listeners and the TUN reader stopped until each listed provider
+has an `updatedAt` value. A failed first load or the existing 60-second commit
+timeout leaves VPN traffic blocked until reload. This also applies to providers
+that no active rule or group currently uses.
+
 ### Compatibility
 
 - Age support is retired on this branch. Keep the Room v2 columns and migration so existing
