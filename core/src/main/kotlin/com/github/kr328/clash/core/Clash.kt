@@ -183,13 +183,9 @@ object Clash {
     }
 
   suspend fun load(path: File, selections: Map<String, String>) {
-    checkNotNull(runtime)
-      .load(
-        path,
-        queryOverride(OverrideSlot.Persist),
-        queryOverride(OverrideSlot.Session),
-        selections,
-      )
+    checkNotNull(runtime).load(path, queryOverride(OverrideSlot.Persist), selections) {
+      queryOverride(OverrideSlot.Session)
+    }
   }
 
   fun queryProviders(): List<Provider> = blocking(emptyList()) { it.client.providers() }
@@ -209,30 +205,35 @@ object Clash {
   }
 
   // Return true if the service should rebuild the merged profile.
-  @Synchronized
   fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride): Boolean {
+    val mode = storeOverride(slot, configuration) ?: return true
+    // Never hold the override monitor while waiting for a load or a Binder-initiated RPC.
+    return !blocking(false) { engine ->
+      engine.patchMode(mode) { queryOverride(OverrideSlot.Session) === configuration }
+      true
+    }
+  }
+
+  @Synchronized
+  private fun storeOverride(
+    slot: OverrideSlot,
+    configuration: ConfigurationOverride,
+  ): TunnelState.Mode? {
     if (slot == OverrideSlot.Session) {
       val old = session
       session = configuration
-      val mode = configuration.mode
-      if (mode != null && old.copy(mode = mode) == configuration) {
-        return !blocking(false) {
-          it.patchMode(mode)
-          true
-        }
-      }
-    } else {
-      val data = json.encodeToString(configuration).encodeToByteArray()
-      val file = overrideFile.startWrite()
-      try {
-        file.write(data)
-        overrideFile.finishWrite(file)
-      } catch (e: Exception) {
-        overrideFile.failWrite(file)
-        throw e
-      }
+      return configuration.mode?.takeIf { old.copy(mode = it) == configuration }
     }
-    return true
+    val data = json.encodeToString(configuration).encodeToByteArray()
+    val file = overrideFile.startWrite()
+    try {
+      file.write(data)
+      overrideFile.finishWrite(file)
+    } catch (e: Exception) {
+      overrideFile.failWrite(file)
+      throw e
+    }
+    return null
   }
 
   @Synchronized

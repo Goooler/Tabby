@@ -108,11 +108,23 @@ internal class ConcordRuntime(
     persistent: ConfigurationOverride,
     session: ConfigurationOverride,
     selections: Map<String, String>,
+  ) = load(dir, persistent, selections) { session }
+
+  suspend fun load(
+    dir: File,
+    persistent: ConfigurationOverride,
+    selections: Map<String, String>,
+    session: () -> ConfigurationOverride,
   ) {
     changes.withLock {
-      client.prepareProfile(dir, persistent, session, selections, systemProxy = vpn?.systemProxy) {
-        params,
-        ignored ->
+      // A mode change may have completed while this reload waited for the mutex.
+      client.prepareProfile(
+        dir,
+        persistent,
+        session(),
+        selections,
+        systemProxy = vpn?.systemProxy,
+      ) { params, ignored ->
         // A rejected embedded apply can install DIRECT before its error is delivered.
         // Never let a live listener or inherited TUN observe that intermediate state.
         tunMonitor?.cancel()
@@ -175,16 +187,18 @@ internal class ConcordRuntime(
       .copy(ignoredSettings = ignoredSettings)
   }
 
-  suspend fun patchMode(value: TunnelState.Mode) = changes.withLock {
-    check(activeProfile != null)
-    client.call(
-      "config.patch",
-      buildJsonObject {
-        put("mode", Json.encodeToJsonElement(TunnelState.Mode.serializer(), value))
-      },
-    )
-    mode = value
-  }
+  suspend fun patchMode(value: TunnelState.Mode, isCurrent: () -> Boolean = { true }) =
+    changes.withLock {
+      if (!isCurrent()) return@withLock
+      check(activeProfile != null)
+      client.call(
+        "config.patch",
+        buildJsonObject {
+          put("mode", Json.encodeToJsonElement(TunnelState.Mode.serializer(), value))
+        },
+      )
+      mode = value
+    }
 
   suspend fun select(profile: String, group: String, name: String): Boolean = changes.withLock {
     if (activeProfile != profile) return@withLock false
