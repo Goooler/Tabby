@@ -2,88 +2,32 @@ package com.github.kr328.clash.service
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.util.mainIntent
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.core.util.parseInetSocketAddress
-import com.github.kr328.clash.service.clash.ClashRuntime
-import com.github.kr328.clash.service.clash.clashRuntime
-import com.github.kr328.clash.service.clash.module.AppListCacheModule
-import com.github.kr328.clash.service.clash.module.CloseModule
-import com.github.kr328.clash.service.clash.module.ConfigurationModule
-import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
-import com.github.kr328.clash.service.clash.module.NetworkObserveModule
+import com.github.kr328.clash.service.clash.launchRuntime
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.module.SuspendModule
-import com.github.kr328.clash.service.clash.module.TimeZoneModule
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
-import java.net.InetSocketAddress
-import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withContext
 
 class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
   private val self: TunService
     get() = this
 
   private var reason: String? = null
-  private val controller = ClashServiceController(this) { runtime.launch() }
+  private val controller = ClashServiceController(this) { startRuntime() }
 
-  private val runtime: ClashRuntime = clashRuntime {
-    val store = ServiceStore(self)
-
-    val close = install(CloseModule(self))
-    val config = install(ConfigurationModule(self))
-    val network = install(NetworkObserveModule(self))
-
-    if (store.dynamicNotification) install(DynamicNotificationModule(self))
-    else install(StaticNotificationModule(self))
-
-    install(AppListCacheModule(self))
-    install(TimeZoneModule(self))
-    install(SuspendModule(self))
-
-    try {
-      withTun {
-        while (isActive) {
-          val quit = select {
-            close.onEvent { true }
-            config.onEvent {
-              reason = it.message
-
-              true
-            }
-            network.onEvent { n ->
-              if (Build.VERSION.SDK_INT in 22..28) {
-                setUnderlyingNetworks(arrayOf(n))
-              }
-
-              false
-            }
-          }
-
-          if (quit) break
-        }
-      }
-    } catch (e: Exception) {
-      Logger.e("Create clash runtime: ${e.message}", e)
-
-      reason = e.message
-    } finally {
-      withContext(NonCancellable) {
-        controller.onFinished(reason)
-      }
+  private fun startRuntime() {
+    launchRuntime(this, ::createTun) {
+      reason = it
+      controller.onFinished(it)
     }
   }
 
@@ -112,16 +56,10 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
 
-    runtime.requestGc()
+    Clash.forceGc()
   }
 
-  private fun listenHttp(): InetSocketAddress? {
-    val random = SecureRandom()
-    val r = { 1 + random.nextInt(199) }
-    return Clash.startHttp("127.${r()}.${r()}.${r()}:0")?.let(::parseInetSocketAddress)
-  }
-
-  private suspend fun withTun(block: suspend () -> Unit) {
+  private fun createTun(): Clash.Tun {
     val store = ServiceStore(self)
 
     val builder =
@@ -202,20 +140,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
           setMetered(false)
         }
 
-        // System Proxy
-        if (Build.VERSION.SDK_INT >= 29 && store.systemProxy) {
-          listenHttp()?.let {
-            setHttpProxy(
-              ProxyInfo.buildDirectProxy(
-                it.address.hostAddress,
-                it.port,
-                HTTP_PROXY_BLACK_LIST +
-                  if (store.bypassPrivateNetwork) HTTP_PROXY_LOCAL_LIST else emptyList(),
-              ),
-            )
-          }
-        }
-
+        // A dedicated authenticated HTTP listener is tracked separately in #488.
         if (store.allowBypass) {
           allowBypass()
         }
@@ -229,7 +154,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
       add(if (store.dnsHijacking) NET_ANY else TUN_DNS)
       if (store.allowIpv6) add(if (store.dnsHijacking) NET_ANY6 else TUN_DNS6)
     }
-    Clash.withTun(self, TUN_MTU, addresses, dns, builder::establish, block)
+    return Clash.Tun(self, TUN_MTU, addresses, dns, builder::establish)
   }
 
   companion object {
@@ -336,22 +261,5 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
           "fec0::/10",
         )
         .map(IPNet::parse)
-    private val HTTP_PROXY_LOCAL_LIST: List<String> =
-      listOf(
-        "localhost",
-        "*.local",
-        "127.*",
-        "10.*",
-        "172.16.*",
-        "172.17.*",
-        "172.18.*",
-        "172.19.*",
-        "172.2*",
-        "172.30.*",
-        "172.31.*",
-        "192.168.*",
-      )
-    private val HTTP_PROXY_BLACK_LIST: List<String> =
-      listOf("*zhihu.com", "*zhimg.com", "*jd.com", "100ime-iat-api.xfyun.cn", "*360buyimg.com")
   }
 }

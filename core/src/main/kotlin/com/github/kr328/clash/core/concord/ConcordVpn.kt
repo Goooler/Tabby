@@ -1,85 +1,60 @@
 package com.github.kr328.clash.core.concord
 
-import android.net.VpnService
-import android.os.Build
 import android.os.ParcelFileDescriptor
-import java.io.IOException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonArray
+import com.github.kr328.clash.core.Clash
+import java.io.Closeable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-// The host and inherited descriptors belong to the process, not to an RPC session.
-private val vpnLock = Mutex()
+internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Closeable {
+  private val host: PlatformHost
+  private var device: ParcelFileDescriptor? = null
 
-internal suspend fun ConcordClient.withTun(
-  vpn: VpnService,
-  mtu: Int,
-  addresses: List<String>,
-  dns: List<String>,
-  establish: () -> ParcelFileDescriptor?,
-  block: suspend () -> Unit,
-) = vpnLock.withLock {
-  val home = vpn.filesDir.resolve("clash").apply { mkdirs() }
-  val version = vpn.packageManager.getPackageInfo(vpn.packageName, 0).versionName ?: "unknown"
-  val hello = withTimeout(15_000) { initialize(home, Build.VERSION.SDK_INT, version) }
-  val capabilities = hello.getValue("platform").jsonObject.getValue("capabilities").jsonArray
-  check(
-    JsonPrimitive("tun.inherited") in capabilities && JsonPrimitive("host.protect") in capabilities,
-  )
-  check(NativeBridge.setHost(PlatformHost(vpn))) { "Cannot register the VPN host" }
-  try {
-    val device = checkNotNull(establish()) { "Establish VPN rejected by system" }
-    val handle = device.use {
-      // adoptFd owns the detached fd even if it returns zero.
-      NativeBridge.adoptFd(it.detachFd()).also { id -> check(id != 0L) }
+  init {
+    val capabilities = hello.obj("platform").array("capabilities")
+    check(
+      JsonPrimitive("tun.inherited") in capabilities &&
+        JsonPrimitive("host.protect") in capabilities,
+    )
+    host = PlatformHost(spec.service)
+    if (!NativeBridge.setHost(host)) {
+      host.close()
+      error("Cannot register the VPN host")
     }
-    try {
-      withTimeout(15_000) {
-        call(
-          "tun.start",
-          buildJsonObject {
-            putJsonObject("source") {
-              put("kind", "inherited")
-              put("handle", handle)
-            }
-            put("mtu", mtu)
-            put("address", JsonArray(addresses.map(::JsonPrimitive)))
-            put("dns", JsonArray(dns.map(::JsonPrimitive)))
-          },
-        )
-      }
-      whileConnected(block)
-    } finally {
-      // Also clears an adopted handle if cancellation raced with tun.start.
-      withContext(NonCancellable) {
-        val stopped =
-          try {
-            withTimeoutOrNull(2_000) { call("tun.stop") }
-          } catch (_: IOException) {
-            null
-          }
-        // Closing a session does not stop the process-wide TUN or free unclaimed handles.
-        if (stopped == null) {
-          withTimeout(2_000) {
-            ConcordClient().use { recovery ->
-              recovery.hello(version)
-              recovery.call("tun.stop")
-            }
-          }
+  }
+
+  suspend fun start(client: ConcordClient) {
+    // Retain the Android side while switching profiles. With no reader the VPN drops traffic.
+    val owner =
+      device ?: checkNotNull(spec.establish()) { "VPN permission denied" }.also { device = it }
+    val handle = owner.dup().use { NativeBridge.adoptFd(it.detachFd()) }
+    check(handle != 0L) { "Cannot transfer TUN descriptor" }
+    client.call(
+      "tun.start",
+      buildJsonObject {
+        putJsonObject("source") {
+          put("kind", "inherited")
+          put("handle", handle)
         }
+        put("mtu", spec.mtu)
+        put("address", strings(spec.addresses))
+        put("dns", strings(spec.dns))
+      },
+    )
+  }
+
+  override fun close() {
+    try {
+      device?.close()
+    } finally {
+      try {
+        check(NativeBridge.setHost(null))
+      } finally {
+        host.close()
       }
     }
-  } finally {
-    check(NativeBridge.setHost(null))
   }
 }

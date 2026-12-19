@@ -7,4 +7,4 @@ val Context.logsDir: File
   get() = cacheDir.resolve("logs")
 
 val Context.clashDir: File
-  get() = filesDir.resolve("clash")
+  get() = filesDir

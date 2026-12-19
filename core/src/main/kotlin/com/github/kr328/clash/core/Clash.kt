@@ -2,82 +2,142 @@ package com.github.kr328.clash.core
 
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import android.util.AtomicFile
+import co.touchlab.kermit.Logger
+import com.github.kr328.clash.common.util.application
 import com.github.kr328.clash.core.concord.ConcordClient
-import com.github.kr328.clash.core.concord.withTun
+import com.github.kr328.clash.core.concord.ConcordRuntime
+import com.github.kr328.clash.core.concord.ConcordVpn
+import com.github.kr328.clash.core.concord.StreamUpdate
+import com.github.kr328.clash.core.concord.Subscription
+import com.github.kr328.clash.core.concord.init
+import com.github.kr328.clash.core.concord.number
+import com.github.kr328.clash.core.concord.prepareProfile
+import com.github.kr328.clash.core.concord.providers
+import com.github.kr328.clash.core.concord.strings
+import com.github.kr328.clash.core.concord.text
 import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
 import com.github.kr328.clash.core.model.LogMessage
 import com.github.kr328.clash.core.model.Provider
+import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.ProxyGroup
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.ReceiveChannel
+import java.io.FileNotFoundException
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
-// Keep forwarding disabled until Phase 2 can apply a validated profile (#488).
 object Clash {
   val coreVersion = BuildConfig.CONCORD_VERSION
+  @Volatile private var runtime: ConcordRuntime? = null
+  val isForwarding: Boolean
+    get() = runtime?.activeProfile != null
 
-  val unavailableReason: String?
-    get() = "Concord profile loading is not available yet"
-
-  private fun unavailable(): Nothing = throw UnsupportedOperationException(unavailableReason)
+  private var session = ConfigurationOverride()
+  private val json = Json { ignoreUnknownKeys = true }
+  private val overrideFile by lazy {
+    AtomicFile(application.filesDir.resolve("clash/override.json"))
+  }
 
   enum class OverrideSlot {
     Persist,
     Session,
   }
 
-  fun reset(): Unit = unavailable()
+  data class Tun(
+    val service: VpnService,
+    val mtu: Int,
+    val addresses: List<String>,
+    val dns: List<String>,
+    val establish: () -> ParcelFileDescriptor?,
+  )
 
-  fun forceGc() {}
-
-  fun suspendCore(suspended: Boolean): Unit = unavailable()
-
-  fun queryTunnelState(): TunnelState = unavailable()
-
-  fun queryTrafficNow(): Traffic = Traffic(0)
-
-  fun queryTrafficTotal(): Traffic = Traffic(0)
-
-  fun notifyDnsChanged(dns: List<String>): Unit = unavailable()
-
-  fun notifyTimeZoneChanged(name: String, offset: Int): Unit = unavailable()
-
-  fun notifyInstalledAppsChanged(uids: List<Pair<Int, String>>): Unit = unavailable()
-
-  suspend fun withTun(
-    vpn: VpnService,
-    mtu: Int,
-    addresses: List<String>,
-    dns: List<String>,
-    establish: () -> ParcelFileDescriptor?,
-    block: suspend () -> Unit,
-  ) {
-    ConcordClient().use { it.withTun(vpn, mtu, addresses, dns, establish, block) }
+  suspend fun withRuntime(tun: Tun?, block: suspend () -> Unit) {
+    ConcordClient().use { client ->
+      val hello = client.init(application)
+      tun
+        ?.let { ConcordVpn(it, hello) }
+        .use { vpn ->
+          val engine = ConcordRuntime(client, vpn)
+          try {
+            engine.run {
+              runtime = engine
+              try {
+                block()
+              } finally {
+                runtime = null
+              }
+            }
+          } finally {
+            clearOverride(OverrideSlot.Session)
+          }
+        }
+    }
   }
 
-  fun startHttp(listenAt: String): String? = unavailable()
+  fun forceGc() {
+    runtime?.releaseMemory()
+  }
 
-  fun stopHttp(): Unit = unavailable()
+  fun queryTunnelState() = TunnelState(runtime?.mode ?: TunnelState.Mode.Rule)
 
-  fun queryGroupNames(excludeNotSelectable: Boolean): List<String> = emptyList()
+  fun queryTrafficNow() = runtime?.traffic ?: Traffic(0)
 
-  fun queryGroup(name: String, sort: ProxySort): ProxyGroup = unavailable()
+  fun queryTrafficTotal() = runtime?.total ?: Traffic(0)
 
-  fun healthCheck(name: String): CompletableDeferred<Unit> = unavailable()
+  suspend fun notifyDnsChanged(dns: List<String>, interfaceChanged: Boolean) {
+    runtime
+      ?.client
+      ?.call(
+        "network.update",
+        buildJsonObject {
+          put("dnsServers", strings(dns))
+          put("interfaceChanged", interfaceChanged)
+        },
+      )
+  }
 
-  fun healthCheckProxy(groupName: String, proxyName: String): CompletableDeferred<Unit> =
-    unavailable()
+  fun queryGroupNames(excludeNotSelectable: Boolean): List<String> =
+    runtime?.let { it.proxies.names(it.mode, excludeNotSelectable) }.orEmpty()
 
-  fun healthCheckAll(): Unit = unavailable()
+  fun queryGroup(name: String, sort: ProxySort): ProxyGroup =
+    runtime?.proxies?.group(name, sort) ?: ProxyGroup(Proxy.Type.Unknown, emptyList(), "")
 
-  fun patchSelector(selector: String, name: String): Boolean = unavailable()
+  suspend fun healthCheck(name: String) {
+    withTimeout(120000) { runtime?.request { it.proxies.test(name) } }
+  }
+
+  suspend fun healthCheckProxy(groupName: String, proxyName: String) {
+    withTimeout(60000) { runtime?.request { it.proxies.test(groupName, proxyName) } }
+  }
+
+  // The synchronous IPC methods run on Binder workers. The reply pump runs independently.
+  private fun <T> blocking(default: T, action: suspend (ConcordRuntime) -> T): T {
+    val current = runtime ?: return default
+    return try {
+      runBlocking { withTimeout(10000) { current.request(action) } }
+    } catch (e: Exception) {
+      Logger.w("Concord request failed", e)
+      default
+    }
+  }
+
+  fun patchSelector(profile: String, selector: String, name: String) =
+    blocking(false) { it.select(profile, selector, name) }
 
   suspend fun fetchAndValid(
     path: File,
@@ -85,23 +145,116 @@ object Clash {
     force: Boolean,
     ageSecretKey: String? = null,
     reportStatus: (FetchStatus) -> Unit,
-  ): Unit = unavailable()
+  ) =
+    withContext(Dispatchers.IO) {
+      require(ageSecretKey.isNullOrBlank()) {
+        "Encrypted profiles are not yet supported by Tabby with Concord"
+      }
+      val subscription = Subscription(application, reportStatus)
+      subscription.fetch(path, url, force)
+      ConcordClient().use { client ->
+        client.init(application)
+        client.prepareProfile(
+          path,
+          queryOverride(OverrideSlot.Persist),
+          ConfigurationOverride(),
+          emptyMap(),
+          subscription,
+        )
+      }
+    }
 
-  suspend fun load(path: File, ageSecretKey: String? = null): Unit = unavailable()
+  suspend fun load(path: File, ageSecretKey: String?, selections: Map<String, String>) {
+    require(ageSecretKey.isNullOrBlank()) {
+      "Encrypted profiles are not yet supported by Tabby with Concord"
+    }
+    checkNotNull(runtime)
+      .load(
+        path,
+        queryOverride(OverrideSlot.Persist),
+        queryOverride(OverrideSlot.Session),
+        selections,
+      )
+  }
 
-  fun queryProviders(): List<Provider> = emptyList()
+  fun queryProviders(): List<Provider> = blocking(emptyList()) { it.client.providers() }
 
-  fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> = unavailable()
+  suspend fun updateProvider(type: Provider.Type, name: String) {
+    withTimeout(120000) { checkNotNull(runtime).request { it.updateProvider(type, name) } }
+  }
 
-  fun queryOverride(slot: OverrideSlot): ConfigurationOverride = ConfigurationOverride()
+  @Synchronized
+  fun queryOverride(slot: OverrideSlot): ConfigurationOverride {
+    if (slot == OverrideSlot.Session) return session
+    return try {
+      json.decodeFromString(overrideFile.readFully().decodeToString())
+    } catch (_: FileNotFoundException) {
+      ConfigurationOverride()
+    }
+  }
 
-  fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride): Unit = unavailable()
+  // Return true if the service should rebuild the merged profile.
+  @Synchronized
+  fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride): Boolean {
+    if (slot == OverrideSlot.Session) {
+      val old = session
+      session = configuration
+      val mode = configuration.mode
+      if (mode != null && old.copy(mode = mode) == configuration) {
+        return !blocking(false) {
+          it.patchMode(mode)
+          true
+        }
+      }
+    } else {
+      val data = json.encodeToString(configuration).encodeToByteArray()
+      val file = overrideFile.startWrite()
+      try {
+        file.write(data)
+        overrideFile.finishWrite(file)
+      } catch (e: Exception) {
+        overrideFile.failWrite(file)
+        throw e
+      }
+    }
+    return true
+  }
 
-  fun clearOverride(slot: OverrideSlot): Unit = unavailable()
+  @Synchronized
+  fun clearOverride(slot: OverrideSlot) {
+    if (slot == OverrideSlot.Session) session = ConfigurationOverride() else overrideFile.delete()
+  }
 
   fun queryConfiguration(): UiConfiguration = UiConfiguration()
 
-  fun subscribeLogcat(): ReceiveChannel<LogMessage> = Channel<LogMessage>().apply { cancel() }
+  fun subscribeLogcat(): Flow<LogMessage> = flow {
+    ConcordClient().use { client ->
+      client.hello(
+        application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
+      )
+      client
+        .watch(
+          "log.watch",
+          buildJsonObject {
+            put("level", "debug")
+            put("ignoreLogLevel", true)
+          },
+        )
+        .collect { update ->
+          if (update is StreamUpdate.Batch)
+            for (item in update.data) {
+              val log = item.jsonObject
+              val level =
+                LogMessage.Level.entries.firstOrNull { it.name.equals(log.text("level"), true) }
+                  ?: LogMessage.Level.Unknown
+              emit(LogMessage(level, log.text("text").orEmpty(), Date(log.number("time"))))
+            }
+        }
+    }
+  }
+
+  private fun unavailable(): Nothing =
+    throw UnsupportedOperationException("Age key management is not supported by Concord")
 
   fun genX25519KeyPair(): AgeKeyPair = unavailable()
 

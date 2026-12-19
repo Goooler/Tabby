@@ -6,7 +6,8 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 1 connects JNI and JSON-RPC. Use `trunk` for a working VPN.
+Phase 2 connects profile management and both Android services to the embedded core.
+Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
 - **Application ID**: `io.github.goooler.tabby`
@@ -20,7 +21,7 @@ Tabby/
 ├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
 ├── core/         # Concord Android libraries and Kotlin service API
 │   └── model/    # Core data models (KMP)
-├── service/      # Background VPN service, OkHttp profile fetching
+├── service/      # Background VPN service, profile management
 │   ├── database/ # Room database, entities, and DAOs
 │   └── remote/   # IPC interfaces via kaidl
 ├── common/       # Shared constants, store providers, and utility extensions; includes Android-specific helpers
@@ -56,7 +57,7 @@ androidApp → ui/*
 | DI         | Koin 4                                                                   |
 | IPC        | kaidl (custom AIDL generator)                                            |
 | DB         | Room                                                                     |
-| Network    | OkHttp 5                                                                 |
+| Network    | Ktor CIO                                                                 |
 | Core proxy | Concord Android release binaries                                         |
 | Code style | ktfmt (Google style) via Spotless                                        |
 | Build      | Gradle 9+ with Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
@@ -107,13 +108,32 @@ gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
 
-### Bridge tests
+### Profiles and runtime
+
+Ktor CIO streams remote subscriptions and provider downloads into temporary
+files. Keep HTTP behavior in `SubscriptionHttp.kt` independent of Android APIs.
+`Subscription.kt` handles `content://` imports and replaces cached files only
+after a complete, nonempty transfer.
+
+Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
+The staging directory and each imported profile keep their own `providers/` directory.
+Existing persistent overrides stay in `clash/override.json`. Session overrides take
+precedence and are cleared when the service exits.
+
+Tabby builds and validates the merged profile before switching. The embedded core can
+install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
+before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
+closes connections and applies an idle REJECT profile to retire DNS, providers and the
+controller.
+
+### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
-disconnects, credit and resubscription. Run `./gradlew --non-interactive :core:connectedDebugAndroidTest`
-on an ARM64 or x86_64 device to check the JNI session against the pinned schema. The test uses
-a socket pair for `tun.start` and verifies descriptor closure after both normal shutdown and
-a lost session. It does not change device routes or require VPN permission.
+disconnects, credit, resubscription and profile overlays. Run
+`./gradlew --non-interactive :core:connectedDebugAndroidTest` on an ARM64 or x86_64 device
+to exercise JNI against the pinned release. The tests use local fixtures for subscriptions,
+provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
+TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
 
 ## Build Commands
 
