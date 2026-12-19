@@ -1,14 +1,11 @@
 package com.github.kr328.clash.ui.theme
 
-import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.core.model.DarkMode
@@ -105,14 +102,3 @@ fun TabbyTheme(
   val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
   MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
 }
-
-class TabbyThemeWrapper : PreviewWrapperProvider {
-  @Composable
-  override fun Wrap(content: @Composable () -> Unit) {
-    TabbyTheme(content = content)
-  }
-}
-
-@Preview(name = "Light", showBackground = true)
-@Preview(name = "Dark", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-annotation class TabbyPreviews

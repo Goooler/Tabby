@@ -1,7 +1,5 @@
 package com.github.kr328.clash.ui.component
 
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
@@ -14,6 +12,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.github.kr328.clash.common.Res as CommonRes
@@ -22,14 +21,16 @@ import com.github.kr328.clash.ui.icon.BaselineArrowBack
 import com.github.kr328.clash.ui.icon.TabbyIcons
 import org.jetbrains.compose.resources.stringResource
 
+// The host supplies its back dispatcher to all scaffolds. Nested screens can override onBack.
+@Suppress("ComposeCompositionLocalUsage")
+val LocalNavigateBack = staticCompositionLocalOf<() -> Unit> { {} }
+
 @Composable
 @NonRestartableComposable
 fun TabbyScaffold(
   title: String,
   modifier: Modifier = Modifier,
-  onBackPressedDispatcher: OnBackPressedDispatcher? =
-    LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher,
-  onBack: () -> Unit = { onBackPressedDispatcher?.onBackPressed() },
+  onBack: () -> Unit = LocalNavigateBack.current,
   actions: @Composable RowScope.() -> Unit = {},
   scrollBehavior: TopAppBarScrollBehavior? = null,
   topBar: @Composable () -> Unit = {

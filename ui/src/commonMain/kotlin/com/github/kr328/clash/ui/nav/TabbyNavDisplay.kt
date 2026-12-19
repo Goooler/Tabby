@@ -7,10 +7,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 
@@ -52,11 +49,6 @@ fun <T : Any> TabbyNavDisplay(
     entryProvider = entryProvider,
   )
 }
-
-@Composable
-inline fun rememberNavBackStackBuilder(
-  builderAction: MutableList<NavKey>.() -> Unit,
-): NavBackStack<NavKey> = rememberNavBackStack(*buildList(builderAction).toTypedArray())
 
 fun <T> MutableList<T>.addIfNotLast(element: T): Boolean {
   if (lastOrNull() == element) return false
