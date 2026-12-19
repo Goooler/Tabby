@@ -26,7 +26,9 @@ dependencies {
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.kotlin.serialization.json)
   implementation(libs.bytesize)
-  implementation(libs.okhttp)
+  implementation(libs.ktor.client.core)
+  implementation(libs.ktor.client.cio)
+  implementation(libs.ktor.client.encoding)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlin.coroutine.test)

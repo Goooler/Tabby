@@ -406,6 +406,20 @@ The API 37 Release build used the packaged geodata. Through its mixed listener,
 sent `8.8.8.8` there. The unmatched `198.51.100.77` used B. The local SOCKS
 fixtures returned distinct bodies without connecting to those destinations.
 
+## Subscription transport retest
+
+After switching downloads to Ktor CIO, the API 37 ARM64 Release app refreshed
+the same remote profile twice through an HTTP 302 redirect. Both the profile
+and node provider were gzipped. The fixture received `Tabby/3.3.1` at every
+hop. The usage counters and expiry reached the database. Changing the node
+destination and its cache path moved the VPN, mixed port, system proxy and IPv6
+from B to A and back to B. The advertised proxy endpoint stayed fixed.
+
+All 19 core device tests passed. The download tests include header overrides,
+gzip, empty and truncated responses, HTTP errors and cancellation. A separate
+stalled-body test hit the 10-second socket timeout, preserved the prior file
+and omitted the subscription path and query from the reported error.
+
 ## Before merging
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before

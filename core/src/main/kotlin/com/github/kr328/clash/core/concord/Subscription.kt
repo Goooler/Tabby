@@ -3,11 +3,11 @@ package com.github.kr328.clash.core.concord
 import android.content.Context
 import androidx.core.net.toUri
 import com.github.kr328.clash.core.model.FetchStatus
+import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
-import java.io.InputStream
-import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import java.io.OutputStream
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 internal fun subscriptionInfo(usage: String?, interval: String?): FetchStatus? {
   if (usage.isNullOrBlank() && interval.isNullOrBlank()) return null
@@ -31,29 +31,29 @@ internal fun subscriptionInfo(usage: String?, interval: String?): FetchStatus? {
   )
 }
 
-private val http by lazy { OkHttpClient.Builder().callTimeout(60, TimeUnit.SECONDS).build() }
-
 internal class Subscription(
   private val context: Context,
   private val report: (FetchStatus) -> Unit,
 ) {
   private val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
 
-  fun fetch(dir: File, url: String, force: Boolean) {
+  suspend fun fetch(dir: File, url: String, force: Boolean) {
     val file = dir.resolve("config.yaml")
     if (!force && file.length() > 0) return
     val uri = url.toUri()
     report(FetchStatus(FetchStatus.Action.FetchConfiguration, listOf(uri.host.orEmpty()), -1, -1))
     when (uri.scheme?.lowercase()) {
       "content" ->
-        checkNotNull(context.contentResolver.openInputStream(uri)).use { write(it, file) }
+        write(file) { out ->
+          checkNotNull(context.contentResolver.openInputStream(uri)).use { it.copyTo(out) }
+        }
       "http",
       "https" -> download(url, file)?.let(report)
       else -> error("Unsupported profile source")
     }
   }
 
-  fun providers(entries: List<ProviderFile>) {
+  suspend fun providers(entries: List<ProviderFile>) {
     entries.forEachIndexed { index, entry ->
       report(
         FetchStatus(FetchStatus.Action.FetchProviders, listOf(entry.name), index, entries.size),
@@ -65,32 +65,33 @@ internal class Subscription(
     report(FetchStatus(FetchStatus.Action.Verifying, emptyList(), 65535, 65535))
   }
 
-  private fun download(
+  private suspend fun download(
     url: String,
     file: File,
     headers: Map<String, List<String>> = emptyMap(),
   ): FetchStatus? {
-    val request = Request.Builder().url(url).header("User-Agent", "Tabby/$version")
-    headers.forEach { (key, values) ->
-      request.removeHeader(key)
-      values.forEach { request.addHeader(key, it) }
-    }
-    return http.newCall(request.build()).execute().use {
-      check(it.isSuccessful) { "HTTP ${it.code} from ${it.request.url.host}" }
-      write(it.body.byteStream(), file)
-      subscriptionInfo(it.header("subscription-userinfo"), it.header("profile-update-interval"))
-    }
+    val responseHeaders =
+      write(file) { out ->
+        downloadSubscription(url, "Tabby/$version", headers) { channel ->
+          channel.copyTo(out)
+        }
+      }
+    return subscriptionInfo(
+      responseHeaders["subscription-userinfo"],
+      responseHeaders["profile-update-interval"],
+    )
   }
 
-  private fun write(input: InputStream, file: File) {
+  private suspend fun <T> write(file: File, transfer: suspend (OutputStream) -> T): T {
     val parent = checkNotNull(file.parentFile)
     parent.mkdirs()
     val temp = File.createTempFile("download", ".tmp", parent)
     try {
-      temp.outputStream().use { out ->
-        check(input.copyTo(out) > 0) { "Empty profile or provider" }
-      }
+      val result = temp.outputStream().use { transfer(it) }
+      currentCoroutineContext().ensureActive()
+      check(temp.length() > 0) { "Empty profile or provider" }
       check(temp.renameTo(file)) { "Cannot store ${file.name}" }
+      return result
     } finally {
       temp.delete()
     }

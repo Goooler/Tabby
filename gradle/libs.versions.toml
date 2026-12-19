@@ -43,6 +43,7 @@ rikkax-multiprocess = "dev.rikka.rikkax.preference:multiprocess:1.0.0"
 quickie-bundled = "io.github.g00fy2.quickie:quickie-bundled:1.12.0"
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+ktor-client-encoding = { module = "io.ktor:ktor-client-encoding", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-client-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 bytesize = "me.saket.bytesize:bytesize:2.4.0"
@@ -55,7 +56,6 @@ koin-viewModel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref
 composePreference = "me.zhanghai.compose.preference:preference:2.2.0"
 reorderable = "sh.calvin.reorderable:reorderable:3.1.0"
 
-okhttp = "com.squareup.okhttp3:okhttp:5.5.1"
 junit = "junit:junit:4.13.2"
 assertk = "com.willowtreeapps.assertk:assertk:0.28.1"
 kermit = "co.touchlab:kermit:2.2.1"

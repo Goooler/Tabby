@@ -19,9 +19,9 @@ The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0
 ```text
 Tabby/
 ├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
-├── core/         # Concord Android libraries and Kotlin service API
+├── core/         # Concord Android libraries, Ktor downloads and Kotlin service API
 │   └── model/    # Core data models (KMP)
-├── service/      # Background VPN service, OkHttp profile fetching
+├── service/      # Background VPN service and profile management
 │   ├── database/ # Room database, entities, and DAOs
 │   └── remote/   # IPC interfaces via kaidl
 ├── common/       # Shared constants, store providers, and utility extensions; includes Android-specific helpers
@@ -57,7 +57,7 @@ androidApp → ui/*
 | DI         | Koin 4                                                                   |
 | IPC        | kaidl (custom AIDL generator)                                            |
 | DB         | Room                                                                     |
-| Network    | OkHttp 5                                                                 |
+| Network    | Ktor Client (CIO)                                                        |
 | Core proxy | Concord Android release binaries                                         |
 | Code style | ktfmt (Google style) via Spotless                                        |
 | Build      | Gradle 9+ with Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
@@ -112,6 +112,11 @@ proposes the tested pins in a draft PR. This requires permission for GitHub
 Actions to create pull requests and never merges automatically.
 
 ### Profiles and runtime
+
+Ktor CIO streams remote subscriptions and provider downloads into temporary
+files. Keep HTTP behavior in `SubscriptionHttp.kt` independent of Android APIs.
+`Subscription.kt` handles `content://` imports and replaces cached files only
+after a complete, nonempty transfer.
 
 Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
 The staging directory and each imported profile keep their own `providers/` directory.
