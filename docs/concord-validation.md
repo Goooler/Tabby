@@ -250,11 +250,81 @@ Run the 13 JNI tests with fresh instrumentation app data before each pass.
 API 28, 29 and 37 each passed ten consecutive runs. On API 30, five passed
 before one process timed out during cleanup in the profile warning test, then
 failed to answer new sessions. After restarting the test process, twelve
-consecutive runs passed. The cause remains unknown. Reproduce with native
-symbols before attributing this timeout to the core or the bridge.
+consecutive runs passed. The isolated reproducer below matched the original
+native waits.
+
+## Android 11 shutdown timeout
+
+On an API 30 ARM64 emulator (two CPUs, `RSR1.210722.013.A4`) with
+`android-v0.1.0+3`, repeating the warning test alone passed 500 times in one
+process and 150 times in fresh processes. To isolate the race, run the following
+inside a dedicated `:core` instrumentation test with `context` set to the target
+context. No profile, VPN permission or network switch is needed. Use a fresh
+test process for each variant because a stall also affects new RPC sessions.
+
+```kotlin
+ConcordClient().use { client ->
+  client.init(context)
+  repeat(100_000) {
+    withTimeout(2_000) {
+      client.watch("proxy.watch").first()
+      client.call("engine.stop")
+    }
+  }
+}
+```
+
+| Operation in one iteration | Result |
+| --- | --- |
+| Cancel the last `proxy.watch` on its snapshot, then stop | `engine.stop` timed out at zero-based indices 8312 and 9170 in two runs |
+| Substitute `route.watch` | 20,000 passed in one run, timeout at index 10579 in another |
+| Substitute `traffic.watch` | 20,000 passed |
+| Hold an additional `proxy.watch` open throughout | 20,000 passed |
+| Stop inside the snapshot predicate, then cancel the watch | 100,000 passed |
+
+For the last variant, replace the two calls inside `withTimeout` with this block.
+
+```kotlin
+client.watch("proxy.watch").first {
+  client.call("engine.stop")
+  true
+}
+```
+
+The counts measure the stress workload only. In all three
+stalls, a second client opened a session but `core.hello` timed out after 1.7 s.
+Two native workers were waiting on distinct futexes. Their first library frames
+matched the original process at `0x1f24920 → 0xb33e28 → 0xb18f5c` and
+`0x1f24920 → 0xbb7eec → 0xb5b41c`. The Release library is stripped. The lock
+identification comes from source inspection and the controlled variants.
+
+### Lock order in Concord
+
+- [Stopping listeners](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/engine/src/engine/reconcile.rs#L219-L231)
+  resets the route. [RouteCounters](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/engine/src/route.rs#L46-L61)
+  holds the state mutex while publishing. After observing an active topic,
+  delivery takes the subscriber mutex.
+- [Proxy subscriptions](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/watch.rs#L225-L227)
+  use the route topic. [Removing the last subscriber](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/bus.rs#L70-L85)
+  holds the subscriber mutex while [the hook](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/bus.rs#L343-L350)
+  calls `watch_route(false)`, which takes the state mutex.
+
+Tabby cancels its collectors before cleanup. Sending `$/cancel` does not wait for
+native subscription removal. The two operations can therefore overlap. The two
+five-second cleanup attempts can delay the stopped broadcast even when Android
+destroys the service promptly. Keeping the subscription through cleanup is a
+candidate mitigation. A core fix should remove the lock inversion while preserving
+route event order and correct first and last subscriber transitions.
+
+Track [#398](https://github.com/Goooler/Tabby/pull/398) separately. On the
+Motorola XT2603-1 the original delay followed `stopSelf()`. Record stop request,
+cleanup completion, stopped broadcast, UI and tile refresh, `stopSelf(startId)`
+and `onDestroy()` separately on affected hardware.
 
 ## Before merging
 
+- Fix the shutdown race and repeat the stress test, real VPN stop and rapid
+  restart. Verify delayed service destruction on affected hardware.
 - Test boot and unexpected service death separately. Android can
   route outside the VPN before establishment and after teardown without lockdown.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
