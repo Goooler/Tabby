@@ -346,7 +346,8 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 
 | Job            | Gradle task                  | Description                              |
 |----------------|------------------------------|------------------------------------------|
-| `check-style`  | `spotlessCheck :build-logic:test` | Check formatting and test Spotless rules |
+| `check-style`  | `spotlessCheck`              | Check formatting                         |
+| `build-logic`  | `:build-logic:build`         | Build, validate and test convention plugins |
 | `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
 | `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
