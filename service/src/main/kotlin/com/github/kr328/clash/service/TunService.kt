@@ -23,8 +23,6 @@ class TunService : VpnService() {
   private val self: TunService
     get() = this
 
-  internal class LocalBinder(val service: TunService) : Binder()
-
   @Volatile internal var revoked: (() -> Unit)? = null
 
   override fun onBind(intent: Intent): IBinder? =
@@ -157,6 +155,8 @@ class TunService : VpnService() {
       builder::establish,
     )
   }
+
+  internal class LocalBinder(val service: TunService) : Binder()
 
   companion object {
     private const val TUN_MTU = 9000
