@@ -224,7 +224,9 @@ disconnects, credit, resubscription and profile overlays. Run
 to exercise JNI against the pinned release. The tests use local fixtures for subscriptions,
 provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
 TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
-Run `./gradlew :ui:home:testAndroidHostTest` for the dashboard state tests.
+Run `./gradlew testAndroidHostTest jvmTest` for shared feature tests
+on both Android host and JVM targets. To check just the dashboard, run
+`./gradlew :ui:home:testAndroidHostTest :ui:home:jvmTest`.
 
 ### VPN integration test
 
@@ -365,7 +367,7 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `build-logic`  | `:build-logic:build`         | Build, validate and test convention plugins |
 | `lint`         | `lint`                       | Check Android Debug and Compose KMP sources |
-| `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
+| `unit-test`    | `test testAndroidHostTest jvmTest` | Run Android unit, host and JVM tests       |
 | `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |

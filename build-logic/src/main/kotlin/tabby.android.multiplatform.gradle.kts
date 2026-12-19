@@ -23,6 +23,16 @@ kotlin {
       implementation(libs.jetbrains.compose.uiToolingPreview)
       implementation(libs.koin.viewModel)
     }
+    commonTest.dependencies {
+      implementation(kotlin("test"))
+      implementation(libs.assertk)
+      implementation(libs.kotlin.coroutine.test)
+    }
+    configureEach {
+      if (name == "androidHostTest" || name == "jvmTest") {
+        dependencies { implementation(libs.junit) }
+      }
+    }
   }
 
   compilerOptions.optIn.addAll(
