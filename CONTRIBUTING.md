@@ -114,7 +114,9 @@ Tabby builds and validates the merged profile before switching. The embedded cor
 install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
 before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
-controller.
+controller. Keep the native `proxy.watch` subscription until cleanup finishes, even
+when Android cancels the service. Removing the last route subscriber during
+`engine.stop` can [deadlock Concord](https://github.com/concord-net/concord/issues/35).
 
 External proxy and rule providers can publish asynchronously after `config.apply`.
 Subscribe to `events.watch` before applying and check `provider.list` on snapshots

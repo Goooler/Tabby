@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -125,7 +126,12 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
   suspend fun call(method: String, params: JsonObject = JsonObject(emptyMap())): JsonElement =
     request(nextId.incrementAndGet(), method, params)
 
-  private suspend fun request(id: Long, method: String, params: JsonObject): JsonElement {
+  private suspend fun request(
+    id: Long,
+    method: String,
+    params: JsonObject,
+    cancelAfter: Job? = null,
+  ): JsonElement {
     currentCoroutineContext().ensureActive()
     val reply = CompletableDeferred<JsonElement>()
     synchronized(this) {
@@ -136,59 +142,70 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
       send(method, params, id)
       return reply.await()
     } catch (e: CancellationException) {
-      cancel(id)
+      cancel(id, cancelAfter)
       throw e
     } finally {
       synchronized(this) { pending.remove(id) }
     }
   }
 
-  fun watch(method: String, params: JsonObject = JsonObject(emptyMap())): Flow<StreamUpdate> =
-    flow {
-      // Register the sub before granting credit. A resync may follow the last batch on the same
-      // credit.
-      val options = JsonObject(params + ("credit" to JsonPrimitive(0)))
-      while (true) {
-        val id = nextId.incrementAndGet()
-        val result = request(id, method, options).jsonObject
-        val sub = result.getValue("sub").jsonPrimitive.long
-        val events = Channel<JsonObject>(2)
-        synchronized(this@ConcordClient) {
-          failure?.let { throw it }
-          streams[sub] = events
-        }
-        try {
-          emit(StreamUpdate.Snapshot(result["snapshot"]))
-          var expected = 1L
-          while (true) {
-            send(
-              "$/credit",
-              buildJsonObject {
-                put("sub", sub)
-                put("n", 1)
-              },
-            )
-            val batch = events.receive()
-            if (
-              batch["resync"]?.jsonPrimitive?.booleanOrNull == true ||
-                batch.getValue("seq").jsonPrimitive.long != expected++
-            )
-              break
-            emit(
-              StreamUpdate.Batch(
-                batch.getValue("data").jsonArray,
-                batch["dropped"]?.jsonPrimitive?.long ?: 0,
-              ),
-            )
+  fun watch(
+    method: String,
+    params: JsonObject = JsonObject(emptyMap()),
+    cancelAfter: Job? = null,
+  ): Flow<StreamUpdate> = flow {
+    // Register the sub before granting credit. A resync may follow the last batch on the same
+    // credit.
+    val options = JsonObject(params + ("credit" to JsonPrimitive(0)))
+    while (true) {
+      val id = nextId.incrementAndGet()
+      val result = request(id, method, options, cancelAfter).jsonObject
+      val sub = result.getValue("sub").jsonPrimitive.long
+      val events = Channel<JsonObject>(2)
+      synchronized(this@ConcordClient) {
+        failure?.let { throw it }
+        streams[sub] = events
+      }
+      var resync = false
+      try {
+        emit(StreamUpdate.Snapshot(result["snapshot"]))
+        var expected = 1L
+        while (true) {
+          send(
+            "$/credit",
+            buildJsonObject {
+              put("sub", sub)
+              put("n", 1)
+            },
+          )
+          val batch = events.receive()
+          if (
+            batch["resync"]?.jsonPrimitive?.booleanOrNull == true ||
+              batch.getValue("seq").jsonPrimitive.long != expected++
+          ) {
+            resync = true
+            break
           }
-        } finally {
-          synchronized(this@ConcordClient) { streams.remove(sub) }
-          cancel(id)
+          emit(
+            StreamUpdate.Batch(
+              batch.getValue("data").jsonArray,
+              batch["dropped"]?.jsonPrimitive?.long ?: 0,
+            ),
+          )
         }
+      } finally {
+        synchronized(this@ConcordClient) { streams.remove(sub) }
+        cancel(id, if (resync) null else cancelAfter)
       }
     }
+  }
 
-  private fun cancel(id: Long) {
+  private fun cancel(id: Long, after: Job? = null) {
+    if (after != null) {
+      // Completion handlers run after finally blocks, including on parent cancellation.
+      after.invokeOnCompletion { cancel(id) }
+      return
+    }
     // Concord cancels by original request id, including streams that already returned a sub.
     if (synchronized(this) { failure == null }) {
       try {

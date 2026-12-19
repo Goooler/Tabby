@@ -15,17 +15,23 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.parcelableCreator
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Test
 
@@ -65,6 +71,51 @@ class ConcordSmokeTest {
           check(updates.drop(1).all { it is StreamUpdate.Batch && it.data.isNotEmpty() })
         }
         checked.assertComplete()
+      }
+    }
+  }
+
+  @Test
+  fun proxySubscriptionOutlivesShutdownOnReturnAndCancellation() = runBlocking {
+    withTimeout(15000) {
+      val dir = context.filesDir.resolve("imported/shutdown").apply { mkdirs() }
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      for (cancel in listOf(false, true)) {
+        val order = mutableListOf<String>()
+        val native = NativeTransport()
+        val transport =
+          object : ConcordTransport by native {
+            private var watch: JsonElement? = null
+
+            override fun send(message: ByteArray): Boolean {
+              val frame = Json.parseToJsonElement(message.decodeToString()).jsonObject
+              when (val method = frame.getValue("method").jsonPrimitive.content) {
+                "proxy.watch" -> watch = frame.getValue("id")
+                "engine.stop",
+                "core.releaseMemory" -> order += method
+                "$/cancel" ->
+                  if (frame.getValue("params").jsonObject.getValue("id") == watch) {
+                    order += method
+                  }
+              }
+              return native.send(message)
+            }
+          }
+        ConcordClient(transport).use { client ->
+          client.init(context)
+          val runtime = ConcordRuntime(client, null)
+          val ready = CompletableDeferred<Unit>()
+          val service = launch {
+            runtime.run {
+              runtime.load(dir, ConfigurationOverride(), ConfigurationOverride(), emptyMap())
+              ready.complete(Unit)
+              if (cancel) awaitCancellation()
+            }
+          }
+          ready.await()
+          if (cancel) service.cancelAndJoin() else service.join()
+          check(order == listOf("engine.stop", "core.releaseMemory", "$/cancel")) { order }
+        }
       }
     }
   }

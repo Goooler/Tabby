@@ -246,7 +246,7 @@ direct canary before starting. All six requests timed out while blocked. Restore
 the cache and reload without stopping the VPN. Exit B, IPv6 and DNS returned.
 The probe reached the direct canary again after stop.
 
-Run the 13 JNI tests with fresh instrumentation app data before each pass.
+The original 13-test JNI suite ran with fresh instrumentation app data before each pass.
 API 28, 29 and 37 each passed ten consecutive runs. On API 30, five passed
 before one process timed out during cleanup in the profile warning test, then
 failed to answer new sessions. After restarting the test process, twelve
@@ -309,12 +309,27 @@ identification comes from source inspection and the controlled variants.
   holds the subscriber mutex while [the hook](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/bus.rs#L343-L350)
   calls `watch_route(false)`, which takes the state mutex.
 
-Tabby cancels its collectors before cleanup. Sending `$/cancel` does not wait for
-native subscription removal. The two operations can therefore overlap. The two
-five-second cleanup attempts can delay the stopped broadcast even when Android
-destroys the service promptly. Keeping the subscription through cleanup is a
-candidate mitigation. A core fix should remove the lock inversion while preserving
-route event order and correct first and last subscriber transitions.
+### Tabby shutdown order
+
+Sending `$/cancel` does not wait for native subscription removal. If removal
+overlaps the route reset, both five-second cleanup attempts can time out before
+Tabby sends the stopped broadcast. The [upstream report](https://github.com/concord-net/concord/issues/35)
+includes a standalone IPC reproducer. The official macOS ARM64 binary also
+stalled at indices 49 and 4829 with two Tokio workers.
+
+Tabby stops collecting events immediately and defers the final `proxy.watch`
+cancellation until the runtime finishes cleanup, including on parent cancellation.
+This also covers a pending snapshot. Resubscription still retires the stale
+stream immediately. A lost transport can terminate a subscription independently.
+
+On the same API 30 emulator, the deferred cancellation passed 100,000 cycles
+using `client.watch("proxy.watch", cancelAfter = coroutineContext.job).first()`
+and `client.call("engine.stop")` inside a fresh `coroutineScope` per cycle.
+The 14-test JNI suite passed ten consecutive runs with fresh app data. It checks
+the order of `engine.stop`, `core.releaseMemory` and proxy cancellation on normal
+return and service cancellation, plus recovery after a disconnect. Release VPN
+checks passed rapid restarts, takeover by another VPN and reauthorization.
+Exit B, IPv6 and DNS returned after recovery, and the mixed listener closed on stop.
 
 Track [#398](https://github.com/Goooler/Tabby/pull/398) separately. On the
 Motorola XT2603-1 the original delay followed `stopSelf()`. Record stop request,
@@ -323,8 +338,8 @@ and `onDestroy()` separately on affected hardware.
 
 ## Before merging
 
-- Fix the shutdown race and repeat the stress test, real VPN stop and rapid
-  restart. Verify delayed service destruction on affected hardware.
+- Retest the original cancel-before-stop reproducer with an upstream fix before
+  removing the workaround. Verify delayed service destruction on affected hardware.
 - Test boot and unexpected service death separately. Android can
   route outside the VPN before establishment and after teardown without lockdown.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived

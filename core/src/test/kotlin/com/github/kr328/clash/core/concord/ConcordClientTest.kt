@@ -1,6 +1,7 @@
 package com.github.kr328.clash.core.concord
 
 import java.io.IOException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -60,6 +61,36 @@ class ConcordClientTest {
         wire.receive(""""id":$retry,"result":{"sub":2,"snapshot":$fault}""")
         check(updates.await().map { it.hasTunFault() } == listOf(false, true, true))
         check(wire.next("$/cancel").getValue("params").jsonObject["id"] == retry)
+      }
+    }
+  }
+
+  @Test
+  fun deferOnlyTheFinalWatchCancellationUntilShutdownCompletes() = runBlocking {
+    withTimeout(5000) {
+      for (pending in listOf(true, false)) {
+        val wire = Transport()
+        ConcordClient(wire).use { client ->
+          val lifetime = Job()
+          val updates = async { client.watch("proxy.watch", cancelAfter = lifetime).collect {} }
+          val first = wire.next("proxy.watch").getValue("id")
+          wire.receive(""""id":$first,"result":{"sub":21,"snapshot":{}}""")
+          wire.next("$/credit")
+          wire.receive(""""method":"$/event","params":{"sub":21,"resync":true}""")
+          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == first)
+          val last = wire.next("proxy.watch").getValue("id")
+          if (!pending) {
+            wire.receive(""""id":$last,"result":{"sub":22,"snapshot":{}}""")
+            wire.next("$/credit")
+          }
+          updates.cancelAndJoin()
+          val stop = async { client.call("engine.stop") }
+          val id = wire.next("engine.stop").getValue("id")
+          wire.receive(""""id":$id,"result":{}""")
+          stop.await()
+          lifetime.complete()
+          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == last)
+        }
       }
     }
   }
