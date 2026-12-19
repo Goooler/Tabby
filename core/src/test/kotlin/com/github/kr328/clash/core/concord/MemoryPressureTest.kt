@@ -1,6 +1,10 @@
 package com.github.kr328.clash.core.concord
 
 import android.content.ComponentCallbacks2
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -8,7 +12,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @Suppress("DEPRECATION")
@@ -22,17 +25,17 @@ class MemoryPressureTest {
     backgroundScope.launch { memory.collect { reports += it } }
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
     runCurrent()
-    assertEquals(0, checks)
+    assertThat(checks).isEqualTo(0)
     repeat(10) { memory.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) }
     runCurrent()
-    assertEquals(listOf(2), reports)
+    assertThat(reports).containsExactly(2)
     advanceTimeBy(1001)
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
     runCurrent()
     memory.lowMemory()
     runCurrent()
-    assertEquals(listOf(2, 1, 3), reports)
-    assertEquals(2, checks)
+    assertThat(reports).containsExactly(2, 1, 3)
+    assertThat(checks).isEqualTo(2)
   }
 
   @Test
@@ -43,7 +46,7 @@ class MemoryPressureTest {
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
     memory.trim(999)
     runCurrent()
-    assertEquals(emptyList<Int>(), reports)
+    assertThat(reports).isEmpty()
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
     runCurrent()
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
@@ -53,13 +56,13 @@ class MemoryPressureTest {
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
     memory.lowMemory()
     runCurrent()
-    assertEquals(listOf(1, 2, 3), reports)
+    assertThat(reports).containsExactly(1, 2, 3)
     advanceTimeBy(1001)
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_MODERATE)
     runCurrent()
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     runCurrent()
-    assertEquals(listOf(1, 2, 3, 2, 3), reports)
+    assertThat(reports).containsExactly(1, 2, 3, 2, 3)
   }
 
   @Test
@@ -78,10 +81,10 @@ class MemoryPressureTest {
     repeat(20) { memory.lowMemory() }
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
     runCurrent()
-    assertEquals(listOf(1), reports)
+    assertThat(reports).containsExactly(1)
     gate.complete(Unit)
     runCurrent()
-    assertEquals(listOf(1, 3), reports)
+    assertThat(reports).containsExactly(1, 3)
     worker.cancelAndJoin()
     advanceTimeBy(1500)
     memory.lowMemory()
@@ -89,6 +92,6 @@ class MemoryPressureTest {
     backgroundScope.launch { next.collect { reports += it } }
     next.trim(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
     runCurrent()
-    assertEquals(listOf(1, 3, 2), reports)
+    assertThat(reports).containsExactly(1, 3, 2)
   }
 }

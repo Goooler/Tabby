@@ -1,5 +1,9 @@
 package com.github.kr328.clash.service.clash.module
 
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.hasSize
+import assertk.assertions.isEqualTo
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.service.StatusProvider
@@ -9,7 +13,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,14 +37,14 @@ class NotificationUpdatesTest {
       traffic.value = TrafficSnapshot(Traffic(0), Traffic(11L + it, 21L + it))
       runCurrent()
     }
-    assertEquals(listOf(running to TrafficSnapshot(), running to first), posts)
+    assertThat(posts).containsExactly(running to TrafficSnapshot(), running to first)
     interactive.value = true
     runCurrent()
-    assertEquals(3, posts.size)
-    assertEquals(running to traffic.value, posts.last())
+    assertThat(posts).hasSize(3)
+    assertThat(posts.last()).isEqualTo(running to traffic.value)
     traffic.value = traffic.value.copy()
     runCurrent()
-    assertEquals(3, posts.size)
+    assertThat(posts).hasSize(3)
   }
 
   @Test
@@ -57,10 +60,10 @@ class NotificationUpdatesTest {
     runCurrent()
     interactive.value = false
     runCurrent()
-    assertEquals(listOf(running to TrafficSnapshot(), blocked to null), posts)
+    assertThat(posts).containsExactly(running to TrafficSnapshot(), blocked to null)
     val next = StatusProvider.Profile("B")
     profiles.value = next
     runCurrent()
-    assertEquals(next to traffic.value, posts.last())
+    assertThat(posts.last()).isEqualTo(next to traffic.value)
   }
 }

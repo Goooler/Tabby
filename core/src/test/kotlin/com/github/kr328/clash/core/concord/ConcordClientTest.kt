@@ -1,5 +1,14 @@
 package com.github.kr328.clash.core.concord
 
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContainKey
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
+import assertk.assertions.isFalse
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.isTrue
 import java.io.IOException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -28,8 +37,8 @@ class ConcordClientTest {
 
     suspend fun next(method: String): JsonObject {
       val frame = sent.receive()
-      check(frame["jsonrpc"] == JsonPrimitive("2.0"))
-      check(frame["method"] == JsonPrimitive(method)) { frame }
+      assertThat(frame["jsonrpc"]).isEqualTo(JsonPrimitive("2.0"))
+      assertThat(frame["method"]).isEqualTo(JsonPrimitive(method))
       return frame
     }
 
@@ -52,11 +61,11 @@ class ConcordClientTest {
         val id = wire.next("config.general").getValue("id")
         wire.receive(""""id":null,"error":{"code":-32000,"message":"payload_too_large"}""")
         wire.receive(""""id":$id,"result":true""")
-        check(request.await() == JsonPrimitive(true))
+        assertThat(request.await()).isEqualTo(JsonPrimitive(true))
         val next = async { client.call("engine.state") }
         val second = wire.next("engine.state").getValue("id")
         wire.receive(""""id":$second,"result":false""")
-        check(next.await() == JsonPrimitive(false))
+        assertThat(next.await()).isEqualTo(JsonPrimitive(false))
       }
     }
   }
@@ -67,19 +76,19 @@ class ConcordClientTest {
     ConcordClient(wire).use { client ->
       val lost = async { runCatching { client.call("config.general") }.exceptionOrNull() }
       val id = wire.next("config.general").getValue("id")
-      check(lost.await() is IOException)
-      check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
+      assertThat(lost.await()).isNotNull().isInstanceOf<IOException>()
+      assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(id)
     }
   }
 
   @Test
   fun nativeBurstPreservesFrameOrderUntilReceiverCloses() = runBlocking {
     val receiver = NativeReceiver()
-    repeat(200) { check(receiver.deliver(byteArrayOf(it.toByte()))) }
+    repeat(200) { assertThat(receiver.deliver(byteArrayOf(it.toByte()))).isTrue() }
     receiver.closed()
-    check(!receiver.deliver(byteArrayOf()))
-    repeat(200) { check(receiver.frames.receive().single() == it.toByte()) }
-    check(receiver.frames.receiveCatching().isClosed)
+    assertThat(receiver.deliver(byteArrayOf())).isFalse()
+    repeat(200) { assertThat(receiver.frames.receive().single()).isEqualTo(it.toByte()) }
+    assertThat(receiver.frames.receiveCatching().isClosed).isTrue()
   }
 
   @Test
@@ -99,8 +108,8 @@ class ConcordClientTest {
         wire.next("$/cancel")
         val retry = wire.next("engine.state").getValue("id")
         wire.receive(""""id":$retry,"result":{"sub":2,"snapshot":$fault}""")
-        check(updates.await().map { it.hasTunFault() } == listOf(false, true, true))
-        check(wire.next("$/cancel").getValue("params").jsonObject["id"] == retry)
+        assertThat(updates.await().map { it.hasTunFault() }).containsExactly(false, true, true)
+        assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(retry)
       }
     }
   }
@@ -117,7 +126,7 @@ class ConcordClientTest {
           wire.receive(""""id":$first,"result":{"sub":21,"snapshot":{}}""")
           wire.next("$/credit")
           wire.receive(""""method":"$/event","params":{"sub":21,"resync":true}""")
-          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == first)
+          assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(first)
           val last = wire.next("proxy.watch").getValue("id")
           if (!pending) {
             wire.receive(""""id":$last,"result":{"sub":22,"snapshot":{}}""")
@@ -129,7 +138,7 @@ class ConcordClientTest {
           wire.receive(""""id":$id,"result":{}""")
           stop.await()
           lifetime.complete()
-          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == last)
+          assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(last)
         }
       }
     }
@@ -148,31 +157,35 @@ class ConcordClientTest {
         wire.receive(
           """"id":$a,"error":{"code":-32602,"message":"bad","data":{"kind":"invalid_params"}}""",
         )
-        check(second.await() == JsonPrimitive("猫🐈"))
+        assertThat(second.await()).isEqualTo(JsonPrimitive("猫🐈"))
         val error = first.await()
-        check(error is RpcException && error.code == -32602 && error.message == "bad")
+        assertThat(error).isNotNull().isInstanceOf<RpcException>().given { rpc ->
+          assertThat(rpc.code).isEqualTo(-32602)
+          assertThat(rpc.message).isEqualTo("bad")
+        }
       }
     }
   }
 
   @Test
-  fun cancellationDiscardsLateReplyAndDisconnectFailsPendingCalls() = runBlocking {
-    withTimeout(5000) {
-      val wire = Transport()
-      ConcordClient(wire).use { client ->
-        val call = async { client.call("cancelled") }
-        val id = wire.next("cancelled").getValue("id")
-        call.cancelAndJoin()
-        check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
-        wire.receive(""""id":$id,"result":{}""")
-        val pending = async { runCatching { client.call("pending") }.exceptionOrNull() }
-        wire.next("pending")
-        wire.close()
-        check(pending.await() is IOException)
-        check(runCatching { client.call("closed") }.exceptionOrNull() is IOException)
+  fun cancellationDiscardsLateReplyAndDisconnectFailsPendingCalls() =
+    runBlocking<Unit> {
+      withTimeout(5000) {
+        val wire = Transport()
+        ConcordClient(wire).use { client ->
+          val call = async { client.call("cancelled") }
+          val id = wire.next("cancelled").getValue("id")
+          call.cancelAndJoin()
+          assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(id)
+          wire.receive(""""id":$id,"result":{}""")
+          val pending = async { runCatching { client.call("pending") }.exceptionOrNull() }
+          wire.next("pending")
+          wire.close()
+          assertThat(pending.await()).isNotNull().isInstanceOf<IOException>()
+          assertThat(runCatching { client.call("closed") }).isFailure().isInstanceOf<IOException>()
+        }
       }
     }
-  }
 
   @Test
   fun eventsUseSubForCreditAndRequestIdForCancellationAndResubscribeOnGaps() = runBlocking {
@@ -183,11 +196,12 @@ class ConcordClientTest {
         for (sub in 11..13) {
           val call = wire.next("connection.watch")
           val id = call.getValue("id")
-          check(call.getValue("params").jsonObject["credit"] == JsonPrimitive(0))
+          assertThat(call.getValue("params").jsonObject["credit"]).isEqualTo(JsonPrimitive(0))
           wire.receive(""""id":$id,"result":{"sub":$sub,"snapshot":$sub}""")
           val credit = wire.next("$/credit")
-          check("id" !in credit)
-          check(credit.getValue("params") == Json.parseToJsonElement("""{"sub":$sub,"n":1}"""))
+          assertThat(credit).doesNotContainKey("id")
+          assertThat(credit.getValue("params"))
+            .isEqualTo(Json.parseToJsonElement("""{"sub":$sub,"n":1}"""))
           val event =
             when (sub) {
               11 -> """"seq":1,"resync":true"""
@@ -195,12 +209,14 @@ class ConcordClientTest {
               else -> """"seq":1,"data":[1],"dropped":2"""
             }
           wire.receive(""""method":"$/event","params":{"sub":$sub,$event}""")
-          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
+          assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(id)
         }
         val result = updates.await()
-        check(result.take(3) == (11..13).map { StreamUpdate.Snapshot(JsonPrimitive(it)) })
+        assertThat(result.take(3))
+          .isEqualTo((11..13).map { StreamUpdate.Snapshot(JsonPrimitive(it)) })
         val batch = result.last() as StreamUpdate.Batch
-        check(batch.dropped == 2L && batch.data.single() == JsonPrimitive(1))
+        assertThat(batch.dropped).isEqualTo(2L)
+        assertThat(batch.data.single()).isEqualTo(JsonPrimitive(1))
       }
     }
   }

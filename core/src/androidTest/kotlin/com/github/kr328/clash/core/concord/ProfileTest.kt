@@ -1,6 +1,18 @@
 package com.github.kr328.clash.core.concord
 
 import androidx.test.platform.app.InstrumentationRegistry
+import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.containsExactly
+import assertk.assertions.isBetween
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
+import assertk.assertions.isFalse
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
@@ -71,13 +83,14 @@ class ProfileTest {
         runtime.run {
           runtime.load(dir, blank, blank, mapOf("group-select" to "VLESS"))
           val warnings = runtime.configuration().warnings
-          check(warnings.none { it.quarantined }) { warnings }
+          assertThat(warnings.filter { it.quarantined }).isEmpty()
           for (group in groups) {
             val info = runtime.proxies.group("group-$group", ProxySort.Default)
-            check(info.proxies.map { it.name } == nodes.keys.toList()) { info }
-            if (group == "select") check(info.now == "VLESS") { info }
+            assertThat(info.proxies.map { it.name }).isEqualTo(nodes.keys.toList())
+            if (group == "select") assertThat(info.now).isEqualTo("VLESS")
           }
-          check(runtime.proxies.names(TunnelState.Mode.Rule, true) == listOf("group-select"))
+          assertThat(runtime.proxies.names(TunnelState.Mode.Rule, true))
+            .containsExactly("group-select")
         }
       }
     }
@@ -104,26 +117,28 @@ class ProfileTest {
           engine.run {
             engine.load(dir, persistent, session, mapOf("Pick" to "REJECT"))
             Socket("127.0.0.1", controller).close()
-            check(engine.proxies.names(engine.mode, true) == listOf("Pick"))
-            check(engine.proxies.group("Pick", ProxySort.Default).now == "REJECT")
-            check(engine.request { it.select(dir.name, "Pick", "Local") })
-            check(engine.proxies.group("Pick", ProxySort.Default).now == "Local")
+            assertThat(engine.proxies.names(engine.mode, true)).containsExactly("Pick")
+            assertThat(engine.proxies.group("Pick", ProxySort.Default).now).isEqualTo("REJECT")
+            assertThat(engine.request { it.select(dir.name, "Pick", "Local") }).isTrue()
+            assertThat(engine.proxies.group("Pick", ProxySort.Default).now).isEqualTo("Local")
             engine.proxies.test("Pick", "Local")
             engine.proxies.test("Pick")
             engine.patchMode(TunnelState.Mode.Global)
             // A superseded Binder call can reach the mutex after a newer mode has committed.
             engine.patchMode(TunnelState.Mode.Direct) { false }
-            check(engine.proxies.names(engine.mode, false).first() == "GLOBAL")
+            assertThat(engine.proxies.names(engine.mode, false).first()).isEqualTo("GLOBAL")
             file.writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,Missing"))
-            check(runCatching { engine.load(dir, persistent, session, emptyMap()) }.isFailure)
-            check(engine.activeProfile == dir.name)
+            assertThat(runCatching { engine.load(dir, persistent, session, emptyMap()) })
+              .isFailure()
+            assertThat(engine.activeProfile).isEqualTo(dir.name)
             val state = client.call("config.general").jsonObject
-            check(!state.flag("fellBack") && state.text("mode") == "global")
-            check(state.number("mixedPort") == port.toLong())
+            assertThat(state.flag("fellBack")).isFalse()
+            assertThat(state.text("mode")).isEqualTo("global")
+            assertThat(state.number("mixedPort")).isEqualTo(port.toLong())
             file.writeText(TEST_PROFILE)
             engine.load(dir, persistent, session, emptyMap())
           }
-          check(client.call("config.general").jsonObject.number("mixedPort") == 0L)
+          assertThat(client.call("config.general").jsonObject.number("mixedPort")).isEqualTo(0L)
           ServerSocket(port).close()
           ServerSocket(controller).close()
         }
@@ -139,14 +154,14 @@ class ProfileTest {
         .getOutputStream()
         .write("CONNECT $address HTTP/1.1\r\nHost: $address\r\n\r\n".encodeToByteArray())
       val response = tunnel.getInputStream().bufferedReader()
-      check(response.readLine().contains("200"))
+      assertThat(response.readLine()).contains("200")
       while (!response.readLine().isNullOrEmpty()) {}
       tunnel.getOutputStream().write(42)
       accept().use { target ->
         target.soTimeout = 5000
-        check(target.getInputStream().read() == 42)
+        assertThat(target.getInputStream().read()).isEqualTo(42)
         target.getOutputStream().write(43)
-        check(response.read() == 43)
+        assertThat(response.read()).isEqualTo(43)
         verify(target)
       }
     }
@@ -236,7 +251,8 @@ class ProfileTest {
             for (proxy in listOf("DIRECT", null)) {
               runtime.proxies.test("Pick", proxy)
               val first = runtime.proxies.group("Pick", ProxySort.Delay).proxies.first()
-              check(first.name == "DIRECT" && first.delay in 1..5000) { first }
+              assertThat(first.name).isEqualTo("DIRECT")
+              assertThat(first.delay).isBetween(1, 5000)
             }
             http.join()
             // A second client may validate a subscription while the service is running.
@@ -245,8 +261,8 @@ class ProfileTest {
               it.prepareProfile(dir, blank, blank, emptyMap())
             }
             origin.checkTunnel(port) { target ->
-              check(runtime.select(dir.name, "Pick", "REJECT"))
-              check(target.getInputStream().read() == -1)
+              assertThat(runtime.select(dir.name, "Pick", "REJECT")).isTrue()
+              assertThat(target.getInputStream().read()).isEqualTo(-1)
             }
           }
         }
@@ -289,14 +305,14 @@ class ProfileTest {
           load()
           fault.reject = true
           val error = runCatching { load() }.exceptionOrNull()
-          check(error is RpcException && error.data?.jsonObject?.flag("fellBack") == true) {
-            "Expected a rejected apply, got $error"
+          assertThat(error).isNotNull().isInstanceOf<RpcException>().given { rpc ->
+            assertThat(rpc.data?.jsonObject?.flag("fellBack")).isEqualTo(true)
           }
-          check(engine.activeProfile == null)
+          assertThat(engine.activeProfile).isNull()
           ServerSocket(port).close()
-          check(!client.call("config.general").jsonObject.flag("fellBack"))
+          assertThat(client.call("config.general").jsonObject.flag("fellBack")).isFalse()
           load()
-          check(engine.activeProfile == dir.name)
+          assertThat(engine.activeProfile).isEqualTo(dir.name)
         }
       }
     }

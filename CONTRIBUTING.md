@@ -284,6 +284,8 @@ Keep module-specific plugins, dependencies and build tasks in the module's
   - `androidx.compose.foundation.ExperimentalFoundationApi`
   - `androidx.compose.material3.ExperimentalMaterial3Api`
 - **Compiler flag**: `-Xcontext-sensitive-resolution`.
+- **Tests**: Use AssertK for assertions in unit, instrumentation and build logic tests.
+  Use JUnit for test discovery, rules and assumptions.
 - **Imports**: No wildcard imports (star import threshold is `Int.MAX_VALUE`).
   Spotless reports each wildcard import in Kotlin and Gradle Kotlin DSL files.
   Replace these imports manually with explicit ones.
