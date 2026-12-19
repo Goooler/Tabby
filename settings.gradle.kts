@@ -1,8 +1,5 @@
 pluginManagement {
   repositories {
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-      mavenContent { includeGroupAndSubgroups("io.github.goooler.golang") }
-    }
     google {
       mavenContent {
         includeGroupAndSubgroups("androidx")
@@ -26,6 +23,17 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
+    exclusiveContent {
+      forRepository {
+        ivy {
+          name = "Concord"
+          url = uri("https://github.com/Goooler/concord/releases/download")
+          patternLayout { artifact("[revision]/[artifact].[ext]") }
+          metadataSources { artifact() }
+        }
+      }
+      filter { includeGroup("io.github.goooler.concord") }
+    }
   }
 }
 

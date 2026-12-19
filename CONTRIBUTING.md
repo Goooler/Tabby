@@ -4,22 +4,21 @@ Thank you for contributing to this project.
 
 ## Project Overview
 
-**Tabby** is an Android GUI application for [Mihomo](https://github.com/MetaCubeX/mihomo)
-(formerly Clash Meta), a rule-based proxy kernel.
-The app is written in Kotlin with Jetpack Compose for the UI, and embeds a compiled Go binary
-(`libclash.so`) built from the Mihomo submodule.
+**Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
+The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
+Phase 0 covers packaging. Use `trunk` for a working VPN.
+The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
 - **Application ID**: `io.github.goooler.tabby`
-- **Min SDK**: 28 | **Compile SDK**: 37 | **Target SDK**: 35
+- **Min SDK**: 28 | **Compile SDK**: 37 | **Target SDK**: 37
 - **Default branch**: `trunk`
 
 ## Module Structure
 
 ```text
 Tabby/
-├── app/          # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
-├── core/         # Mihomo bridge: Go/JNI bindings, data models, C++ CMake layer
-│   │             #   └── src/foss/golang/clash/  (git submodule → MetaCubeX/mihomo)
+├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
+├── core/         # Concord Android libraries and Kotlin service API
 │   └── model/    # Core data models (KMP)
 ├── service/      # Background VPN service, OkHttp profile fetching
 │   ├── database/ # Room database, entities, and DAOs
@@ -38,27 +37,27 @@ Tabby/
 ### Module dependency graph (simplified)
 
 ```text
-app → glue → core → common
-           │   └── model
-           ├── service → core
-           │         ├── database → common
-           │         ├── remote → core
-           │         └── common
-           └── common
-app → ui/*
+androidApp → glue → core → common
+                  │      └── model
+                  ├── service → core
+                  │           ├── database → common
+                  │           ├── remote → core
+                  │           └── common
+                  └── common
+androidApp → ui/*
 ```
 
 ## Tech Stack
 
 | Layer      | Technology                                                               |
 |------------|--------------------------------------------------------------------------|
-| Language   | Kotlin 2.x, Go 1.26+                                                     |
+| Language   | Kotlin 2.x                                                               |
 | UI         | Jetpack Compose + Material 3, Navigation3                                |
 | DI         | Koin 4                                                                   |
 | IPC        | kaidl (custom AIDL generator)                                            |
 | DB         | Room                                                                     |
 | Network    | OkHttp 5                                                                 |
-| Core proxy | Mihomo (Go submodule via golang-gradle-plugin)                           |
+| Core proxy | Concord Android release binaries                                         |
 | Code style | ktfmt (Google style) via Spotless                                        |
 | Build      | Gradle 9+ with Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
 
@@ -71,19 +70,12 @@ app → ui/*
 
 ## Development Setup
 
-1. Fork this repository and create a branch from `trunk`.
-2. Clone with submodules (or initialize them after clone):
-   ```bash
-   git clone --recurse-submodules https://github.com/Goooler/Tabby
-   # or after a plain clone:
-   git submodule update --init --recursive
-   ```
+1. Fork this repository.
+2. Check out the migration branch with `git clone --branch concord https://github.com/Goooler/Tabby`.
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
    - NDK `29.0.14206865` (installed automatically by AGP)
-   - CMake 4.x
-   - Go 1.26+
 4. Create `local.properties` in the project root:
    ```properties
    sdk.dir=/path/to/android-sdk
@@ -91,30 +83,42 @@ app → ui/*
    # skip.downloadGeoFiles=true
    ```
 
+## Concord Android artifacts
+
+Gradle downloads the two ABI archives from [Goooler/concord](https://github.com/Goooler/concord/releases)
+and caches them as Ivy dependencies. Each `prepare<Variant>Concord` task checks the ZIP hashes
+against `core/concord/SHA256SUMS`, validates the target in `dist.json` and verifies both
+`libconcord.so` and `libconcord_tsnet.so` before packaging. No local Go or Rust toolchain is required.
+
+To upgrade, update `concord` in `gradle/libs.versions.toml` and replace `core/concord/SHA256SUMS`
+with the matching release asset. Review the release's `concord.h` and `api.json` for compatibility.
+Build both ABI splits and the universal APK. Check the packaged libraries against the manifests
+and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment before publishing.
+
 ## Build Commands
 
 ```bash
 # Check and fix code style (required before every commit)
-./gradlew spotlessApply
+./gradlew --non-interactive spotlessApply
 
 # Build a debug APK (required before every commit)
-./gradlew androidApp:assembleDebug
+./gradlew --non-interactive androidApp:assembleDebug
 
 # Build a release APK (don't have to run this in general developments)
-./gradlew androidApp:assembleRelease
+./gradlew --non-interactive androidApp:assembleRelease
 
 # Run all checks
-./gradlew check
+./gradlew --non-interactive check
 ```
 
 > **Note**: The first build downloads three geo database files from
-> `MetaCubeX/meta-rules-dat` into `app/src/main/assets/`. Set
+> `MetaCubeX/meta-rules-dat` into `androidApp/src/main/assets/`. Set
 > `skip.downloadGeoFiles=true` in `local.properties` to skip this when the
 > files already exist.
 
 ## Code Style & Conventions
 
-- **Formatter**: ktfmt (Google style). Run `./gradlew spotlessApply` to fix.
+- **Formatter**: ktfmt (Google style). Run `./gradlew --non-interactive spotlessApply` to fix.
   All Kotlin files in `src/**/*.kt` and `*.gradle.kts` are covered.
 - **Warnings as errors**: `allWarningsAsErrors = true` for all Kotlin
   compilations. Fix every warning before merging.
@@ -139,7 +143,7 @@ com.github.kr328.clash.<module-name>
 
 For example:
 
-- `:app` → `com.github.kr328.clash.app`
+- `:androidApp` → `com.github.kr328.clash.app`
 - `:glue` → `com.github.kr328.clash.glue`
 - `:ui:home` → `com.github.kr328.clash.home`
 
@@ -148,7 +152,7 @@ This is enforced automatically in the root `build.gradle.kts` via
 
 ## Dependency Injection (Koin)
 
-- The current Koin module definition lives in `app/AppModule.kt`.
+- The current Koin module definition lives in `androidApp/src/main/kotlin/com/github/kr328/clash/app/di/AppModule.kt`.
 - `MainApplication` starts Koin with `appModule`, so add or update DI
   bindings there unless the application startup is changed.
 - UI modules should consume injected dependencies via `koinInject()` /
@@ -162,11 +166,11 @@ This is enforced automatically in the root `build.gradle.kts` via
 
 ## Signing
 
-- The repository ships `app/release.keystore` with its credentials already
-  configured in `app/build.gradle.kts`.
+- The repository ships `androidApp/release.keystore` with its credentials already
+  configured in `androidApp/build.gradle.kts`.
 - **Both debug and release builds** are signed automatically with this keystore;
   no extra files or manual configuration are required.
-- Do **not** replace or remove `app/release.keystore`, and do not commit any
+- Do **not** replace or remove `androidApp/release.keystore`, and do not commit any
   personal keystores or override signing credentials.
 
 ## String Resources / Localization
@@ -180,12 +184,13 @@ When adding or modifying string/text resources, please ensure that:
 
 GitHub Actions runs on every push to `trunk` and on every pull request:
 
-| Job            | Command                         | Description                                               |
-|----------------|---------------------------------|-----------------------------------------------------------|
-| `check-style`  | `./gradlew spotlessCheck`       | Fails if formatting issues exist                          |
-| `lint`         | `./gradlew lintDebug`           | Runs Android lint checks for the debug variant            |
-| `build`        | `./gradlew androidApp:assembleRelease` | Full release build including Go cross-compilation         |
-| `final-status` | —                               | Required branch-protection status combining all CI checks |
+| Job            | Gradle task                  | Description                              |
+|----------------|------------------------------|------------------------------------------|
+| `check-style`  | `spotlessCheck`              | Check formatting                         |
+| `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
+| `unit-test`    | `test`                       | Run configured tests                     |
+| `build`        | `androidApp:assembleRelease` | Package release APKs with Concord        |
+| `final-status` | —                            | Combine all required checks              |
 
 A nightly pre-release is published automatically on pushes to `trunk`.
 
@@ -194,7 +199,7 @@ A nightly pre-release is published automatically on pushes to `trunk`.
 - Branch from `trunk`.
 - Keep changes focused and small.
 - Include a clear description of what changed and why.
-- Run `./gradlew spotlessApply` and `./gradlew androidApp:assembleDebug` locally
+- Run `./gradlew --non-interactive spotlessApply` and `./gradlew --non-interactive androidApp:assembleDebug` locally
   before opening a PR.
 - Link related issues when applicable.
 - Update docs when behavior or developer workflow changes.

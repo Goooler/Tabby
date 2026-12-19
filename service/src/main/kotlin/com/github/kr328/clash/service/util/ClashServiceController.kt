@@ -2,6 +2,7 @@ package com.github.kr328.clash.service.util
 
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
+import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.StatusProvider
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
 
@@ -22,6 +23,11 @@ class ClashServiceController(
    */
   fun onStart(startId: Int) {
     lastStartId = startId
+
+    Clash.unavailableReason?.let { reason ->
+      onFinished(reason)
+      return
+    }
 
     if (!StatusProvider.serviceRunning) {
       StatusProvider.currentProfile = null
