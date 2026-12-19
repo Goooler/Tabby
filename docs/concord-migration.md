@@ -1,6 +1,6 @@
 # Concord migration plan and review guide
 
-[Issue #488](https://github.com/Goooler/Tabby/issues/488) · [Merge checks](#merge-checks) · [Validation results](#validation-results) · [Build and test instructions](../CONTRIBUTING.md#concord-android-artifacts)
+[Issue #488](https://github.com/Goooler/Tabby/issues/488) · [Merge checks](#merge-checks) · [Upstream follow-up](#upstream-follow-up) · [Validation results](#validation-results) · [Build and test instructions](../CONTRIBUTING.md#concord-android-artifacts)
 
 **Review status as of 2026-12-19 — keep `trunk` on mihomo.** The `concord`
 branch implements the 15 original migration goals. The remaining
@@ -279,30 +279,90 @@ when the core or the forwarding path changes.
 - [ ] Attach the final comparison, known compatibility changes and outstanding
   risks to the migration PR before merging into `trunk`.
 
-### Follow-up when upstream releases change
+## Upstream follow-up
 
-The six changes below are present in the reviewed [upstream snapshot](https://github.com/concord-net/concord/tree/3eb1c48768551095ed85057169bfd1ab760c0261)
-and absent from `android-v0.1.0+3`. [FlClash's submodule](https://github.com/concord-net/FlClash/commit/75e06dad8d33cb9967868e1c9e45e313b7fc7b99)
-points to `08d5aa52`. Check inclusion again at the next stable Android release.
+**Checked 2026-12-19.** Tabby pins the latest [Android release](https://github.com/Goooler/concord/releases/tag/android-v0.1.0%2B3),
+`android-v0.1.0+3`. It packages [upstream v0.1.0+3](https://github.com/concord-net/concord/releases/tag/v0.1.0%2B3)
+at `62ba5f98`. The fork tag points to packaging commit `2992847a`. Compare
+fixes against the **upstream source revision** in the release notes.
+The [reviewed main branch](https://github.com/concord-net/concord/compare/62ba5f98e7de41dc517dc0166fa4b15f241a26c4...3eb1c48768551095ed85057169bfd1ab760c0261)
+was 58 commits ahead. [FlClash](https://github.com/concord-net/FlClash/commit/75e06dad8d33cb9967868e1c9e45e313b7fc7b99)
+already used `08d5aa52` from that range.
 
-- [ ] Reset a network with active [gRPC and XHTTP pools](https://github.com/concord-net/concord/commit/08d5aa526c2826c1912b568f7b355cf3b318fb0e).
-  Confirm new connections use the new link and [late probe results](https://github.com/concord-net/concord/commit/e59b1a8f06d984f1ac5ac9274a21e639beb52360)
-  cannot change the new selection.
-- [ ] Check [system DNS fallback](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb)
-  with empty, TUN-only and mixed resolver lists.
-- [ ] Repeat [AnyTLS](https://github.com/concord-net/concord/commit/5e5ab754b291f6182e2dc0e1bad60519c6c5d4e6)
-  stream opening, bidirectional transfer and close. Check cancellation and
-  late replies against the new [RPC ID lifetime](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3).
-  Retain the host regression for uncorrelated errors.
-- [ ] After a stable Android build includes the [TUN read fix](https://github.com/concord-net/concord/commit/fcc50791e1156c1e0f3c30a21bda3c1aa185bc82),
-  inject a fatal device read after startup. Confirm that forwarding stops and
-  reloading repairs the same VPN. The current pin predates the fix.
-- [ ] Before removing the #35 workaround, rerun both cancel-before-stop
-  reproducers against a fixed Android release and verify a fresh RPC session
-  still answers.
-- [ ] Observe the first scheduled [update workflow](../.github/workflows/concord.yml)
-  on the default branch. Verify that a compatible release produces one tested
-  draft PR and repeated checks skip it.
+### Waiting for an upstream fix
+
+**[Concord #35](https://github.com/concord-net/concord/issues/35) is open.**
+Cancelling the last `proxy.watch` or `route.watch` before `engine.stop` can
+stall the core and prevent even a fresh session from answering. Tabby
+`208c0867` [defers the last cancellation](#tabby-shutdown-order). Keep this
+workaround until a released fix passes the original reproducers.
+
+- [ ] **Before 2026-12-26**, follow up on the [needs-info notice](https://github.com/concord-net/concord/issues/35#issuecomment-7862204102).
+  The label was applied on December 19. The [upstream bug form](https://github.com/concord-net/concord/blob/3eb1c48768551095ed85057169bfd1ab760c0261/.github/ISSUE_TEMPLATE/1-bug.yml)
+  requires a reference comparison. Complete the report and verify label
+  removal. Automatic closure after seven days would leave the defect unresolved.
+- [ ] Record the upstream fix and first Android release containing it. Run
+  [both original cancel-before-stop cases](#android-11-shutdown-timeout)
+  in fresh processes without the workaround. Verify `engine.stop` completes,
+  a second session answers `core.hello`, and VPN stop and restart still work.
+
+The [Motorola and Lenovo service destruction delay](#two-distinct-stop-delays)
+and the [three VMess timeouts on both builds](#existing-subscription-and-live-exits)
+remain separate investigations.
+
+### Merged upstream and awaiting release
+
+Each commit below is an ancestor of `3eb1c487` and absent from `62ba5f98`.
+Track the first shipping Android tag and the Tabby retest separately for
+each row. The [host fixes](#runtime-review) are present in the local
+test build and address different failure paths.
+
+| Area | Upstream change | Check on the first Android build containing it |
+| --- | --- | --- |
+| TUN fault reporting | [`fcc50791`](https://github.com/concord-net/concord/commit/fcc50791e1156c1e0f3c30a21bda3c1aa185bc82) retries temporary reads and reports a stopped stack. | Inject temporary and fatal reads after startup. Verify retry, blocked forwarding on failure and recovery on the same VPN. [Existing tests](#fault-recovery-and-notification-retest) inject the event only. |
+| Physical handover | [`08d5aa52`](https://github.com/concord-net/concord/commit/08d5aa526c2826c1912b568f7b355cf3b318fb0e) clears gRPC and XHTTP pools on reset. | Switch Wi-Fi to cellular and back with reused connections. Check the next dial uses the new link without waiting for the old pool to time out. |
+| Probe results | [`e59b1a8f`](https://github.com/concord-net/concord/commit/e59b1a8f06d984f1ac5ac9274a21e639beb52360) discards results from an earlier network. | Change links during a URL test. Check late results cannot alter the new selection. |
+| System DNS | [`251cf101`](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb) narrows fallback to the TUN-only case. | Test empty, TUN-only and mixed resolver lists. Verify only the TUN-only case uses default nameservers. [#31](https://github.com/concord-net/concord/issues/31) reports macOS behavior and remains open. |
+| AnyTLS | [`5e5ab754`](https://github.com/concord-net/concord/commit/5e5ab754b291f6182e2dc0e1bad60519c6c5d4e6) changes the first write, partial writes and idle session reuse. | Repeat the [exit check](#existing-subscription-and-live-exits), bidirectional transfers, close and reconnect after idle. |
+| RPC correlation | [`38130204`](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3) preserves in-flight request IDs. | Check duplicate IDs, cancellation and late replies. Retain Tabby's null-ID regression test. |
+| Subscription parsing | [`38033495`](https://github.com/concord-net/concord/commit/3803349505e7a205a0a731f11e7ca84933f64195) tightens type checking and [`e704c3d0`](https://github.com/concord-net/concord/commit/e704c3d0079967951d2524a7475fd7a908605bac) aligns regex character classes. | Repeat import and refresh with typed fields and regex filters. Check ordered group membership and that rejected updates preserve the active profile. |
+| REALITY | [#23](https://github.com/concord-net/concord/issues/23) closed with [`538065f7`](https://github.com/concord-net/concord/commit/538065f74d11e05be5018c1379bffd3f6d452830). | Verify VLESS handshakes with the current Firefox and Safari fingerprints and retain legacy profile names. |
+| OpenVPN | [#21](https://github.com/concord-net/concord/issues/21) closed with [`cb1f6f88`](https://github.com/concord-net/concord/commit/cb1f6f885e1ec3863ee846cd7fd2bbe8a96216f5). | Check client certificates using X.509 v1 and v2 as well as v3. |
+| Tailscale | [#24](https://github.com/concord-net/concord/issues/24) closed with [`827b487c`](https://github.com/concord-net/concord/commit/827b487c7a8b242f93ef3e498e087648ef089224). | Test a TCP-only dialer proxy. Verify control and DERP use it and document that peer UDP can leave directly. |
+
+### Android packaging and size
+
+- [#27](https://github.com/concord-net/concord/issues/27#issuecomment-7806131381)
+  closed as **not planned**. Continue using the fork and reviewing the C ABI
+  and RPC schema. Upstream [`3eb1c487`](https://github.com/concord-net/concord/commit/3eb1c48768551095ed85057169bfd1ab760c0261)
+  raised the Android core size budget to 40,000,000 bytes. It did not shrink the library.
+- [ ] Track both ELF and compressed APK sizes per ABI. The three Concord
+  libraries in `e55e042e` took 20.52 MiB compressed on ARM64 and 21.75 MiB
+  on x86_64. Repeating `llvm-strip --strip-all` saved only 1,200 raw bytes
+  per ABI. Preserve the verified library bytes in Tabby.
+- [ ] Evaluate `--pack-dyn-relocs=android` for the Go library in the fork.
+  A local comparison on `62ba5f98` saved about 1.48 MiB raw and 133 KiB
+  compressed per ABI. Both variants retained all 102 exports and passed
+  16 KiB ELF checks. Repeat with the release toolchain (Go 1.27.3 and
+  NDK 28). The trial used Go 1.27.5 and NDK 29. Verify actual
+  Tailscale startup and forwarding before publishing.
+- [ ] Revisit optional Tailscale packaging if product requirements change.
+  Omitting `libconcord_tsnet.so` would save 5.54 MiB compressed on ARM64
+  and 6.03 MiB on x86_64 at the cost of Tailscale support. Keep it enabled
+  pending a compatibility decision.
+
+### On each stable release
+
+1. Check the upstream revision recorded by the fork. In a Concord checkout,
+   run `git merge-base --is-ancestor <fix> <upstream-revision>` for each row.
+   For backports with different hashes, inspect the patch and link it.
+2. Follow the [upgrade procedure](../CONTRIBUTING.md#concord-android-artifacts).
+   Review changed headers or schema before advancing the pin. Confirm the
+   [update workflow](../.github/workflows/concord.yml) opens one tested draft
+   PR on its first eligible scheduled run and skips repeats.
+3. Record the source revision, Android tag, Tabby build and test evidence in
+   [validation results](#validation-results). Move a row out of this list
+   once verified. Keep failed checks and any required workaround visible.
 
 ## Validation results
 
