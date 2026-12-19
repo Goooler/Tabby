@@ -14,7 +14,7 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       api(projects.core.model)
-      implementation(libs.androidx.room.runtime)
+      api(libs.androidx.room.runtime)
       implementation(libs.androidx.sqlite.bundled)
     }
     commonTest.dependencies { implementation(kotlin("test")) }
