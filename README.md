@@ -5,8 +5,8 @@
   <br>
 </h1>
 
-The `concord` branch packages the Android libraries for [#488](https://github.com/Goooler/Tabby/issues/488).
-The native bridge is pending. VPN and proxy services are disabled in this build.
+The `concord` branch includes the Android JNI bridge and JSON-RPC client for [#488](https://github.com/Goooler/Tabby/issues/488).
+VPN and proxy startup remain disabled until Tabby can validate and apply profiles.
 
 ## Download from the stable branch
 

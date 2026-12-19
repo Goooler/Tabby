@@ -69,7 +69,7 @@ fun Context.verifyApk(): Boolean {
   return try {
     val info = applicationInfo
     val sources = listOfNotNull(info.sourceDir) + info.splitSourceDirs.orEmpty()
-    val libraries = setOf("libconcord.so", "libconcord_tsnet.so")
+    val libraries = setOf("libconcord.so", "libconcord_tsnet.so", "libconcord_jni.so")
     val missing = Build.SUPPORTED_ABIS.associateWith { libraries.toMutableSet() }
     for (source in sources) {
       ZipFile(source).use { apk ->
