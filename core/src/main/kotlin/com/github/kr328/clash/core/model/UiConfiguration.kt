@@ -39,7 +39,7 @@ data class ProfileWarning(
 
 private object WarningListParceler : Parceler<List<ProfileWarning>> {
   override fun create(parcel: Parcel) =
-    parcelableCreator<ProfileWarning>().createListFromParcelSlice(parcel, 0, 25)
+    parcelableCreator<ProfileWarning>().createListFromParcelSlice(parcel, flags = 0, chunk = 25)
 
   override fun List<ProfileWarning>.write(parcel: Parcel, flags: Int) =
     writeToParcelSlice(parcel, flags)

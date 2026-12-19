@@ -325,12 +325,15 @@ class ConcordSmokeTest {
   }
 
   @Test
-  fun quarantinedNodeAndIgnoredOptionsAreReported() = runBlocking {
+  fun quarantinedNodesAndIgnoredOptionsSurviveMultipleParcelSlices() = runBlocking {
     withTimeout(15000) {
       val dir = context.filesDir.resolve("imported/warnings").apply { mkdirs() }
       val file = dir.resolve("config.yaml")
+      // Two full 25-warning Binder replies and a partial final reply.
+      val nodes = List(53) { "Unsupported-$it" }
+      val unsupported = nodes.joinToString("") { "  - {name: $it, type: easytier}\n" }
       file.writeText(
-        TEST_PROFILE.replace("proxies:\n", "proxies:\n  - {name: Unsupported, type: easytier}\n") +
+        TEST_PROFILE.replace("proxies:\n", "proxies:\n$unsupported") +
           "external-ui: ignored\nexternal-controller-tls: 127.0.0.1:8888\ngeodata-mode: true\n",
       )
       ConcordClient().use { client ->
@@ -340,9 +343,8 @@ class ConcordSmokeTest {
           val empty = ConfigurationOverride()
           runtime.load(dir, empty, empty, emptyMap())
           val state = runtime.configuration()
-          check(state.warnings.any { it.quarantined && it.subject?.name == "Unsupported" }) {
-            state
-          }
+          val quarantined = state.warnings.filter { it.quarantined }
+          check(quarantined.map { it.subject?.name }.toSet() == nodes.toSet()) { state }
           check(
             state.ignoredSettings.containsAll(
               listOf("external-ui", "external-controller-tls", "geodata-mode"),
