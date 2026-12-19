@@ -125,6 +125,50 @@ class SubscriptionTest {
   }
 
   @Test
+  fun offlineUpgradeReusesImplicitMihomoCaches() = runBlocking {
+    withTimeout(15000) {
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val dir = context.filesDir.resolve("imported/upgrade")
+      dir.deleteRecursively()
+      val cache = dir.resolve("providers")
+      cache.resolve("proxies").mkdirs()
+      cache.resolve("rules").mkdirs()
+      cache
+        .resolve("proxies/34e317dabd33d8ad4fd229180ce9f885")
+        .writeText("proxies: [{name: Saved, type: socks5, server: 127.0.0.1, port: 1}]")
+      cache.resolve("rules/74e8df339b841a5772e636ce8487bd4f").writeText("payload: ['example.org']")
+      dir
+        .resolve("config.yaml")
+        .writeText(
+          """
+          proxy-providers:
+            Nodes: {type: http, url: http://127.0.0.1:18090/nodes, interval: 86400}
+          rule-providers:
+            Sites: {type: http, behavior: domain, url: http://127.0.0.1:18090/rules, interval: 86400}
+          proxy-groups:
+            - {name: Pick, type: select, proxies: [REJECT], use: [Nodes]}
+          rules:
+            - RULE-SET,Sites,REJECT
+            - MATCH,Pick
+          """
+            .trimIndent(),
+        )
+      ConcordClient().use { client ->
+        client.init(context)
+        val blank = ConfigurationOverride()
+        val runtime = ConcordRuntime(client, null)
+        runtime.run {
+          runtime.load(dir, blank, blank, mapOf("Pick" to "Saved"))
+          val providers = client.providers()
+          check(providers.map { it.name }.toSet() == setOf("Nodes", "Sites"))
+          check(providers.all { it.updatedAt > 0 })
+          check(runtime.proxies.group("Pick", ProxySort.Default).now == "Saved")
+        }
+      }
+    }
+  }
+
+  @Test
   fun missingRuleProviderBlocksUntilRepaired() = runBlocking {
     withTimeout(15000) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext

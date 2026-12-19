@@ -336,6 +336,17 @@ Motorola XT2603-1 the original delay followed `stopSelf()`. Record stop request,
 cleanup completion, stopped broadcast, UI and tile refresh, `stopSelf(startId)`
 and `onDestroy()` separately on affected hardware.
 
+## Phase 6.1 — Offline upgrade with implicit cache paths
+
+On API 37 ARM64, omit both HTTP provider paths. Let the pinned mihomo APK
+download a SOCKS5 node list and an IP-CIDR rule set. Stop the VPN, remove the
+ADB reverse mapping to the provider origin and install the Concord Release APK
+over it. Both cache files, configuration hashes, selection and profile rows
+matched before and after installation. The saved B exit, explicit A route,
+rule-set rejection, IPv6, system proxy and DNS passed offline on Concord.
+The original mihomo probe sent the rule-set target to B on its first run,
+so this run only establishes rejection on the upgraded build.
+
 ## Before merging
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before

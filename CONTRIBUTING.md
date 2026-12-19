@@ -102,6 +102,9 @@ and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment b
 
 Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
 The staging directory and each imported profile keep their own `providers/` directory.
+With no explicit provider path, prefer an existing SHA-256 URL filename, then
+reuse the old mihomo MD5 filename within the same profile and provider kind.
+New caches use SHA-256. Explicit provider paths take precedence.
 Existing persistent overrides stay in `clash/override.json`. Session overrides take
 precedence and are cleared when the service exits.
 
