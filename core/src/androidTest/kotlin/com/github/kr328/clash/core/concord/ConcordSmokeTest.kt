@@ -15,13 +15,23 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.parcelableCreator
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Test
 
@@ -49,6 +59,9 @@ class ConcordSmokeTest {
       val checked = CheckedTransport(NativeTransport(), schema)
       ConcordClient(checked).use { client ->
         client.withSocketPair {
+          client.reportPressure(1)
+          client.reportPressure(2)
+          client.reportPressure(3)
           val updates =
             client
               .watch("traffic.watch", buildJsonObject { put("intervalMs", 50) })
@@ -58,6 +71,51 @@ class ConcordSmokeTest {
           check(updates.drop(1).all { it is StreamUpdate.Batch && it.data.isNotEmpty() })
         }
         checked.assertComplete()
+      }
+    }
+  }
+
+  @Test
+  fun proxySubscriptionOutlivesShutdownOnReturnAndCancellation() = runBlocking {
+    withTimeout(15000) {
+      val dir = context.filesDir.resolve("imported/shutdown").apply { mkdirs() }
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      for (cancel in listOf(false, true)) {
+        val order = mutableListOf<String>()
+        val native = NativeTransport()
+        val transport =
+          object : ConcordTransport by native {
+            private var watch: JsonElement? = null
+
+            override fun send(message: ByteArray): Boolean {
+              val frame = Json.parseToJsonElement(message.decodeToString()).jsonObject
+              when (val method = frame.getValue("method").jsonPrimitive.content) {
+                "proxy.watch" -> watch = frame.getValue("id")
+                "engine.stop",
+                "core.releaseMemory" -> order += method
+                "$/cancel" ->
+                  if (frame.getValue("params").jsonObject.getValue("id") == watch) {
+                    order += method
+                  }
+              }
+              return native.send(message)
+            }
+          }
+        ConcordClient(transport).use { client ->
+          client.init(context)
+          val runtime = ConcordRuntime(client, null)
+          val ready = CompletableDeferred<Unit>()
+          val service = launch {
+            runtime.run {
+              runtime.load(dir, ConfigurationOverride(), ConfigurationOverride(), emptyMap())
+              ready.complete(Unit)
+              if (cancel) awaitCancellation()
+            }
+          }
+          ready.await()
+          if (cancel) service.cancelAndJoin() else service.join()
+          check(order == listOf("engine.stop", "core.releaseMemory", "$/cancel")) { order }
+        }
       }
     }
   }
@@ -112,6 +170,64 @@ class ConcordSmokeTest {
               load()
               check(runtime.activeProfile == dir.name)
               Socket("127.0.0.1", port).close()
+            }
+          }
+        }
+        check(!device.fileDescriptor.valid())
+        ServerSocket(port).close()
+      }
+    }
+  }
+
+  @Test
+  fun tunFaultBlocksUntilReloadAndIgnoresRetiredReaders() = runBlocking {
+    withTimeout(30000) {
+      val dir = context.filesDir.resolve("imported/fault").apply { mkdirs() }
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      val port = ServerSocket(0).use { it.localPort }
+      val (device, peer) = ParcelFileDescriptor.createSocketPair()
+      peer.use {
+        val spec = Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
+        ConcordClient().use { client ->
+          ConcordVpn(spec, client.init(context)).use { tun ->
+            // Only engine.state is synthetic. Use the native reader and listener for each load.
+            val watches = Channel<Channel<StreamUpdate>>(Channel.UNLIMITED)
+            val runtime =
+              ConcordRuntime(client, tun) {
+                Channel<StreamUpdate>(Channel.UNLIMITED)
+                  .also { watches.trySend(it) }
+                  .consumeAsFlow()
+              }
+            runtime.run {
+              suspend fun load(): Channel<StreamUpdate> {
+                runtime.load(
+                  dir,
+                  ConfigurationOverride(mixedPort = port),
+                  ConfigurationOverride(),
+                  emptyMap(),
+                )
+                return watches.receive()
+              }
+              val fault =
+                StreamUpdate.Snapshot(
+                  Json.parseToJsonElement(
+                    """{"state":"running","faults":[{"service":"tun","reason":"other","message":"read failed"}]}""",
+                  ),
+                )
+              val old = load()
+              val current = load()
+              check(old.receiveCatching().isClosed)
+              check(old.trySend(fault).isFailure)
+              check(runtime.activeProfile == dir.name)
+              current.send(fault)
+              select<Unit> { runtime.onTunFault {} }
+              check(runtime.activeProfile == null && device.fileDescriptor.valid())
+              runtime.configuration() // Wait for listener retirement under the profile lock.
+              ServerSocket(port).close()
+              load()
+              check(runtime.activeProfile == dir.name)
+              Socket("127.0.0.1", port).close()
+              check(device.fileDescriptor.valid())
             }
           }
         }

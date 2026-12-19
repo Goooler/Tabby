@@ -9,32 +9,20 @@ import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.util.mainIntent
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.service.clash.launchRuntime
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
-import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.security.SecureRandom
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 
-class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
+class TunService : VpnService() {
   private val self: TunService
     get() = this
 
-  private var reason: String? = null
-  private val controller = ClashServiceController(this) { startRuntime() }
-
-  private fun startRuntime() {
-    launchRuntime(this, ::createTun) {
-      reason = it
-      controller.onFinished(it)
-    }
-  }
+  private val controller = ClashServiceController(this, ::createTun)
 
   override fun onCreate() {
     super.onCreate()
@@ -42,26 +30,25 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     StaticNotificationModule.createNotificationChannel(this)
   }
 
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    controller.onStart(startId)
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) =
+    controller.onStart(intent, startId)
 
-    return super.onStartCommand(intent, flags, startId)
-  }
+  override fun onRevoke() = controller.onRevoke()
 
   override fun onDestroy() {
-    controller.onDestroy(reason)
-
-    cancelAndJoinBlocking()
-
-    Logger.i("TunService destroyed: ${reason ?: "successfully"}")
-
+    controller.onDestroy()
     super.onDestroy()
   }
 
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
+    Clash.onTrimMemory(level)
+  }
 
-    Clash.forceGc()
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onLowMemory() {
+    super.onLowMemory()
+    Clash.onLowMemory()
   }
 
   private fun createTun(): Clash.Tun {
@@ -184,7 +171,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
   companion object {
     private const val TUN_MTU = 9000
     private const val TUN_SUBNET_PREFIX = 30
-    private const val TUN_GATEWAY = "172.19.0.1"
+    internal const val TUN_GATEWAY = "172.19.0.1"
     private const val TUN_SUBNET_PREFIX6 = 126
     private const val TUN_GATEWAY6 = "fdfe:dcba:9876::1"
     private const val TUN_PORTAL = "172.19.0.2"

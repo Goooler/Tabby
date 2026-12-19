@@ -8,7 +8,6 @@ import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.glue.store.UiStore
 import com.github.kr328.clash.service.ClashService
 import com.github.kr328.clash.service.TunService
-import com.github.kr328.clash.service.util.sendBroadcastSelf
 
 fun Context.startClashService(): Intent? {
   val startTun = UiStore().enableVpn
@@ -26,5 +25,7 @@ fun Context.startClashService(): Intent? {
 }
 
 fun Context.stopClashService() {
-  sendBroadcastSelf(Intent(Intents.ACTION_CLASH_REQUEST_STOP))
+  // Deliver stop through the same Android command queue, even during core initialization.
+  val service = if (UiStore().enableVpn) TunService::class.intent else ClashService::class.intent
+  startService(service.setAction(Intents.ACTION_CLASH_REQUEST_STOP))
 }

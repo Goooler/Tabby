@@ -9,9 +9,11 @@ import com.github.kr328.clash.core.model.ProxySort
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,6 +42,127 @@ class SubscriptionTest {
     source.writeText("")
     check(runCatching { subscription.fetch(dir, url, true) }.isFailure)
     check(file.length() > 0)
+  }
+
+  @Test
+  fun providerStartupKeepsListenersClosedUntilReady() = runBlocking {
+    withTimeout(15000) {
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val dir = context.filesDir.resolve("imported/pending")
+      dir.deleteRecursively()
+      dir.mkdirs()
+      val port = ServerSocket(0).use { it.localPort }
+      ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+        server.soTimeout = 5000
+        dir
+          .resolve("config.yaml")
+          .writeText(
+            """
+          proxy-providers:
+            Nodes: {type: http, url: "http://127.0.0.1:${server.localPort}/nodes"}
+          proxy-groups:
+            - {name: Pick, type: select, use: [Nodes]}
+          rules:
+            - IP-CIDR,127.0.0.0/8,DIRECT
+            - MATCH,Pick
+          """
+              .trimIndent(),
+          )
+        ConcordClient().use { client ->
+          client.init(context)
+          val runtime = ConcordRuntime(client, null)
+          runtime.run {
+            for (fail in listOf(true, false)) {
+              val requested = CompletableDeferred<Unit>()
+              val respond = CompletableDeferred<Unit>()
+              val fixture =
+                launch(Dispatchers.IO) {
+                  server.accept().use { socket ->
+                    val input = socket.getInputStream().bufferedReader()
+                    while (!input.readLine().isNullOrEmpty()) {}
+                    requested.complete(Unit)
+                    respond.await()
+                    val status = if (fail) "500 Error" else "200 OK"
+                    val body = "proxies: [{name: Ready, type: socks5, server: 127.0.0.1, port: 1}]"
+                    socket
+                      .getOutputStream()
+                      .write(
+                        "HTTP/1.1 $status\r\nConnection: close\r\nContent-Length: ${body.length}\r\n\r\n$body"
+                          .encodeToByteArray(),
+                      )
+                  }
+                }
+              val loading = async {
+                runCatching {
+                  runtime.load(
+                    dir,
+                    ConfigurationOverride(mixedPort = port),
+                    ConfigurationOverride(),
+                    emptyMap(),
+                  )
+                }
+              }
+              requested.await()
+              check(!loading.isCompleted && runtime.activeProfile == null)
+              ServerSocket(port).close()
+              respond.complete(Unit)
+              fixture.join()
+              val result = loading.await()
+              if (fail) {
+                check(result.exceptionOrNull()?.message == "Concord could not load a provider") {
+                  result
+                }
+                check(runtime.activeProfile == null)
+                ServerSocket(port).close()
+              } else {
+                result.getOrThrow()
+                check(
+                  runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name == "Ready",
+                )
+                Socket("127.0.0.1", port).close()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun missingRuleProviderBlocksUntilRepaired() = runBlocking {
+    withTimeout(15000) {
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val dir = context.filesDir.resolve("imported/rule")
+      dir.deleteRecursively()
+      val providers = dir.resolve("providers").apply { mkdirs() }
+      dir
+        .resolve("config.yaml")
+        .writeText(
+          TEST_PROFILE.replace(
+            "rules:",
+            """
+            rule-providers:
+              Sites: {type: file, behavior: domain, path: ./sites.yaml}
+            rules:
+              - RULE-SET,Sites,REJECT
+            """
+              .trimIndent(),
+          ),
+        )
+      ConcordClient().use { client ->
+        client.init(context)
+        val runtime = ConcordRuntime(client, null)
+        val blank = ConfigurationOverride()
+        runtime.run {
+          val failed = runCatching { runtime.load(dir, blank, blank, emptyMap()) }
+          check(failed.isFailure && runtime.activeProfile == null)
+          providers.resolve("sites.yaml").writeText("payload: ['example.org']\n")
+          runtime.load(dir, blank, blank, emptyMap())
+          val rules = client.providers().single { it.type == Provider.Type.Rule }
+          check(rules.name == "Sites" && rules.updatedAt > 0)
+        }
+      }
+    }
   }
 
   @Test
@@ -206,6 +329,7 @@ class SubscriptionTest {
             val info = client.providers().single { it.name == "Nodes" }
             check(info.type == Provider.Type.Proxy && info.vehicleType == Provider.VehicleType.HTTP)
             fun node() = engine.proxies.group("Pick", ProxySort.Default).proxies.single().name
+            check(info.updatedAt > 0)
             check(node() == "Loop1")
             engine.updateProvider(info.type, info.name)
             fixture.join()

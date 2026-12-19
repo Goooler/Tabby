@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 4 tracks [upgrade, VPN and performance validation](docs/concord-migration.md).
+See [upgrade, VPN and performance validation](docs/concord-migration.md) for migration results.
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
@@ -133,7 +133,16 @@ Tabby builds and validates the merged profile before switching. The embedded cor
 install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
 before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
-controller.
+controller. Keep the native `proxy.watch` subscription until cleanup finishes, even
+when Android cancels the service. Removing the last route subscriber during
+`engine.stop` can [deadlock Concord](https://github.com/concord-net/concord/issues/35).
+
+External proxy and rule providers can publish asynchronously after `config.apply`.
+Subscribe to `events.watch` before applying and check `provider.list` on snapshots
+and events. Keep listeners and the TUN reader stopped until each listed provider
+has an `updatedAt` value. A failed first load or the existing 60-second commit
+timeout leaves VPN traffic blocked until reload. This also applies to providers
+that no active rule or group currently uses.
 
 ### Compatibility
 
@@ -150,6 +159,31 @@ controller.
   transparent proxy settings. The home screen combines ignored options with structured
   `core.lastWarnings` results, including quarantined nodes. Use an MMDB-compatible GeoIP
   database and a DAT file for GeoSite.
+
+### Android service lifecycle
+
+Both foreground services pass start and stop commands to `ServiceRuns` on the
+main thread. Keep runtime cleanup asynchronous. A replacement can be requested
+during teardown but must wait for exclusive access to Concord. Scope revocation,
+status changes and foreground shutdown to the run that owns them.
+
+Network changes follow the best non-VPN Internet connection selected by Android.
+Coalesce callbacks for 200 ms. Only a change between two known physical networks
+should request a full Concord reset. Retry failed updates while the selection holds.
+Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers,
+rapid restarts, revocation and late cleanup.
+
+Each successful VPN profile commit owns an `engine.state` subscription. A reported
+TUN fault retires the reader and listeners while the Android descriptor stays
+open for recovery. The pinned release predates upstream commit `fcc50791`, so it
+can miss read failures after startup. The device test injects the fault event
+and uses native listeners and a socket pair to verify cleanup and recovery.
+
+Dynamic notifications reuse the runtime's `traffic.watch` samples. Pause the
+notification collector while the screen is off and continue to publish profile
+changes. Keep memory pressure handling scoped to the current runtime. UI hiding
+does not signal pressure. Only critical pressure calls `core.releaseMemory`
+during normal operation because it resets outbound sessions in this release.
 
 ### Bridge and runtime tests
 

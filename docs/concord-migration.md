@@ -174,3 +174,161 @@ this workload only. They cannot predict WAN throughput or sustained thermal beha
 With simulated unplug and a fresh BatteryStats window per build, Android attributed
 0.00117 and 0.00110 mAh to the respective Tabby UIDs, dominated by display accounting.
 These are emulator model estimates. Physical battery consumption remains unverified.
+
+### Network and lifecycle retest
+
+Phase 5.1 and 5.2 used a separate Android 17 ARM64 emulator with the same test
+exits. The service unit tests replay network changes and overlapping commands
+with a virtual clock. For the device checks, use the explicit start and stop
+actions and check the VPN network ID, mixed port and actual exit after each burst.
+
+- Wi-Fi to cellular, loss of all physical networks, mobile reconnection and
+  return to Wi-Fi kept the VPN network and HTTP proxy address stable. Debug logs
+  showed no full reset on initial selection or loss. Each move to a different
+  physical network ID requested one reset, including the new mobile ID after loss.
+- Start followed immediately by stop left no VPN. Start, stop and start ended
+  on B. Three consecutive starts kept the same tunnel and proxy address.
+  Across five Release start/stop cycles the process held zero TUN descriptors
+  after every stop. Total descriptor counts after stop were 103, 103, 103, 103
+  and 102.
+- A second authorized test app called `VpnService.prepare` to take VPN ownership.
+  Android revoked Tabby's VPN. The mixed listener closed, and a new authorized
+  start restored B, DNS and IPv6. A separate invalid-start retest kept the VPN
+  blocked until profile repair.
+- In proxy-only mode, a rapid restart and duplicate starts kept the mixed port
+  routing to B without establishing a VPN. Stop closed the port. A malformed
+  initial profile left both the VPN and the mixed listener inactive.
+- Repeat the Release handover test on Android 9, 10 and 11 ARM64 emulators.
+  Wait for Wi-Fi to become the default before disabling it. All three exercised
+  the older network request path. Each requested three resets across cellular
+  handover, reconnection after loss and return to Wi-Fi. A and B, rejection,
+  IPv6 and DNS passed at all four connected checkpoints. System HTTP proxy
+  probes passed on API 29 and 30 and were skipped on API 28. Local exits
+  cannot verify long-lived WAN flows across handover.
+
+### Fault recovery and notification retest
+
+- Phase 5.3 injected an `engine.state` TUN failure in the JNI test. The native
+  listener closed, the Android socket pair stayed open and the same profile
+  could start the listener again. This tests Tabby's response to a fault.
+  Repeat with an actual fatal read after upgrading past upstream `fcc50791`.
+- On the API 37 emulator, first verify the separate probe can reach the private
+  canary with the VPN off. Grant the probe local network access for this check.
+  All six requests timed out during invalid startup. Repair restored B and a
+  subsequent bad reload retained B. Stopping restored the direct canary.
+- For Phase 5.4, transfer 16 MiB while awake, turn the screen off and transfer
+  another 32 MiB. The dynamic notification stayed at 16 MiB while asleep and
+  showed 48 MiB after wake. Forwarding, DNS and IPv6 still passed.
+- For Phase 5.5, send `RUNNING_MODERATE`, `RUNNING_LOW` and `RUNNING_CRITICAL`
+  with `adb shell am send-trim-memory io.github.goooler.tabby:background LEVEL`.
+  The API 37 emulator reported levels 1, 2 and 3 in order. Subsequent IPv4,
+  IPv6, DNS and system HTTP proxy requests reached the expected exits. Android
+  rejected synthetic `HIDDEN` for the foreground service. Unit tests cover that
+  case, duplicate requests, escalation and cancellation during shutdown.
+
+### Provider startup retest
+
+On API 28, four of eight clean runs of the original 11-test suite failed the
+initial cached provider assertion. Diagnostics showed `COMPATIBLE` and no update
+timestamp while the cache contained Loop1. Concord implements that fallback as
+a direct outbound. The test identified an unsafe window without demonstrating
+an actual direct request through it.
+
+Phase 5.6 waits for the first publication of each external provider before
+starting forwarding. The expanded suite covers a delayed HTTP response, HTTP
+failure and retry, a missing rule file and repair, and the cached-node assertion.
+For the Release VPN check, remove the explicit group members, take the provider
+cache away and disconnect the fixture endpoint on API 28. The probe reached the
+direct canary before starting. All six requests timed out while blocked. Restore
+the cache and reload without stopping the VPN. Exit B, IPv6 and DNS returned.
+The probe reached the direct canary again after stop.
+
+The original 13-test JNI suite ran with fresh instrumentation app data before each pass.
+API 28, 29 and 37 each passed ten consecutive runs. On API 30, five passed
+before one process timed out during cleanup in the profile warning test, then
+failed to answer new sessions. After restarting the test process, twelve
+consecutive runs passed. The isolated reproducer below matched the original
+native waits.
+
+### Android 11 shutdown timeout
+
+On an API 30 ARM64 emulator (two CPUs, `RSR1.210722.013.A4`) with
+`android-v0.1.0+3`, repeating the warning test alone passed 500 times in one
+process and 150 times in fresh processes. To isolate the race, run the following
+inside a dedicated `:core` instrumentation test with `context` set to the target
+context. No profile, VPN permission or network switch is needed. Use a fresh
+test process for each variant because a stall also affects new RPC sessions.
+
+```kotlin
+ConcordClient().use { client ->
+  client.init(context)
+  repeat(100_000) {
+    withTimeout(2_000) {
+      client.watch("proxy.watch").first()
+      client.call("engine.stop")
+    }
+  }
+}
+```
+
+| Operation in one iteration | Result |
+| --- | --- |
+| Cancel the last `proxy.watch` on its snapshot, then stop | `engine.stop` timed out at zero-based indices 8312 and 9170 in two runs |
+| Substitute `route.watch` | 20,000 passed in one run, timeout at index 10579 in another |
+| Substitute `traffic.watch` | 20,000 passed |
+| Hold an additional `proxy.watch` open throughout | 20,000 passed |
+| Stop inside the snapshot predicate, then cancel the watch | 100,000 passed |
+
+For the last variant, replace the two calls inside `withTimeout` with this block.
+
+```kotlin
+client.watch("proxy.watch").first {
+  client.call("engine.stop")
+  true
+}
+```
+
+The counts measure the stress workload only. In all three
+stalls, a second client opened a session but `core.hello` timed out after 1.7 s.
+Two native workers were waiting on distinct futexes. Their first library frames
+matched the original process at `0x1f24920 → 0xb33e28 → 0xb18f5c` and
+`0x1f24920 → 0xbb7eec → 0xb5b41c`. The Release library is stripped. The lock
+identification comes from source inspection and the controlled variants.
+
+#### Lock order in Concord
+
+- [Stopping listeners](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/engine/src/engine/reconcile.rs#L219-L231)
+  resets the route. [RouteCounters](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/engine/src/route.rs#L46-L61)
+  holds the state mutex while publishing. After observing an active topic,
+  delivery takes the subscriber mutex.
+- [Proxy subscriptions](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/watch.rs#L225-L227)
+  use the route topic. [Removing the last subscriber](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/bus.rs#L70-L85)
+  holds the subscriber mutex while [the hook](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/api/src/bus.rs#L343-L350)
+  calls `watch_route(false)`, which takes the state mutex.
+
+#### Tabby shutdown order
+
+Sending `$/cancel` does not wait for native subscription removal. If removal
+overlaps the route reset, both five-second cleanup attempts can time out before
+Tabby sends the stopped broadcast. The [upstream report](https://github.com/concord-net/concord/issues/35)
+includes a standalone IPC reproducer. The official macOS ARM64 binary also
+stalled at indices 49 and 4829 with two Tokio workers.
+
+Tabby stops collecting events immediately and defers the final `proxy.watch`
+cancellation until the runtime finishes cleanup, including on parent cancellation.
+This also covers a pending snapshot. Resubscription still retires the stale
+stream immediately. A lost transport can terminate a subscription independently.
+
+On the same API 30 emulator, the deferred cancellation passed 100,000 cycles
+using `client.watch("proxy.watch", cancelAfter = coroutineContext.job).first()`
+and `client.call("engine.stop")` inside a fresh `coroutineScope` per cycle.
+The 14-test JNI suite passed ten consecutive runs with fresh app data. It checks
+the order of `engine.stop`, `core.releaseMemory` and proxy cancellation on normal
+return and service cancellation, plus recovery after a disconnect. Release VPN
+checks passed rapid restarts, takeover by another VPN and reauthorization.
+Exit B, IPv6 and DNS returned after recovery, and the mixed listener closed on stop.
+
+Track [#398](https://github.com/Goooler/Tabby/pull/398) separately. On the
+Motorola XT2603-1 the original delay followed `stopSelf()`. Record stop request,
+cleanup completion, stopped broadcast, UI and tile refresh, `stopSelf(startId)`
+and `onDestroy()` separately on affected hardware.

@@ -65,7 +65,18 @@ internal class CheckedTransport(private val delegate: ConcordTransport, schema: 
     }
 
   fun assertComplete() {
-    check(verified == setOf("core.hello", "core.init", "tun.start", "traffic.watch", "tun.stop"))
+    check(
+      verified ==
+        setOf(
+          "core.hello",
+          "core.init",
+          "tun.start",
+          "traffic.watch",
+          "tun.stop",
+          "core.setPressure",
+          "core.releaseMemory",
+        ),
+    )
   }
 
   private fun validate(schema: JsonObject, value: JsonElement) {
