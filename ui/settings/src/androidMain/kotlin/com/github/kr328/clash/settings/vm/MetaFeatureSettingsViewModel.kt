@@ -39,6 +39,7 @@ internal class MetaFeatureSettingsViewModel(
   }
 
   fun persist() {
+    if (Clash.unavailableReason != null) return
     // Intended to use non-viewModel scope as we need the action to be called on disposed.
     scope.launch {
       withClash {

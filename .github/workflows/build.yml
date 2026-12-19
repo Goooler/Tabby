@@ -17,29 +17,18 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew spotlessCheck --no-daemon
+      - run: ./gradlew --non-interactive spotlessCheck --no-daemon
 
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.27"
-          check-latest: true
-          cache: true
-          cache-dependency-path: |
-            core/src/main/golang/go.sum
-            core/src/foss/golang/go.sum
-            core/src/foss/golang/clash/go.sum
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew lintDebug --no-daemon
+      - run: ./gradlew --non-interactive lintDebug --no-daemon
 
   unit-test:
     runs-on: ubuntu-latest
@@ -50,7 +39,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew test
+      - run: ./gradlew --non-interactive test
 
   build:
     permissions:
@@ -58,23 +47,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.27"
-          check-latest: true
-          cache: true
-          cache-dependency-path: |
-            core/src/main/golang/go.sum
-            core/src/foss/golang/go.sum
-            core/src/foss/golang/clash/go.sum
       - uses: actions/setup-java@v6
         with:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew androidApp:assembleRelease --no-daemon
+      - run: ./gradlew --non-interactive androidApp:assembleRelease --no-daemon
       - name: Delete release if exist then create release
         if: github.repository_owner == 'Goooler' && github.event_name == 'push'
         env:

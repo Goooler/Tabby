@@ -44,7 +44,13 @@ android {
   }
 
   packaging {
-    jniLibs { useLegacyPackaging = true }
+    jniLibs {
+      useLegacyPackaging = true
+      // Preserve the exact release binaries verified against dist.json.
+      keepDebugSymbols += setOf("**/libconcord.so", "**/libconcord_tsnet.so")
+      // The universal APK must only advertise ABIs that include Concord.
+      excludes += setOf("**/armeabi-v7a/*.so", "**/x86/*.so")
+    }
     resources { excludes.add("DebugProbesKt.bin") }
   }
 
