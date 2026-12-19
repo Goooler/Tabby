@@ -98,6 +98,19 @@ with the matching release asset. Review the release's `concord.h` and `api.json`
 Build both ABI splits and the universal APK. Check the packaged libraries against the manifests
 and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment before publishing.
 
+To check the latest stable Android release, run `python3 .github/update_concord.py`
+with an authenticated GitHub CLI. Add `--apply` to update the catalog and
+checksum file together. The script rejects a changed header or schema until the
+manual upgrade procedure above is followed. Run `python3 -B .github/test_update_concord.py`
+for offline tests of the updater.
+
+The Update Concord workflow runs daily on the default branch once the workflow
+is merged there. It can also run manually on `concord` or `trunk`. Only a new
+tag with matching asset digests and unchanged RPC schema and C header proceeds
+to builds, lint, unit tests, APK checks and emulator tests. A separate job
+proposes the tested pins in a draft PR. This requires permission for GitHub
+Actions to create pull requests and never merges automatically.
+
 ### Profiles and runtime
 
 Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
