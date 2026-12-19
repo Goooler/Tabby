@@ -1,5 +1,5 @@
 plugins {
-  alias(libs.plugins.android.library)
+  id("tabby.android.library")
 }
 
 dependencies {

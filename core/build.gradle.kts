@@ -8,7 +8,7 @@ import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
 
 plugins {
-  alias(libs.plugins.android.library)
+  id("tabby.android.library")
   alias(libs.plugins.kotlin.parcelize)
   alias(libs.plugins.kotlin.serialization)
 }

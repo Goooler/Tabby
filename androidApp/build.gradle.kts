@@ -4,10 +4,8 @@ import de.undercouch.gradle.tasks.download.Download
 import java.util.Properties
 
 plugins {
-  alias(libs.plugins.android.application)
-  alias(libs.plugins.kotlin.compose)
+  id("tabby.android.application")
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.jb.compose)
   alias(libs.plugins.download)
 }
 

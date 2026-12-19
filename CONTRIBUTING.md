@@ -16,6 +16,7 @@ tracks the move from mihomo, the comparison builds and the remaining device test
 
 ```text
 Tabby/
+├── build-logic/  # Gradle convention plugins shared by the root project and modules
 ├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
 ├── core/         # Concord Android libraries, Ktor downloads and Kotlin service API
 │   └── model/    # Core data models (KMP)
@@ -259,6 +260,15 @@ command.
 > `skip.downloadGeoFiles=true` in `local.properties` to skip this when the
 > files already exist.
 
+## Gradle conventions
+
+Each module applies one convention plugin from [build-logic](build-logic/src/main/kotlin).
+Use `tabby.android.application` for the app, `tabby.android.library` for Android
+libraries and `tabby.android.multiplatform` for KMP libraries with Compose.
+All three apply `tabby.base` for Kotlin compiler options and Spotless.
+Keep module-specific plugins, dependencies and build tasks in the module's
+`build.gradle.kts`.
+
 ## Code Style & Conventions
 
 - **Formatter**: ktfmt (Google style). Run `./gradlew --non-interactive spotlessApply` to fix.
@@ -266,11 +276,10 @@ command.
 - **Warnings as errors**: `allWarningsAsErrors = true` for all Kotlin
   compilations. Fix every warning before merging.
 - **JVM target**: Java 21.
-- **Opt-ins** applied project-wide:
-  - `kotlin.uuid.ExperimentalUuidApi`
+- **Opt-ins** applied to KMP modules:
   - `androidx.compose.foundation.ExperimentalFoundationApi`
   - `androidx.compose.material3.ExperimentalMaterial3Api`
-- **Compiler flags**: `-Xcontext-sensitive-resolution`, `-Xexplicit-backing-fields`.
+- **Compiler flag**: `-Xcontext-sensitive-resolution`.
 - **Imports**: No wildcard imports (star import threshold is `Int.MAX_VALUE`).
   `ktfmt` manages ordering automatically.
 - **Trailing commas**: allowed in both declarations and call sites.
@@ -290,8 +299,9 @@ For example:
 - `:glue` → `com.github.kr328.clash.glue`
 - `:ui:home` → `com.github.kr328.clash.home`
 
-This is enforced automatically in the root `build.gradle.kts` via
-`namespace = "com.github.kr328.clash.${project.name}"`.
+The convention plugins derive the default namespace from the project name
+in [Android.kt](build-logic/src/main/kotlin/Android.kt). The app overrides it
+in [androidApp/build.gradle.kts](androidApp/build.gradle.kts).
 
 ## Dependency Injection (Koin)
 
