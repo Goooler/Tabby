@@ -11,7 +11,8 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PhysicalNetworkTest {
-  private val link = PhysicalNetwork<Int>()
+  private var lookup: (Int) -> List<String>? = { null }
+  private val link = PhysicalNetwork<Int> { lookup(it) }
   private val underlying = mutableListOf<Int?>()
   private val requests = mutableListOf<Pair<List<String>, Boolean>>()
   private val wifi = listOf("192.0.2.1:53")
@@ -55,6 +56,49 @@ class PhysicalNetworkTest {
     advanceTimeBy(2)
     assertEquals(listOf(wifi to true), requests)
     assertEquals(listOf(1, 2), underlying)
+  }
+
+  @Test
+  fun delayedPropertiesUseTheNewLinksDnsOnlyOnce() = runTest {
+    start()
+    lookup = { network ->
+      check(network == 2)
+      mobile + mobile
+    }
+    link.available(2)
+    advanceTimeBy(250)
+    assertEquals(listOf(mobile to true), requests)
+    lookup = { error("Explicit properties must win") }
+    link.properties(2, mobile)
+    advanceTimeBy(250)
+    link.properties(2, emptyList())
+    advanceTimeBy(250)
+    assertEquals(listOf(mobile to true, emptyList<String>() to false), requests)
+  }
+
+  @Test
+  fun missingSnapshotWaitsForPropertiesWithoutClearingDns() = runTest {
+    start()
+    link.available(2)
+    advanceTimeBy(250)
+    assertEquals(listOf(1, 2), underlying)
+    check(requests.isEmpty())
+    link.properties(2, mobile)
+    advanceTimeBy(250)
+    assertEquals(listOf(mobile to true), requests)
+  }
+
+  @Test
+  fun aSupersededSnapshotCannotPublishStaleDns() = runTest {
+    start()
+    lookup = {
+      link.available(3)
+      link.properties(3, wifi)
+      mobile
+    }
+    link.available(2)
+    advanceTimeBy(500)
+    assertEquals(listOf(wifi to true), requests)
   }
 
   @Test

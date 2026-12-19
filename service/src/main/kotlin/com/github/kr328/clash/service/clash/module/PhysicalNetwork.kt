@@ -7,13 +7,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One best non-VPN network. Android serializes the three callbacks on the same handler. */
-internal class PhysicalNetwork<N : Any> {
-  private data class Link<N>(val network: N?, val dns: List<String>)
+internal class PhysicalNetwork<N : Any>(private val lookup: (N) -> List<String>?) {
+  private data class Link<N>(val network: N?, val dns: List<String>?)
 
   private val selected = MutableStateFlow(Link<N>(null, emptyList()))
 
   fun available(network: N) {
-    if (network != selected.value.network) selected.value = Link(network, emptyList())
+    if (network != selected.value.network) selected.value = Link(network, null)
   }
 
   fun properties(network: N, servers: List<String>) {
@@ -39,15 +39,19 @@ internal class PhysicalNetwork<N : Any> {
         underlying(network)
         underlyingNetwork = network
       }
+      // A pending callback is different from an explicit empty list or a lost link.
+      // Query outside NetworkCallback and let newer callbacks supersede this snapshot.
+      val dns = link.dns ?: network?.let(lookup)?.distinct() ?: return@collect
+      if (link != selected.value) return@collect
       // A full reset closes every connection. Remember the last acknowledged network
       // across an outage, and never reset on startup or a resolver-only change.
       val reset = network != null && lastConnected != null && lastConnected != network
-      if (reset || lastDns != link.dns) {
+      if (reset || lastDns != dns) {
         // Do not cancel an in-flight reset. A newer callback can supersede a pending retry.
-        while (!publish(link.dns, reset)) {
+        while (!publish(dns, reset)) {
           if (withTimeoutOrNull(1000) { selected.first { it != link } } != null) return@collect
         }
-        lastDns = link.dns
+        lastDns = dns
       }
       if (network != null) lastConnected = network
     }

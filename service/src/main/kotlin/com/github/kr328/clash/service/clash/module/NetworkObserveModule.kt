@@ -16,7 +16,18 @@ import java.io.IOException
 
 class NetworkObserveModule(service: Service) : Module<Network?>(service) {
   private val connectivity = service.getSystemService<ConnectivityManager>()!!
-  private val physical = PhysicalNetwork<Network>()
+  private val physical =
+    PhysicalNetwork<Network> { network ->
+      try {
+        connectivity.getLinkProperties(network)?.resolvers()
+      } catch (e: SecurityException) {
+        Logger.w("Cannot read initial DNS, waiting for link properties", e)
+        null
+      }
+    }
+
+  private fun LinkProperties.resolvers() = dnsServers.map { it.asSocketAddressText(53) }
+
   private val request =
     NetworkRequest.Builder()
       .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
@@ -31,7 +42,7 @@ class NetworkObserveModule(service: Service) : Module<Network?>(service) {
       override fun onLost(network: Network) = physical.lost(network)
 
       override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
-        physical.properties(network, linkProperties.dnsServers.map { it.asSocketAddressText(53) })
+        physical.properties(network, linkProperties.resolvers())
       }
     }
 
