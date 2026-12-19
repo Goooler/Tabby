@@ -1,50 +1,42 @@
 package com.github.kr328.clash.home.vm
 
-import android.content.Intent
+import androidx.lifecycle.viewModelScope
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
-import com.github.kr328.clash.core.model.Traffic
-import com.github.kr328.clash.core.model.TunnelState
-import com.github.kr328.clash.core.model.UiConfiguration
-import com.github.kr328.clash.glue.remote.Broadcasts
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
+import kotlinx.coroutines.test.setMain
 
-class HomeViewModelTest : KoinComponent {
-  @get:Rule val mainDispatcherRule = MainDispatcherRule()
-
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
   private lateinit var dependencies: TestHomeDependencies
   private lateinit var viewModel: HomeViewModel
 
-  @Before
+  @BeforeTest
   fun setUp() {
+    Dispatchers.setMain(UnconfinedTestDispatcher())
     dependencies = TestHomeDependencies()
-    startKoin {
-      modules(
-        module {
-          single<HomeViewModel.Dependencies> { dependencies }
-          single { HomeViewModel(get()) }
-        },
-      )
-    }
-    viewModel = get()
+    viewModel = HomeViewModel(dependencies)
   }
 
-  @After
+  @AfterTest
   fun tearDown() {
-    stopKoin()
+    viewModel.viewModelScope.cancel()
+    Dispatchers.resetMain()
   }
 
   @Test
@@ -52,15 +44,15 @@ class HomeViewModelTest : KoinComponent {
     dependencies.apply {
       coreRunning.value = true
       profileLoaded.value = false
-      mode = TunnelState.Mode.Rule
+      mode = "Rule Mode"
     }
 
-    dependencies.eventsFlow.emit(Broadcasts.Event.Started)
+    dependencies.eventsFlow.emit(RuntimeChange())
 
     assertThat(viewModel.uiState.value.mode).isNull()
     assertThat(dependencies.queryModeCalls).isEqualTo(0)
 
-    dependencies.mode = TunnelState.Mode.Global
+    dependencies.mode = "Global Mode"
     dependencies.profileLoaded.value = true
 
     assertThat(viewModel.uiState.value.mode).isEqualTo("Global Mode")
@@ -72,7 +64,7 @@ class HomeViewModelTest : KoinComponent {
     dependencies.apply {
       coreRunning.value = true
       profileLoaded.value = true
-      mode = TunnelState.Mode.Global
+      mode = "Global Mode"
     }
 
     viewModel.fetch()
@@ -85,14 +77,14 @@ class HomeViewModelTest : KoinComponent {
     dependencies.apply {
       coreRunning.value = true
       profileLoaded.value = true
-      mode = TunnelState.Mode.Rule
+      mode = "Rule Mode"
     }
 
     viewModel.fetch()
     assertThat(viewModel.uiState.value.mode).isEqualTo("Rule Mode")
 
-    dependencies.mode = TunnelState.Mode.Global
-    dependencies.eventsFlow.emit(Broadcasts.Event.ProfileLoaded)
+    dependencies.mode = "Global Mode"
+    dependencies.eventsFlow.emit(RuntimeChange())
 
     assertThat(viewModel.uiState.value.mode).isEqualTo("Global Mode")
   }
@@ -100,7 +92,7 @@ class HomeViewModelTest : KoinComponent {
   @Test
   fun profileWarningsFollowLoadedProfile() = runTest {
     dependencies.coreRunning.value = true
-    dependencies.configuration = UiConfiguration(ignoredSettings = listOf("external-ui"))
+    dependencies.configuration = ProfileWarnings(ignoredSettings = listOf("external-ui"))
     dependencies.profileLoaded.value = true
     assertThat(viewModel.uiState.value.configuration.hasWarnings).isEqualTo(true)
     dependencies.profileLoaded.value = false
@@ -174,47 +166,71 @@ class HomeViewModelTest : KoinComponent {
     dependencies.coreRunning.value = true
 
     viewModel.resume()
+    viewModel.resume()
+    advanceTimeBy(2100)
+    assertThat(dependencies.trafficQueries).isEqualTo(2)
+    dependencies.trafficBlocked.value = true
+    advanceTimeBy(1100)
+    assertThat(dependencies.trafficQueries).isEqualTo(2)
     viewModel.pause()
+    dependencies.trafficBlocked.value = false
+    advanceTimeBy(1100)
+    assertThat(dependencies.trafficQueries).isEqualTo(2)
+  }
+
+  @Test
+  fun startRequiresAnImportedProfile() = runTest {
+    dependencies.imported = false
+    val event = async(UnconfinedTestDispatcher(testScheduler)) { viewModel.eventState.first() }
+    viewModel.toggleStatus()
+    assertThat(event.await()).isEqualTo(HomeViewModel.EventState.ShowNoProfileMessage)
+    assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
+  }
+
+  @Test
+  fun cancelledStartAllowsRetry() = runTest {
+    repeat(2) {
+      val event = async(UnconfinedTestDispatcher(testScheduler)) { viewModel.eventState.first() }
+      viewModel.toggleStatus()
+      assertThat(event.await()).isEqualTo(HomeViewModel.EventState.StartService)
+      viewModel.onStartCancelled()
+      assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
+    }
   }
 
   private class TestHomeDependencies : HomeViewModel.Dependencies {
     override val coreRunning = MutableStateFlow(false)
     override val trafficBlocked = MutableStateFlow(false)
     override val profileLoaded = MutableStateFlow(false)
-    val eventsFlow = MutableSharedFlow<Broadcasts.Event>(extraBufferCapacity = 16)
-    override val events: Flow<Broadcasts.Event> = eventsFlow
+    val eventsFlow = MutableSharedFlow<RuntimeChange>(extraBufferCapacity = 16)
+    override val events: Flow<RuntimeChange> = eventsFlow
 
-    var mode: TunnelState.Mode = TunnelState.Mode.Rule
+    var mode: String = "Rule Mode"
     var queryModeCalls = 0
 
     override suspend fun queryActiveProfileName(): String = "Profile"
 
-    override suspend fun hasImportedActiveProfile(): Boolean = true
+    var imported = true
 
-    override suspend fun queryMode(): TunnelState.Mode {
+    override suspend fun hasImportedActiveProfile(): Boolean = imported
+
+    override suspend fun queryModeText(): String {
       queryModeCalls += 1
       return mode
     }
 
-    var configuration = UiConfiguration()
+    var configuration = ProfileWarnings()
 
     override suspend fun queryConfiguration() = configuration
 
     override suspend fun queryHasProviders(): Boolean = true
 
-    override suspend fun queryTrafficTotal(): Traffic = Traffic(0)
+    var trafficQueries = 0
 
-    override suspend fun modeText(mode: TunnelState.Mode): String {
-      return when (mode) {
-        TunnelState.Mode.Direct -> "Direct Mode"
-        TunnelState.Mode.Global -> "Global Mode"
-        TunnelState.Mode.Rule -> "Rule Mode"
-      }
+    override suspend fun queryTrafficTotal(): String {
+      trafficQueries++
+      return "1 KB"
     }
-
-    override suspend fun unableToStartVpnText(): String = "Unable to start VPN"
-
-    override fun startProxyService(): Intent? = null
 
     var stopCalls = 0
 

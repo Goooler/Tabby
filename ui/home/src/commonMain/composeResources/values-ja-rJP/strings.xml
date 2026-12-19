@@ -26,4 +26,6 @@
   <string name="update_available">新しいバージョンが利用可能です</string>
   <string name="version_updated">アプリを更新しました</string>
   <string name="version_updated_tips">未設定のプロファイルは、再度保存する必要があります。</string>
+  <string name="vpn_profile_failed">プロファイルを再読み込みするか、別のプロファイルを選択してください。</string>
+  <string name="vpn_traffic_blocked">VPN 通信をブロック中</string>
 </resources>

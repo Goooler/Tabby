@@ -4,9 +4,19 @@ plugins {
 }
 
 kotlin {
+  jvm()
   android { withHostTest {} }
   sourceSets {
+    commonTest.dependencies {
+      implementation(kotlin("test"))
+      implementation(libs.assertk)
+      implementation(libs.kotlin.coroutine.test)
+    }
+    named("androidHostTest") { dependencies { implementation(libs.junit) } }
+    jvmTest.dependencies { implementation(libs.junit) }
     commonMain.dependencies {
+      implementation(projects.common)
+
       implementation(projects.ui)
       implementation(libs.bundles.ktor.client)
       implementation(libs.composePreference)
@@ -17,11 +27,6 @@ kotlin {
     }
     androidMain.dependencies {
       implementation(projects.glue)
-    }
-    named("androidHostTest") {
-      dependencies {
-        implementation(libs.bundles.test)
-      }
     }
   }
 }

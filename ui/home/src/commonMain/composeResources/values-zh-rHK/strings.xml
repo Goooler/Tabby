@@ -26,4 +26,6 @@
   <string name="update_available">有新版本可用</string>
   <string name="version_updated">應用已更新</string>
   <string name="version_updated_tips">設置已被清除，舊的配置文件需要再次保存。</string>
+  <string name="vpn_profile_failed">請重新載入或切換設定檔後重試</string>
+  <string name="vpn_traffic_blocked">VPN 流量已封鎖</string>
 </resources>

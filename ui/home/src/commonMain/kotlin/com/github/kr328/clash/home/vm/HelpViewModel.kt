@@ -1,12 +1,9 @@
 package com.github.kr328.clash.home.vm
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.common.di.AppInfoProvider
-import com.github.kr328.clash.core.ProxyCore
-import com.github.kr328.clash.glue.util.TABBY_RELEASES_LATEST
+import com.github.kr328.clash.common.util.TABBY_RELEASES_LATEST
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.already_up_to_date
 import com.github.kr328.clash.home.api.HelpApi
@@ -22,10 +19,13 @@ import kotlinx.coroutines.withContext
 import net.swiftzer.semver.SemVer
 import org.jetbrains.compose.resources.getString
 
-internal class HelpViewModel(
-  private val application: Application,
-  private val appInfoProvider: AppInfoProvider,
-) : ViewModel() {
+internal interface VersionInfo {
+  val appVersion: String
+  val buildCommit: String
+  val coreVersion: String
+}
+
+internal class HelpViewModel(private val versions: VersionInfo) : ViewModel() {
   private val api = HelpApi()
 
   val uiState: StateFlow<UiState>
@@ -51,8 +51,7 @@ internal class HelpViewModel(
           return@launch
         }
 
-        val localVersion =
-          application.packageManager.getPackageInfo(application.packageName, 0).versionName ?: ""
+        val localVersion = versions.appVersion
         if (SemVer.parse(latestTag) > SemVer.parse(localVersion)) {
           eventState.tryEmit(EventState.UpdateAvailable(TABBY_RELEASES_LATEST))
         } else {
@@ -71,8 +70,7 @@ internal class HelpViewModel(
     viewModelScope.launch {
       val (appVersion, coreVersion) =
         withContext(Dispatchers.IO) {
-          val pkgInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-          "${pkgInfo.versionName} - ${appInfoProvider.buildCommit}" to ProxyCore.coreVersion
+          "${versions.appVersion} - ${versions.buildCommit}" to versions.coreVersion
         }
 
       uiState.update { it.copy(appVersion = appVersion, coreVersion = coreVersion) }
