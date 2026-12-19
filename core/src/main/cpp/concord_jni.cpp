@@ -86,7 +86,7 @@ size_t onResolvePackage(void *context, int32_t uid, uint8_t *buffer, size_t capa
         env->CallObjectMethod(static_cast<jobject>(context), resolvePackage, uid));
     if (call.failed() || !bytes) return 0;
     auto len = env->GetArrayLength(bytes);
-    if (static_cast<size_t>(len) <= capacity) {
+    if (len > 0 && static_cast<size_t>(len) <= capacity) {
         env->GetByteArrayRegion(bytes, 0, len, reinterpret_cast<jbyte *>(buffer));
     }
     env->DeleteLocalRef(bytes);
