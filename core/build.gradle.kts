@@ -27,27 +27,43 @@ dependencies {
   implementation(libs.kotlin.serialization.json)
   implementation(libs.bytesize)
 
+  testImplementation(libs.junit)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.junit)
+
+  add(concord.name, "io.github.goooler.concord:concord:$concordVersion@h")
+  add(concord.name, "io.github.goooler.concord:api:$concordVersion@json")
   for (abi in listOf("arm64-v8a", "x86_64")) {
     add(concord.name, "io.github.goooler.concord:concord-android-$abi:$concordVersion@zip")
   }
 }
 
-androidComponents.onVariants { variant ->
-  val prepareConcord =
-    tasks.register<PrepareConcord>(
-      "prepare${variant.name.replaceFirstChar { it.uppercase() }}Concord",
-    ) {
-      releaseTag.set(concordVersion)
-      archives.from(concord)
-      checksums.set(layout.projectDirectory.file("concord/SHA256SUMS"))
-    }
-  variant.sources.jniLibs!!.addGeneratedSourceDirectory(prepareConcord, PrepareConcord::jniLibs)
-}
+val concordDir = layout.buildDirectory.dir("generated/concord").get().asFile
+val prepareConcord =
+  tasks.register<PrepareConcord>("prepareConcord") {
+    releaseTag.set(concordVersion)
+    artifacts.from(concord)
+    checksums.set(layout.projectDirectory.file("concord/SHA256SUMS"))
+    destination.set(concordDir)
+  }
 
 android {
   buildFeatures.buildConfig = true
-  defaultConfig.buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
+  defaultConfig {
+    buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    ndk.abiFilters += listOf("arm64-v8a", "x86_64")
+    externalNativeBuild.cmake.arguments += listOf("-DCONCORD_DIR=$concordDir", "-DANDROID_STL=none")
+  }
+  externalNativeBuild.cmake {
+    path = file("src/main/cpp/CMakeLists.txt")
+    version = "4.1.2"
+  }
+  sourceSets.named("main") { jniLibs.srcDir(concordDir.resolve("jniLibs")) }
+  sourceSets.named("androidTest") { assets.srcDir(concordDir.resolve("schema")) }
 }
+
+tasks.named("preBuild") { dependsOn(prepareConcord) }
 
 @CacheableTask
 abstract class PrepareConcord : DefaultTask() {
@@ -55,13 +71,13 @@ abstract class PrepareConcord : DefaultTask() {
 
   @get:InputFiles
   @get:PathSensitive(PathSensitivity.NAME_ONLY)
-  abstract val archives: ConfigurableFileCollection
+  abstract val artifacts: ConfigurableFileCollection
 
   @get:InputFile
   @get:PathSensitive(PathSensitivity.NONE)
   abstract val checksums: RegularFileProperty
 
-  @get:OutputDirectory abstract val jniLibs: DirectoryProperty
+  @get:OutputDirectory abstract val destination: DirectoryProperty
 
   @TaskAction
   fun prepare() {
@@ -69,13 +85,25 @@ abstract class PrepareConcord : DefaultTask() {
       checksums.get().asFile.readLines().associate {
         it.substringAfter("  ") to it.substringBefore("  ")
       }
-    val output = jniLibs.get().asFile
+    val output = destination.get().asFile
     output.deleteRecursively()
-    for (archive in archives) {
+    for (archive in artifacts) {
       // Gradle can append the Ivy revision to the downloaded asset name.
       val asset = archive.nameWithoutExtension.removeSuffix("-${releaseTag.get()}")
-      check(archive.inputStream().use { sha256(it) } == hashes.getValue("$asset.zip")) {
+      check(
+        archive.inputStream().use { sha256(it) } == hashes.getValue("$asset.${archive.extension}"),
+      ) {
         "Invalid SHA-256 for ${archive.name}"
+      }
+      when (archive.extension) {
+        "h" -> {
+          archive.copyTo(output.resolve("include/concord.h"))
+          continue
+        }
+        "json" -> {
+          archive.copyTo(output.resolve("schema/api.json"))
+          continue
+        }
       }
       val abi = asset.removePrefix("concord-android-")
       val target =
@@ -92,7 +120,7 @@ abstract class PrepareConcord : DefaultTask() {
         check(manifest["schema"] == 1 && manifest["target"] == target) {
           "Unexpected Concord manifest for $abi"
         }
-        val dir = output.resolve(abi).apply { mkdirs() }
+        val dir = output.resolve("jniLibs/$abi").apply { mkdirs() }
         for ((key, name) in mapOf("core" to "libconcord.so", "tsnet" to "libconcord_tsnet.so")) {
           val library = manifest[key] as Map<*, *>
           check(library["file"] == name) { "Unexpected Concord $key library for $abi" }

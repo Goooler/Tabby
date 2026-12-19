@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 0 covers packaging. Use `trunk` for a working VPN.
+Phase 1 connects JNI and JSON-RPC. Use `trunk` for a working VPN.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
 - **Application ID**: `io.github.goooler.tabby`
@@ -75,7 +75,7 @@ androidApp → ui/*
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
-   - NDK `29.0.14206865` (installed automatically by AGP)
+   - NDK `29.0.14206865` and CMake `4.1.2` for the JNI bridge
 4. Create `local.properties` in the project root:
    ```properties
    sdk.dir=/path/to/android-sdk
@@ -85,15 +85,25 @@ androidApp → ui/*
 
 ## Concord Android artifacts
 
-Gradle downloads the two ABI archives from [Goooler/concord](https://github.com/Goooler/concord/releases)
-and caches them as Ivy dependencies. Each `prepare<Variant>Concord` task checks the ZIP hashes
-against `core/concord/SHA256SUMS`, validates the target in `dist.json` and verifies both
-`libconcord.so` and `libconcord_tsnet.so` before packaging. No local Go or Rust toolchain is required.
+Gradle caches two ABI archives, `concord.h` and `api.json` from
+[Goooler/concord](https://github.com/Goooler/concord/releases) as Ivy dependencies.
+`:core:prepareConcord` checks every artifact against `core/concord/SHA256SUMS` and verifies
+both libraries against each ABI's `dist.json`. CMake links `libconcord_jni.so` to the verified
+`libconcord.so`. Only the instrumentation APK includes the RPC schema. No local Go or Rust
+toolchain is required.
 
 To upgrade, update `concord` in `gradle/libs.versions.toml` and replace `core/concord/SHA256SUMS`
 with the matching release asset. Review the release's `concord.h` and `api.json` for compatibility.
 Build both ABI splits and the universal APK. Check the packaged libraries against the manifests
 and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment before publishing.
+
+### Bridge tests
+
+Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
+disconnects, credit and resubscription. Run `./gradlew --non-interactive :core:connectedDebugAndroidTest`
+on an ARM64 or x86_64 device to check the JNI session against the pinned schema. The test uses
+a socket pair for `tun.start` and verifies descriptor closure after both normal shutdown and
+a lost session. It does not change device routes or require VPN permission.
 
 ## Build Commands
 

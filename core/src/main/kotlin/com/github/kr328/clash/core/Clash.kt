@@ -1,5 +1,9 @@
 package com.github.kr328.clash.core
 
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import com.github.kr328.clash.core.concord.ConcordClient
+import com.github.kr328.clash.core.concord.withTun
 import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
@@ -11,17 +15,16 @@ import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
-import java.net.InetSocketAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 
-// Keep the service API buildable while the Concord JNI and RPC bindings are pending (#488).
+// Keep forwarding disabled until Phase 2 can apply a validated profile (#488).
 object Clash {
   val coreVersion = BuildConfig.CONCORD_VERSION
 
   val unavailableReason: String?
-    get() = "Concord runtime is unavailable in this packaging build"
+    get() = "Concord profile loading is not available yet"
 
   private fun unavailable(): Nothing = throw UnsupportedOperationException(unavailableReason)
 
@@ -48,17 +51,16 @@ object Clash {
 
   fun notifyInstalledAppsChanged(uids: List<Pair<Int, String>>): Unit = unavailable()
 
-  fun startTun(
-    fd: Int,
-    stack: String,
-    gateway: String,
-    portal: String,
-    dns: String,
-    markSocket: (Int) -> Boolean,
-    querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int,
-  ): Unit = unavailable()
-
-  fun stopTun(): Unit = unavailable()
+  suspend fun withTun(
+    vpn: VpnService,
+    mtu: Int,
+    addresses: List<String>,
+    dns: List<String>,
+    establish: () -> ParcelFileDescriptor?,
+    block: suspend () -> Unit,
+  ) {
+    ConcordClient().use { it.withTun(vpn, mtu, addresses, dns, establish, block) }
+  }
 
   fun startHttp(listenAt: String): String? = unavailable()
 

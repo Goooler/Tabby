@@ -1,0 +1,113 @@
+package com.github.kr328.clash.core.concord
+
+import java.io.IOException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.Test
+
+class ConcordClientTest {
+  private class Transport : ConcordTransport {
+    private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    private val sent = Channel<JsonObject>(Channel.UNLIMITED)
+    override val frames = incoming.receiveAsFlow()
+
+    override fun send(message: ByteArray) =
+      sent.trySend(Json.parseToJsonElement(message.decodeToString()).jsonObject).isSuccess
+
+    suspend fun next(method: String): JsonObject {
+      val frame = sent.receive()
+      check(frame["jsonrpc"] == JsonPrimitive("2.0"))
+      check(frame["method"] == JsonPrimitive(method)) { frame }
+      return frame
+    }
+
+    fun receive(body: String) {
+      incoming.trySend("""{"jsonrpc":"2.0",$body}""".encodeToByteArray()).getOrThrow()
+    }
+
+    override fun close() {
+      incoming.close()
+      sent.close()
+    }
+  }
+
+  @Test
+  fun outOfOrderRepliesAndErrors() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val first = async { runCatching { client.call("first") }.exceptionOrNull() }
+        val second = async { client.call("second") }
+        val a = wire.next("first").getValue("id")
+        val b = wire.next("second").getValue("id")
+        wire.receive(""""id":$b,"result":"猫🐈"""")
+        wire.receive(
+          """"id":$a,"error":{"code":-32602,"message":"bad","data":{"kind":"invalid_params"}}""",
+        )
+        check(second.await() == JsonPrimitive("猫🐈"))
+        val error = first.await()
+        check(error is RpcException && error.code == -32602 && error.message == "bad")
+      }
+    }
+  }
+
+  @Test
+  fun cancellationDiscardsLateReplyAndDisconnectFailsPendingCalls() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val call = async { client.call("cancelled") }
+        val id = wire.next("cancelled").getValue("id")
+        call.cancelAndJoin()
+        check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
+        wire.receive(""""id":$id,"result":{}""")
+        val pending = async { runCatching { client.call("pending") }.exceptionOrNull() }
+        wire.next("pending")
+        wire.close()
+        check(pending.await() is IOException)
+        check(runCatching { client.call("closed") }.exceptionOrNull() is IOException)
+      }
+    }
+  }
+
+  @Test
+  fun eventsUseSubForCreditAndRequestIdForCancellationAndResubscribeOnGaps() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val updates = async { client.watch("connection.watch").take(4).toList() }
+        for (sub in 11..13) {
+          val call = wire.next("connection.watch")
+          val id = call.getValue("id")
+          check(call.getValue("params").jsonObject["credit"] == JsonPrimitive(0))
+          wire.receive(""""id":$id,"result":{"sub":$sub,"snapshot":$sub}""")
+          val credit = wire.next("$/credit")
+          check("id" !in credit)
+          check(credit.getValue("params") == Json.parseToJsonElement("""{"sub":$sub,"n":1}"""))
+          val event =
+            when (sub) {
+              11 -> """"seq":1,"resync":true"""
+              12 -> """"seq":2,"data":[0]"""
+              else -> """"seq":1,"data":[1],"dropped":2"""
+            }
+          wire.receive(""""method":"$/event","params":{"sub":$sub,$event}""")
+          check(wire.next("$/cancel").getValue("params").jsonObject["id"] == id)
+        }
+        val result = updates.await()
+        check(result.take(3) == (11..13).map { StreamUpdate.Snapshot(JsonPrimitive(it)) })
+        val batch = result.last() as StreamUpdate.Batch
+        check(batch.dropped == 2L && batch.data.single() == JsonPrimitive(1))
+      }
+    }
+  }
+}
