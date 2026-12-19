@@ -44,7 +44,7 @@ jobs:
       - name: Build and check packages
         if: steps.update.outputs.tag
         run: |
-          ./gradlew --non-interactive spotlessApply spotlessCheck lintDebug test :ui:home:testAndroidHostTest androidApp:assembleDebug androidApp:assembleDebugAndroidTest androidApp:assembleRelease
+          ./gradlew --non-interactive spotlessCheck lintDebug test :ui:home:testAndroidHostTest androidApp:assembleDebug androidApp:assembleDebugAndroidTest androidApp:assembleRelease
           python3 .github/check_concord_apks.py
           sudo chown "$USER" /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
