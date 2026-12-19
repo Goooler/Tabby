@@ -132,6 +132,11 @@ controller.
   `core.lastWarnings` results, including quarantined nodes. Use an MMDB-compatible GeoIP
   database and a DAT file for GeoSite.
 
+Network changes follow the best non-VPN Internet connection selected by Android.
+Coalesce callbacks for 200 ms. Only a change between two known physical networks
+should request a full Concord reset. Retry failed updates while the selection holds.
+Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers.
+
 ### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
