@@ -423,10 +423,67 @@ hop. The usage counters and expiry reached the database. Changing the node
 destination and its cache path moved the VPN, mixed port, system proxy and IPv6
 from B to A and back to B. The advertised proxy endpoint stayed fixed.
 
-All 19 core device tests passed. The download tests include header overrides,
+All 19 core device tests passed on the 4 KiB API 37 and 16 KiB API 36 guests.
+The download tests include header overrides,
 gzip, empty and truncated responses, HTTP errors and cancellation. A separate
 stalled-body test hit the 10-second socket timeout, preserved the prior file
 and omitted the subscription path and query from the reported error.
+
+On API 36, disconnecting the provider origin and upgrading in place to
+`9e3c524c` retained the cached exits, mixed port, system proxy, IPv6 and DNS.
+The [Ktor build](https://github.com/Goooler/Tabby/actions/runs/50457741885)
+also passed on GitHub, including the x86_64 VPN job. That run predates the
+blocked-status timing fix.
+
+For a portability check, copy `SubscriptionHttp.kt` unchanged into a temporary
+KMP project's `commonMain` with Kotlin 2.5.0 and the same Ktor 3.6.2 core, CIO
+and encoding dependencies. Common metadata, JVM and iOS ARM64 compilation
+passed. The Android URI and file adapter stayed outside this check. No iOS
+runtime test was performed.
+
+## Phase 6.5 — Repeated starts and sustained forwarding
+
+Each ARM64 Release test used a single background process for 100 start/stop
+cycles. On every start the private, public and mixed probes reached B. Every
+stop closed the listener and reduced the TUN descriptor count from three to
+zero. The counts include the test instrumentation.
+
+| Guest | File descriptors after stop | Sockets after stop | Threads at stops 10 and 100 | PSS at stops 10 and 100 (KiB) |
+| --- | --- | --- | --- | --- |
+| API 36, 16 KiB, before Ktor | 94–95 | 5 | 35 → 48 | 35,335 → 44,531 |
+| API 37, 4 KiB, Ktor | 102–104 | 4 | 35 → 45 | 31,733 → 35,254 |
+
+On the Ktor build, Binder threads rose from 7 to 16 and threads named
+`concord` from 3 to 4. The latter disappeared within 30 seconds after the last
+stop. Total threads fell to 34 at 75 seconds and stayed there at five minutes.
+
+The 16 KiB guest also ran for one hour in a fresh process. Sample every minute
+and transfer 64 MiB every two minutes, including both endpoints. All 31
+transfers and exit checks passed. Across 61 samples the process retained 99
+file descriptors, seven sockets and three TUN descriptors. PSS grew from
+28,061 KiB to 37,370 at minute 10 and 38,178 at minute 60. Threads ranged from
+22 to 25. Stop closed the listener and released all three TUN descriptors.
+This run started before the Ktor switch. Its ARM64 APK SHA-256 was
+`cf0431da27732c98c1d2f7d606fb10bb5fa44a69c0d1d921ddaeec0968b4941e`.
+
+### Release performance retest
+
+Repeat the local SOCKS5 test on the API 37 guest using the original mihomo
+baseline and the Ktor build with the blocked-status fix. The latter's ARM64
+APK SHA-256 was
+`df7f94373f03f4da7aee914035d073c3324b0ecee6f751af6129d80c496f34d2`.
+After a 64 MiB warmup, record idle PSS at seven seconds. Use the median of
+three 2 GiB trials for throughput, background CPU time and PSS one second
+into each transfer.
+
+| Release | Throughput (MiB/s) | CPU seconds per 2 GiB | Idle PSS (MiB) | Load PSS (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| mihomo | 552.2 | 1.78 | 53.74 | 54.42 |
+| Concord with Ktor | 631.4 | 1.40 | 33.20 | 35.37 |
+
+The 16 KiB guest was running on the same host. These measurements cover local
+VPN forwarding. They do not isolate the HTTP client or predict WAN throughput
+or battery use on physical devices.
 
 ## Before merging
 
