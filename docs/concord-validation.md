@@ -373,6 +373,8 @@ or stop cancels that wait. Ten consecutive API 37 integration runs checked
 the active transport immediately on the broadcast and got no direct response
 from the shell UID. This does not close the window before VPN registration.
 
+### Before separating the session from the VPN binding
+
 Run the probe from a separate UID every 45 ms after the previous response,
 then interrupt the background process during the 12-second trace.
 
@@ -396,8 +398,45 @@ in a new process. Home showed **Stopped**, the tile changed to **Tabby** and
 the direct canary was reachable. With the provider back online, explicit start
 restored **Running**, the **Remote** tile, B, IPv6 and both DNS probes.
 
-Keep unexpected process loss open. A service restart may reduce downtime but
-cannot block traffic while Android has no tunnel and lockdown is off.
+### Automatic recovery retest
+
+After the original crash, Android still listed `TunService` as started with
+`app=null` and no scheduled restart after 30 seconds. In the proxy-only
+control run Android scheduled `ClashService` for restart in one second.
+The VPN now uses a separate sticky foreground service in the same process.
+It binds the VPN interface for the lifetime of the run. No alarm, polling
+loop or UI process is needed to restart the session.
+
+On API 37, hold the first HTTP provider request and crash the worker during
+startup. The replacement requested the same provider, loaded the profile
+and restored B, IPv6, system proxy and DNS. Home showed **Running** with
+**Remote** active. The Release build also started from Android's always-on
+VPN entry point after a reboot with the app's boot receiver disabled.
+
+On API 36, an explicit stop during the pending restart left the listener
+closed. Another VPN taking ownership during the delay prevented Tabby from
+establishing a new tunnel. A takeover during forwarding also stopped Tabby.
+Reauthorization and three rapid stop/start pairs restored B. With malformed
+YAML, killing the worker restored the blocked VPN and closed listeners.
+
+The integration test checks a new process ID, a new VPN network and the proxy
+exit without a second start command. It passed on both ARM64 guests. Separate
+Release probes sampled the gap every 45 ms after the previous response.
+The following nine-second traces used ARM64 APK SHA-256
+`50803dfa694beb10ddbc72d7b45f75ea26ac73dc78dc1a0bf03031d0ba3fd8e1`.
+Times run from the first non-B request to the first request routed through B
+again, using the probe's socket start timestamps.
+
+| Guest and interruption | During recovery | Return to B |
+| --- | --- | ---: |
+| API 36, 16 KiB, SIGKILL, lockdown off | 5 DIRECT | 1.16 s |
+| API 37, 4 KiB, `am crash`, always-on and lockdown | 30 connection failures, zero DIRECT | 1.42 s |
+
+Both guests scheduled the sticky restart in one second. In a separate API 37
+run a second crash within a minute led Android to schedule a 30-minute delay.
+Tabby leaves retry timing to Android. A missing tunnel can permit direct
+connections during that gap. Use Android's **Always-on VPN** and **Block
+connections without VPN** when direct fallback is unacceptable.
 
 ## Phase 6.4 — Profile compatibility
 
@@ -489,8 +528,8 @@ or battery use on physical devices.
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before
   removing the workaround. Verify delayed service destruction on affected hardware.
-- Decide when to retry after [unexpected process loss](#phase-62--restart-and-process-loss).
-  Preserve explicit stops and revocation. Retest recovery during startup and forwarding.
+- Retest [automatic recovery](#automatic-recovery-retest) and Android lockdown
+  on physical devices with vendor background restrictions and repeated crashes.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
   flows and metered power measurements. Include a 16 KiB device and a sustained
   run to check background work and memory growth.

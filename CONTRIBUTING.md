@@ -169,6 +169,16 @@ main thread. Keep runtime cleanup asynchronous. A replacement can be requested
 during teardown but must wait for exclusive access to Concord. Scope revocation,
 status changes and foreground shutdown to the run that owns them.
 
+`VpnSessionService` owns the sticky foreground start and the notification.
+Bind `TunService` in the same process for the lifetime of that run. Android can
+unbind the VPN interface on process death without restarting that component.
+Keep the system VPN binder and the always-on start entry point in `TunService`.
+During sticky recovery, use the existing VPN grant. Never call
+`VpnService.prepare` to reclaim a different VPN. Clear the restart marker
+before cleanup on an explicit stop or revocation. The Auto Restart preference
+still controls boot and package replacement. Android schedules recovery of
+an active session and can defer repeated crashes.
+
 Network changes follow the best non-VPN Internet connection selected by Android.
 Coalesce callbacks for 200 ms. Only a change between two known physical networks
 should request a full Concord reset. Retry failed updates while the selection holds.
@@ -205,7 +215,10 @@ and run `python3 .github/test_concord_vpn.py emulator-5554` with its serial.
 The script grants VPN consent on this guest and removes both installs on exit.
 It probes from the shell UID. A loopback fixture distinguishes direct requests
 from requests routed through the SOCKS5 proxy and never forwards to the Internet.
-The test covers blocked startup, repair, invalid live reload and stop.
+The test covers blocked startup, repair, background process death, invalid live
+reload and stop. It terminates only the target app's worker and requires a new
+worker PID, a new Android VPN network and the same SOCKS5 exit without a start
+command.
 
 ## Build Commands
 

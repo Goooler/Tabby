@@ -1,9 +1,11 @@
 package com.github.kr328.clash.app
 
+import android.app.ActivityManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.glue.remote.Remote
@@ -92,7 +94,8 @@ class VpnIntegrationTest {
       command("START")
       withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
       val connectivity = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
-      val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+      val firstVpn = checkNotNull(connectivity.activeNetwork)
+      val caps = connectivity.getNetworkCapabilities(firstVpn)
       check(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
         "Blocked status published before VPN routing"
       }
@@ -100,6 +103,36 @@ class VpnIntegrationTest {
       config.writeText(valid)
       context.sendOverrideChanged()
       withTimeout(15000) { broadcasts.profileLoadedFlow.first { it } }
+      expectExit("PROXY")
+
+      // Kill only this app's worker. No new start command or IPC query should be
+      // needed for Android to recreate the session and install a fresh VPN.
+      val activity = checkNotNull(context.getSystemService(ActivityManager::class.java))
+      fun workerPid() =
+        activity.runningAppProcesses
+          .single {
+            it.uid == Process.myUid() && it.processName == context.packageName + ":background"
+          }
+          .pid
+      val oldPid = workerPid()
+      check(oldPid != Process.myPid())
+      Process.killProcess(oldPid)
+      withTimeout(30000) {
+        while (true) {
+          val network = connectivity.activeNetwork
+          if (
+            network != null &&
+              network != firstVpn &&
+              connectivity
+                .getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+          )
+            break
+          delay(100)
+        }
+        broadcasts.profileLoadedFlow.first { it }
+      }
+      check(workerPid() != oldPid)
       expectExit("PROXY")
       config.writeText(invalid)
       context.sendOverrideChanged()
