@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -69,6 +70,7 @@ import com.github.kr328.clash.home.profile
 import com.github.kr328.clash.home.profile_warnings
 import com.github.kr328.clash.home.quarantined_nodes
 import com.github.kr328.clash.home.vm.HomeViewModel
+import com.github.kr328.clash.service.R as ServiceR
 import com.github.kr328.clash.ui.component.Spacer
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineApps
@@ -101,6 +103,7 @@ internal fun HomeScreen(
   onOpenSettings: () -> Unit,
   onOpenHelp: () -> Unit,
 ) {
+  val trafficBlocked by viewModel.trafficBlocked.collectAsStateWithLifecycle()
   val clashRunning by viewModel.clashRunning.collectAsStateWithLifecycle()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -146,6 +149,7 @@ internal fun HomeScreen(
     modifier = modifier,
     snackbarHostState = snackbarHostState,
     clashRunning = clashRunning,
+    trafficBlocked = trafficBlocked,
     forwarded = uiState.forwarded,
     mode = uiState.mode,
     configuration = uiState.configuration,
@@ -167,6 +171,7 @@ private fun HomeContent(
   modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   clashRunning: Boolean,
+  trafficBlocked: Boolean = false,
   forwarded: String?,
   mode: String?,
   profileName: String?,
@@ -219,25 +224,28 @@ private fun HomeContent(
         icon =
           when {
             isTransitioning -> TabbyIcons.BaselineSync
+            trafficBlocked -> TabbyIcons.OutlineNotInterested
             clashRunning -> TabbyIcons.OutlineCheckCircle
             else -> TabbyIcons.OutlineNotInterested
           },
         text =
           when {
             isTransitioning -> stringResource(CommonRes.string.loading)
+            trafficBlocked -> androidStringResource(ServiceR.string.vpn_traffic_blocked)
             clashRunning -> stringResource(CommonRes.string.running)
             else -> stringResource(CommonRes.string.stopped)
           },
         subtext =
           when {
             isTransitioning -> null
+            trafficBlocked -> androidStringResource(ServiceR.string.vpn_profile_failed)
             clashRunning && forwarded != null ->
               stringResource(Res.string.format_traffic_forwarded, forwarded)
             else -> stringResource(CommonRes.string.tap_to_start)
           },
         backgroundColor =
           when {
-            isTransitioning -> stoppedColor
+            isTransitioning || trafficBlocked -> stoppedColor
             clashRunning -> MaterialTheme.colorScheme.primary
             else -> stoppedColor
           },
@@ -246,7 +254,7 @@ private fun HomeContent(
         enabled = !isTransitioning,
       )
 
-      AnimatedVisibility(visible = clashRunning) {
+      AnimatedVisibility(visible = clashRunning && !trafficBlocked) {
         HomeActionCard(
           modifier = Modifier.padding(vertical = cardMarginVertical),
           icon = TabbyIcons.BaselineApps,
@@ -263,8 +271,11 @@ private fun HomeContent(
         icon = TabbyIcons.BaselineViewList,
         text = stringResource(Res.string.profile),
         subtext =
-          if (profileName != null) stringResource(Res.string.format_profile_activated, profileName)
-          else stringResource(CommonRes.string.not_selected),
+          when {
+            profileName == null -> stringResource(CommonRes.string.not_selected)
+            trafficBlocked -> profileName
+            else -> stringResource(Res.string.format_profile_activated, profileName)
+          },
         backgroundColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         onClick = onOpenProfiles,

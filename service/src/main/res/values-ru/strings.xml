@@ -15,4 +15,6 @@
   <string name="running">Работает</string>
   <string name="update_failure">Не удалось обновить</string>
   <string name="update_successfully">Успешно обновлено</string>
+  <string name="vpn_profile_failed">Не удалось загрузить профиль. Выберите другой профиль.</string>
+  <string name="vpn_traffic_blocked">Трафик VPN заблокирован</string>
 </resources>

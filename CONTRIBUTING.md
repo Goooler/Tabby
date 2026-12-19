@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 3 covers Android proxy integration, TUN settings and profile compatibility.
+Phase 4 tracks [upgrade, VPN and performance validation](docs/concord-migration.md).
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
@@ -123,6 +123,11 @@ Concord uses the app's private `filesDir` as its home. Geo databases live at tha
 The staging directory and each imported profile keep their own `providers/` directory.
 Existing persistent overrides stay in `clash/override.json`. Session overrides take
 precedence and are cleared when the service exits.
+
+In VPN mode, establish the Android TUN before the first profile read. If loading
+fails, keep the descriptor and the profile and override receivers alive. Report
+the blocked state separately from service liveness so users can recover or stop.
+Only a successful commit starts the reader. Proxy-only startup errors stop the service.
 
 Tabby builds and validates the merged profile before switching. The embedded core can
 install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
