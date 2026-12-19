@@ -1,5 +1,5 @@
 plugins {
-  alias(libs.plugins.android.multiplatform)
+  id("tabby.android.multiplatform")
   alias(libs.plugins.kotlin.serialization)
 }
 
