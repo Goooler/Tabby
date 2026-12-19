@@ -43,7 +43,6 @@
   <string name="error">Error</string>
   <string name="export_to_clipboard">Export to Clipboard</string>
   <string name="external_controller">External Controller</string>
-  <string name="external_controller_tls">External Controller TLS</string>
   <string name="fakeip">Fake-IP to domain mapping</string>
   <string name="fakeip_filter">Fake-IP Filter</string>
   <string name="fakeip_filter_mode">Fake-IP Filter Mode</string>
@@ -54,7 +53,6 @@
   <string name="force_domain">Force Domain</string>
   <string name="force_enable">Force Enable</string>
   <string name="general">General</string>
-  <string name="geodata_mode">Geodata Mode</string>
   <string name="geofile_import_failed">Import failed</string>
   <string name="geofile_imported">%1$s imported</string>
   <string name="geofile_unknown_db_format">Unknown Database format</string>
@@ -101,7 +99,6 @@
   <string name="port_whitelist">Port Whitelist</string>
   <string name="prefer_h3">Prefer h3</string>
   <string name="press_to_import">Press to import...</string>
-  <string name="redirect_port">Redirect Port</string>
   <string name="reset_override_settings">Reset Override Settings</string>
   <string name="reset_override_settings_message">All override settings will be discarded</string>
   <string name="reverse">Reverse</string>
@@ -139,13 +136,9 @@
   <string name="strict">Strict</string>
   <string name="system_apps">System Apps</string>
   <string name="system_proxy">System Proxy</string>
-  <string name="system_proxy_summary">Attach http proxy to VpnService</string>
+  <string name="system_proxy_summary">Set an HTTP proxy for the VPN. Apps on this device can connect without a password.</string>
   <string name="tcp_concurrent">TCP Concurrent</string>
-  <string name="tproxy_port">TProxy Port</string>
-  <string name="tun_stack_gvisor">Gvisor Stack</string>
-  <string name="tun_stack_mixed">Mixed Stack</string>
-  <string name="tun_stack_mode">Stack Mode</string>
-  <string name="tun_stack_system">System Stack</string>
+  <string name="tun_congestion_controller">TUN congestion control</string>
   <string name="unified_delay">Unified Delay</string>
   <string name="update_time">Update Time</string>
   <string name="use_built_in">Use Built-in</string>

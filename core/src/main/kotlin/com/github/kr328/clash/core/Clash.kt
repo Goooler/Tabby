@@ -28,6 +28,7 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
 import java.io.FileNotFoundException
+import java.net.InetSocketAddress
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -57,11 +58,19 @@ object Clash {
     Session,
   }
 
+  enum class CongestionController {
+    CUBIC,
+    Reno,
+    BBR,
+  }
+
   data class Tun(
     val service: VpnService,
     val mtu: Int,
     val addresses: List<String>,
     val dns: List<String>,
+    val congestionController: CongestionController = CongestionController.CUBIC,
+    val systemProxy: InetSocketAddress? = null,
     val establish: () -> ParcelFileDescriptor?,
   )
 
@@ -217,7 +226,7 @@ object Clash {
     if (slot == OverrideSlot.Session) session = ConfigurationOverride() else overrideFile.delete()
   }
 
-  fun queryConfiguration(): UiConfiguration = UiConfiguration()
+  fun queryConfiguration(): UiConfiguration = blocking(UiConfiguration()) { it.configuration() }
 
   fun subscribeLogcat(): Flow<LogMessage> = flow {
     ConcordClient().use { client ->

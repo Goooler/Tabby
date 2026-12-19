@@ -43,7 +43,6 @@
   <string name="error">에러</string>
   <string name="export_to_clipboard">클립보드로 내보내기</string>
   <string name="external_controller">외부 컨트롤러</string>
-  <string name="external_controller_tls">외부 컨트롤러 TLS</string>
   <string name="fakeip">Fake-IP - 도메인 매핑</string>
   <string name="fakeip_filter">FakeIP 필터</string>
   <string name="fakeip_filter_mode">Fake-IP 필터 모드</string>
@@ -54,7 +53,6 @@
   <string name="force_domain">강제 도메인</string>
   <string name="force_enable">강제 활성화</string>
   <string name="general">일반</string>
-  <string name="geodata_mode">Geodata 모드</string>
   <string name="geofile_import_failed">Import failed</string>
   <string name="geofile_imported">%1$s imported</string>
   <string name="geofile_unknown_db_format">Unknown Database format</string>
@@ -101,7 +99,6 @@
   <string name="port_whitelist">포트 화이트리스트</string>
   <string name="prefer_h3">h3 선호</string>
   <string name="press_to_import">Press to import...</string>
-  <string name="redirect_port">Redirect 포트</string>
   <string name="reset_override_settings">재정의 초기화</string>
   <string name="reset_override_settings_message">모든 재정의 설정이 초기화됩니다.</string>
   <string name="reverse">반대</string>
@@ -139,13 +136,9 @@
   <string name="strict">구성 설정에 따름</string>
   <string name="system_apps">시스템 앱</string>
   <string name="system_proxy">시스템 프록시</string>
-  <string name="system_proxy_summary">Vpn 서비스에 HTTP 프록시 추가</string>
+  <string name="system_proxy_summary">VPN에 HTTP 프록시를 설정합니다. 이 기기의 앱은 비밀번호 없이 연결할 수 있습니다.</string>
   <string name="tcp_concurrent">TCP Concorrent</string>
-  <string name="tproxy_port">TProxy 포트</string>
-  <string name="tun_stack_gvisor">Gvisor 스택</string>
-  <string name="tun_stack_mixed">혼합 스택</string>
-  <string name="tun_stack_mode">스택 모드</string>
-  <string name="tun_stack_system">시스템 스택</string>
+  <string name="tun_congestion_controller">TUN 혼잡 제어</string>
   <string name="unified_delay">Unified Delay</string>
   <string name="update_time">업데이트 시각</string>
   <string name="use_built_in">기본값</string>

@@ -43,7 +43,6 @@
   <string name="error">錯誤</string>
   <string name="export_to_clipboard">導出至剪切板</string>
   <string name="external_controller">外部控制</string>
-  <string name="external_controller_tls">外部控制 TLS</string>
   <string name="fakeip">Fake-IP 至 域名映射</string>
   <string name="fakeip_filter">FakeIP 過濾器</string>
   <string name="fakeip_filter_mode">Fake-IP 過濾模式</string>
@@ -54,7 +53,6 @@
   <string name="force_domain">Force Domain</string>
   <string name="force_enable">強制啓用</string>
   <string name="general">常規</string>
-  <string name="geodata_mode">Geodata Mode</string>
   <string name="geofile_import_failed">Import failed</string>
   <string name="geofile_imported">%1$s imported</string>
   <string name="geofile_unknown_db_format">Unknown Database format</string>
@@ -101,7 +99,6 @@
   <string name="port_whitelist">Port Whitelist</string>
   <string name="prefer_h3">Prefer h3</string>
   <string name="press_to_import">Press to import...</string>
-  <string name="redirect_port">Redirect 端口</string>
   <string name="reset_override_settings">重置覆寫設置</string>
   <string name="reset_override_settings_message">所有的覆寫設置將會被擦除</string>
   <string name="reverse">反轉</string>
@@ -139,13 +136,9 @@
   <string name="strict">跟隨配置設定</string>
   <string name="system_apps">系統應用</string>
   <string name="system_proxy">系統代理</string>
-  <string name="system_proxy_summary">為 VpnService 附加 HTTP 代理</string>
+  <string name="system_proxy_summary">為 VPN 設定 HTTP 代理伺服器。本機應用程式毋須密碼即可連線。</string>
   <string name="tcp_concurrent">TCP Concurrent</string>
-  <string name="tproxy_port">TProxy 端口</string>
-  <string name="tun_stack_gvisor">Gvisor 棧</string>
-  <string name="tun_stack_mixed">混合棧</string>
-  <string name="tun_stack_mode">棧模式</string>
-  <string name="tun_stack_system">系统棧</string>
+  <string name="tun_congestion_controller">TUN 擠塞控制</string>
   <string name="unified_delay">Unified Delay</string>
   <string name="update_time">更新時間</string>
   <string name="use_built_in">使用內置</string>

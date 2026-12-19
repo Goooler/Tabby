@@ -14,8 +14,13 @@ forwarding until a valid profile loads.
 Existing age-encrypted profiles remain stored but cannot be activated or updated.
 Import an unencrypted copy to use one on this branch.
 
-Use `trunk` for daily use. Device routing tests are still pending. Age encryption, the
-Android system HTTP proxy and TUN stack selection are not available on this branch.
+On Android 10 and later the VPN can advertise a dedicated loopback HTTP proxy. This
+listener accepts local requests without credentials. The profile's other listeners
+keep their authentication settings. Network settings offer CUBIC, Reno and BBR for
+Concord's TUN stack. Check **Profile warnings** on the home screen for quarantined
+nodes and ignored settings.
+
+Use `trunk` for daily use while device routing tests are pending.
 
 ## Download from the stable branch
 

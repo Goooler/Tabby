@@ -1,6 +1,7 @@
 package com.github.kr328.clash.core.concord
 
 import android.net.VpnService
+import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
@@ -8,12 +9,18 @@ import android.system.StructPollfd
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.ConfigurationOverride
+import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.parcelize.parcelableCreator
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
@@ -62,6 +69,135 @@ class ConcordSmokeTest {
         client.withSocketPair(disconnect = true) {
           client.close()
           awaitCancellation()
+        }
+      }
+    }
+  }
+
+  @Test
+  fun systemProxyDoesNotBypassGlobalAuthentication() = runBlocking {
+    withTimeout(30000) {
+      val dir = context.filesDir.resolve("imported/proxy").apply { mkdirs() }
+      dir.resolve("config.yaml").writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,DIRECT"))
+      val loopback = InetAddress.getByName("127.0.0.1")
+      val host = InetAddress.getByName("127.45.67.89")
+      val service =
+        object : VpnService() {
+          init {
+            attachBaseContext(context)
+          }
+
+          override fun protect(socket: Int) = true
+        }
+      for (controller in Clash.CongestionController.entries) {
+        val proxy = ServerSocket(0, 1, host).use { InetSocketAddress(host, it.localPort) }
+        val port = ServerSocket(0, 1, loopback).use { it.localPort }
+        val (device, peer) = ParcelFileDescriptor.createSocketPair()
+        peer.use {
+          device.use {
+            val spec =
+              Clash.Tun(
+                service,
+                1500,
+                listOf("172.19.0.1/30"),
+                listOf("172.19.0.2"),
+                controller,
+                proxy,
+              ) {
+                device
+              }
+            ConcordClient().use { client ->
+              ConcordVpn(spec, client.init(context)).use { tun ->
+                val runtime = ConcordRuntime(client, tun)
+                runtime.run {
+                  suspend fun load() =
+                    runtime.load(
+                      dir,
+                      ConfigurationOverride(
+                        httpPort = port,
+                        authentication = listOf("test:password"),
+                      ),
+                      ConfigurationOverride(),
+                      emptyMap(),
+                    )
+                  ServerSocket(proxy.port, 1, host).use {
+                    val failed = runCatching { load() }.exceptionOrNull()
+                    check(failed?.message?.contains("System HTTP proxy failed") == true) {
+                      "Expected port conflict, got $failed"
+                    }
+                    check(runtime.activeProfile == null)
+                  }
+                  repeat(2) {
+                    load()
+                    ServerSocket(0, 4, loopback).use { origin ->
+                      origin.soTimeout = 3000
+                      val address = "127.0.0.1:${origin.localPort}"
+                      fun status(endpoint: InetSocketAddress) =
+                        Socket().use { socket ->
+                          socket.connect(endpoint, 3000)
+                          socket.soTimeout = 3000
+                          socket
+                            .getOutputStream()
+                            .write(
+                              "CONNECT $address HTTP/1.1\r\nHost: $address\r\n\r\n"
+                                .encodeToByteArray(),
+                            )
+                          socket.getInputStream().bufferedReader().readLine().split(" ")[1]
+                        }
+                      val global = status(InetSocketAddress(loopback, port))
+                      check(global == "407") { "Regular port returned $global" }
+                      val system = status(proxy)
+                      check(system == "200") { "System proxy returned $system" }
+                      origin.accept().close()
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        ServerSocket(proxy.port, 1, host).close()
+      }
+    }
+  }
+
+  @Test
+  fun quarantinedNodeAndIgnoredOptionsAreReported() = runBlocking {
+    withTimeout(15000) {
+      val dir = context.filesDir.resolve("imported/warnings").apply { mkdirs() }
+      val file = dir.resolve("config.yaml")
+      file.writeText(
+        TEST_PROFILE.replace("proxies:\n", "proxies:\n  - {name: Unsupported, type: easytier}\n") +
+          "external-ui: ignored\nexternal-controller-tls: 127.0.0.1:8888\ngeodata-mode: true\n",
+      )
+      ConcordClient().use { client ->
+        client.init(context)
+        val runtime = ConcordRuntime(client, null)
+        runtime.run {
+          val empty = ConfigurationOverride()
+          runtime.load(dir, empty, empty, emptyMap())
+          val state = runtime.configuration()
+          check(state.warnings.any { it.quarantined && it.subject?.name == "Unsupported" }) {
+            state
+          }
+          check(
+            state.ignoredSettings.containsAll(
+              listOf("external-ui", "external-controller-tls", "geodata-mode"),
+            ),
+          ) {
+            state
+          }
+          val parcel = Parcel.obtain()
+          try {
+            state.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            check(parcelableCreator<UiConfiguration>().createFromParcel(parcel) == state)
+          } finally {
+            parcel.recycle()
+          }
+          file.writeText(TEST_PROFILE)
+          runtime.load(dir, empty, empty, emptyMap())
+          check(!runtime.configuration().hasWarnings) { runtime.configuration() }
         }
       }
     }

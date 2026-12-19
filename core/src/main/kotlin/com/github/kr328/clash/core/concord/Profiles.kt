@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import java.io.File
+import java.net.InetSocketAddress
 import java.security.MessageDigest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -133,13 +134,17 @@ internal data class Overlay(
   val config: JsonObject,
   val host: JsonObject,
   val providers: List<ProviderFile>,
+  val ignored: List<String>,
 )
+
+internal const val SYSTEM_PROXY_NAME = "tabby-system-http"
 
 internal fun androidOverlay(
   dir: File,
   base: JsonObject,
   persistent: ConfigurationOverride,
   session: ConfigurationOverride,
+  systemProxy: InetSocketAddress? = null,
 ): Overlay {
   val overrides =
     Json.encodeToJsonElement(ConfigurationOverride.serializer(), persistent)
@@ -147,6 +152,26 @@ internal fun androidOverlay(
       .merge(Json.encodeToJsonElement(ConfigurationOverride.serializer(), session).jsonObject)
   val config = base.merge(overrides)
   val files = mutableListOf<ProviderFile>()
+  // These keys never reach the core, so core.lastWarnings cannot report them.
+  val listeners = mutableListOf<JsonObject>()
+  val ignored = buildList {
+    config.array("listeners").forEachIndexed { index, entry ->
+      val listener = entry.jsonObject
+      when (listener.text("type")?.lowercase()) {
+        "redir",
+        "tun",
+        "tproxy" -> add("listeners[$index].type")
+        else -> listeners += listener
+      }
+    }
+    for (key in
+      listOf("external-controller-tls", "external-ui", "external-ui-url", "external-ui-name")) {
+      if (!base.text(key).isNullOrBlank()) add(key)
+    }
+    if (base.flag("geodata-mode")) add("geodata-mode")
+    if (!base.obj("tun").text("stack").isNullOrBlank()) add("tun.stack")
+    for (key in listOf("redir-port", "tproxy-port")) if (base.number(key) != 0L) add(key)
+  }
   val overlay = buildJsonObject {
     // Concord supplies the heavy sections directly from the source document.
     val excluded =
@@ -160,6 +185,8 @@ internal fun androidOverlay(
         "external-controller-tls",
         "external-controller-cors",
         "external-ui",
+        "external-ui-name",
+        "external-ui-url",
         "secret",
         "clash-for-android",
         "proxy-providers",
@@ -185,8 +212,7 @@ internal fun androidOverlay(
     put("dns", dns(config))
     put(
       "tun",
-      config
-        .obj("tun")
+      JsonObject(config.obj("tun") - "stack")
         .merge(
           buildJsonObject {
             put("enable", false)
@@ -195,14 +221,21 @@ internal fun androidOverlay(
           },
         ),
     )
-    put(
-      "listeners",
-      JsonArray(
-        config.array("listeners").filterNot {
-          it.jsonObject.text("type")?.lowercase() in setOf("redir", "tun", "tproxy")
-        },
-      ),
-    )
+    if (systemProxy != null) {
+      require(systemProxy.address?.isLoopbackAddress == true && systemProxy.port > 0)
+      require(listeners.none { it.jsonObject.text("name") == SYSTEM_PROXY_NAME }) {
+        "Reserved listener name: $SYSTEM_PROXY_NAME"
+      }
+      listeners += buildJsonObject {
+        put("name", SYSTEM_PROXY_NAME)
+        put("type", "http")
+        put("listen", systemProxy.address.hostAddress)
+        put("port", systemProxy.port)
+        // Android cannot supply proxy credentials. Only this loopback listener is open.
+        put("users", JsonArray(emptyList()))
+      }
+    }
+    put("listeners", JsonArray(listeners))
     for ((key, kind) in mapOf("proxy-providers" to "proxies", "rule-providers" to "rules")) {
       if (config.obj(key).isNotEmpty()) put(key, providerFiles(dir, kind, config.obj(key), files))
     }
@@ -216,7 +249,7 @@ internal fun androidOverlay(
       cors["allow-private-network"]?.let { put("allowPrivateNetwork", it) }
     }
   }
-  return Overlay(overlay, host, files)
+  return Overlay(overlay, host, files, ignored)
 }
 
 internal fun profileRef(file: File) = buildJsonObject { put("path", file.absolutePath) }
@@ -227,7 +260,8 @@ internal suspend fun ConcordClient.prepareProfile(
   session: ConfigurationOverride,
   selections: Map<String, String>,
   subscription: Subscription? = null,
-  apply: suspend (JsonObject) -> Unit = {},
+  systemProxy: InetSocketAddress? = null,
+  apply: suspend (JsonObject, List<String>) -> Unit = { _, _ -> },
 ) {
   // Validate and apply a single immutable input even if the subscription changes concurrently.
   val source = File.createTempFile("profile-", ".yaml")
@@ -240,7 +274,7 @@ internal suspend fun ConcordClient.prepareProfile(
     require(inspect.number("proxies") > 0 || base.obj("proxy-providers").isNotEmpty()) {
       "Profile does not contain proxies or proxy-providers"
     }
-    val overlay = androidOverlay(dir, base, persistent, session)
+    val overlay = androidOverlay(dir, base, persistent, session, systemProxy)
     subscription?.providers(overlay.providers)
     val params = buildJsonObject {
       put("profile", ref)
@@ -268,6 +302,7 @@ internal suspend fun ConcordClient.prepareProfile(
         put("host", overlay.host)
         put("selection", JsonObject(selections.mapValues { JsonPrimitive(it.value) }))
       },
+      overlay.ignored,
     )
   } finally {
     source.delete()

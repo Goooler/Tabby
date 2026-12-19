@@ -23,7 +23,6 @@ internal class MetaFeatureSettingsViewModel(
   private val application: Application,
   private val scope: CoroutineScope,
 ) : ViewModel(), MetaFeatureSettingsActions {
-  private val validDatabaseExtensions = listOf(".metadb", ".db", ".dat", ".mmdb")
   @Volatile private var skipPersist = false
 
   val configuration: StateFlow<ConfigurationOverride>
@@ -71,19 +70,12 @@ internal class MetaFeatureSettingsViewModel(
           val displayName = if (columnIndex != -1) it.getString(columnIndex) else ""
           val ext = "." + displayName.substringAfterLast(".").lowercase()
 
-          if (!validDatabaseExtensions.contains(ext)) {
+          val validDatabaseExtensions = importType.extensions
+          if (ext !in validDatabaseExtensions) {
             return@use ImportResult.UnsupportedFormat(validDatabaseExtensions.joinToString("/"))
           }
 
-          val outputFileName =
-            when (importType) {
-              GeoIp -> "geoip$ext"
-              GeoSite -> "geosite$ext"
-              Country -> "country$ext"
-              ASN -> "ASN$ext"
-            }
-
-          val outputFile = application.clashDir.resolve(outputFileName)
+          val outputFile = application.clashDir.resolve(importType.filename)
           outputFile.parentFile?.mkdirs()
           val inputStream = resolver.openInputStream(uri) ?: return@use ImportResult.Failed
           inputStream.use { ins -> outputFile.outputStream().use { outs -> ins.copyTo(outs) } }
@@ -98,10 +90,6 @@ internal class MetaFeatureSettingsViewModel(
 
   override fun updateUnifiedDelay(value: Boolean?) = configuration.update {
     it.copy(unifiedDelay = value)
-  }
-
-  override fun updateGeodataMode(value: Boolean?) = configuration.update {
-    it.copy(geodataMode = value)
   }
 
   override fun updateTcpConcurrent(value: Boolean?) = configuration.update {
@@ -202,11 +190,11 @@ internal class MetaFeatureSettingsViewModel(
     it.copy(sniffer = it.sniffer.copy(skipDstAddress = value))
   }
 
-  enum class ImportType {
-    GeoIp,
-    GeoSite,
-    Country,
-    ASN,
+  enum class ImportType(val filename: String, val extensions: List<String>) {
+    GeoIp("geoip.metadb", listOf(".metadb", ".db", ".mmdb")),
+    GeoSite("geosite.dat", listOf(".dat")),
+    Country("Country.mmdb", listOf(".mmdb")),
+    ASN("ASN.mmdb", listOf(".mmdb")),
   }
 
   sealed interface ImportResult {

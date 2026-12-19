@@ -6,7 +6,7 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 2 connects profile management and both Android services to the embedded core.
+Phase 3 covers Android proxy integration, TUN settings and profile compatibility.
 Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
@@ -111,6 +111,22 @@ before committing. It holds the Android VPN descriptor across reloads. On shutdo
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
 controller.
 
+### Compatibility
+
+- Age support is retired on this branch. Keep the Room v2 columns and migration so existing
+  installations retain their data. The UI receives only the encrypted flag. Encrypted profiles
+  cannot be selected or refreshed. Users can import an unencrypted copy.
+- On API 29 and newer, the system proxy option adds a separate HTTP listener on a random
+  loopback address and dynamic port for the VPN session. Android supplies no credentials,
+  so only this listener uses `users: []`. Local apps can use it without authentication.
+  Never add a global authentication exemption. The endpoint stays fixed through reloads.
+- Concord has one TUN stack. The new congestion controller preference defaults to CUBIC
+  and also supports Reno and BBR. Old stack names are ignored.
+- Tabby filters unsupported controller TLS, external UI, geodata mode, TUN stack and
+  transparent proxy settings. The home screen combines ignored options with structured
+  `core.lastWarnings` results, including quarantined nodes. Use an MMDB-compatible GeoIP
+  database and a DAT file for GeoSite.
+
 ### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
@@ -119,6 +135,7 @@ disconnects, credit, resubscription and profile overlays. Run
 to exercise JNI against the pinned release. The tests use local fixtures for subscriptions,
 provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
 TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
+Run `./gradlew --non-interactive :ui:home:testAndroidHostTest` for the dashboard state tests.
 
 ## Build Commands
 
@@ -207,17 +224,20 @@ When adding or modifying string/text resources, please ensure that:
 
 ## CI / Automated Checks
 
-GitHub Actions runs on every push to `trunk` and on every pull request:
+GitHub Actions runs on pushes to `trunk` and `concord` and on every pull request.
 
 | Job            | Gradle task                  | Description                              |
 |----------------|------------------------------|------------------------------------------|
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
-| `unit-test`    | `test`                       | Run configured tests                     |
-| `build`        | `androidApp:assembleRelease` | Package release APKs with Concord        |
+| `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
+| `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord on an x86_64 emulator |
+| `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |
 
-A nightly pre-release is published automatically on pushes to `trunk`.
+Both workflows run `python3 .github/check_concord_apks.py` after packaging to check
+signatures, 16 KB zip alignment, ABI splits and pinned native libraries.
+Only pushes to `trunk` publish the nightly pre-release.
 
 ## Pull Request Guidelines
 

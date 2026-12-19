@@ -6,6 +6,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
+import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.clash.glue.remote.Broadcasts
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -97,6 +98,16 @@ class HomeViewModelTest : KoinComponent {
   }
 
   @Test
+  fun profileWarningsFollowLoadedProfile() = runTest {
+    dependencies.clashRunning.value = true
+    dependencies.configuration = UiConfiguration(ignoredSettings = listOf("external-ui"))
+    dependencies.profileLoaded.value = true
+    assertThat(viewModel.uiState.value.configuration.hasWarnings).isEqualTo(true)
+    dependencies.profileLoaded.value = false
+    assertThat(viewModel.uiState.value.configuration.hasWarnings).isEqualTo(false)
+  }
+
+  @Test
   fun toggleStatus_whenToggled_thenTransitionStateIsCorrect() = runTest {
     // Initial state: not running, not transitioning
     assertThat(viewModel.clashRunning.value).isEqualTo(false)
@@ -174,11 +185,15 @@ class HomeViewModelTest : KoinComponent {
       return mode
     }
 
+    var configuration = UiConfiguration()
+
+    override suspend fun queryConfiguration() = configuration
+
     override suspend fun queryHasProviders(): Boolean = true
 
     override suspend fun queryTrafficTotal(): Traffic = Traffic(0)
 
-    override fun modeText(mode: TunnelState.Mode): String {
+    override suspend fun modeText(mode: TunnelState.Mode): String {
       return when (mode) {
         TunnelState.Mode.Direct -> "Direct Mode"
         TunnelState.Mode.Global -> "Global Mode"
@@ -186,7 +201,7 @@ class HomeViewModelTest : KoinComponent {
       }
     }
 
-    override fun unableToStartVpnText(): String = "Unable to start VPN"
+    override suspend fun unableToStartVpnText(): String = "Unable to start VPN"
 
     override fun startClashService(): Intent? = null
 

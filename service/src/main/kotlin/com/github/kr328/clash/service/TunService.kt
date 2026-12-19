@@ -2,6 +2,7 @@ package com.github.kr328.clash.service
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
 import co.touchlab.kermit.Logger
@@ -14,6 +15,10 @@ import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
 import com.github.kr328.clash.service.util.cancelAndJoinBlocking
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -140,7 +145,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
           setMetered(false)
         }
 
-        // A dedicated authenticated HTTP listener is tracked separately in #488.
         if (store.allowBypass) {
           allowBypass()
         }
@@ -154,7 +158,27 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
       add(if (store.dnsHijacking) NET_ANY else TUN_DNS)
       if (store.allowIpv6) add(if (store.dnsHijacking) NET_ANY6 else TUN_DNS6)
     }
-    return Clash.Tun(self, TUN_MTU, addresses, dns, builder::establish)
+    val systemProxy =
+      if (Build.VERSION.SDK_INT >= 29 && store.systemProxy) {
+        val random = SecureRandom()
+        val host = "127." + List(3) { 1 + random.nextInt(199) }.joinToString(".")
+        val address = InetAddress.getByName(host)
+        val port = ServerSocket(0, 1, address).use { it.localPort }
+        val exclusions =
+          HTTP_PROXY_BLACK_LIST +
+            if (store.bypassPrivateNetwork) HTTP_PROXY_LOCAL_LIST else emptyList()
+        builder.setHttpProxy(ProxyInfo.buildDirectProxy(host, port, exclusions))
+        InetSocketAddress(address, port)
+      } else null
+    return Clash.Tun(
+      self,
+      TUN_MTU,
+      addresses,
+      dns,
+      store.congestionController,
+      systemProxy,
+      builder::establish,
+    )
   }
 
   companion object {
@@ -261,5 +285,22 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
           "fec0::/10",
         )
         .map(IPNet::parse)
+    private val HTTP_PROXY_LOCAL_LIST: List<String> =
+      listOf(
+        "localhost",
+        "*.local",
+        "127.*",
+        "10.*",
+        "172.16.*",
+        "172.17.*",
+        "172.18.*",
+        "172.19.*",
+        "172.2*",
+        "172.30.*",
+        "172.31.*",
+        "192.168.*",
+      )
+    private val HTTP_PROXY_BLACK_LIST: List<String> =
+      listOf("*zhihu.com", "*zhimg.com", "*jd.com", "100ime-iat-api.xfyun.cn", "*360buyimg.com")
   }
 }

@@ -38,7 +38,6 @@ import com.github.kr328.clash.settings.find_process_mode
 import com.github.kr328.clash.settings.force_dns_mapping
 import com.github.kr328.clash.settings.force_domain
 import com.github.kr328.clash.settings.general
-import com.github.kr328.clash.settings.geodata_mode
 import com.github.kr328.clash.settings.geofile_import_failed
 import com.github.kr328.clash.settings.geofile_imported
 import com.github.kr328.clash.settings.geofile_unknown_db_format
@@ -290,15 +289,6 @@ private fun LazyListScope.metaBasicPreferenceItems(
     valueToText = { AnnotatedString(stringResource(it.textRes)) },
   )
   listPreference(
-    key = "geodataMode",
-    value = configuration.geodataMode,
-    onValueChange = actions::updateGeodataMode,
-    values = booleanOptions,
-    title = { Text(stringResource(Res.string.geodata_mode)) },
-    summary = { Text(stringResource(configuration.geodataMode.textRes)) },
-    valueToText = { AnnotatedString(stringResource(it.textRes)) },
-  )
-  listPreference(
     key = "tcpConcurrent",
     value = configuration.tcpConcurrent,
     onValueChange = actions::updateTcpConcurrent,
@@ -540,8 +530,6 @@ private val ConfigurationOverride.FindProcessMode?.textRes: StringResource
 
 interface MetaFeatureSettingsActions {
   fun updateUnifiedDelay(value: Boolean?) = Unit
-
-  fun updateGeodataMode(value: Boolean?) = Unit
 
   fun updateTcpConcurrent(value: Boolean?) = Unit
 

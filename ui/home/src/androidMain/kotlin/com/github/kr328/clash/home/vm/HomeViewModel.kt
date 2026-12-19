@@ -12,6 +12,7 @@ import com.github.kr328.clash.common.rule_mode
 import com.github.kr328.clash.common.unable_to_start_vpn
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
+import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.clash.core.util.trafficTotal
 import com.github.kr328.clash.glue.remote.Broadcasts
 import com.github.kr328.clash.glue.remote.Remote
@@ -84,6 +85,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   }
 
   fun resume() {
+    if (clashRunning.value && dependencies.profileLoaded.value) fetch()
     startTrafficPolling()
   }
 
@@ -123,6 +125,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
           it.copy(
             mode = null,
             hasProviders = false,
+            configuration = UiConfiguration(),
             profileName = profileName,
           )
         }
@@ -131,12 +134,14 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
 
       val mode = dependencies.modeText(dependencies.queryMode())
       val hasProviders = dependencies.queryHasProviders()
+      val configuration = dependencies.queryConfiguration()
 
       if (!clashRunning.value || !dependencies.profileLoaded.value) {
         uiState.update {
           it.copy(
             mode = null,
             hasProviders = false,
+            configuration = UiConfiguration(),
             profileName = profileName,
           )
         }
@@ -147,6 +152,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
         it.copy(
           mode = mode,
           hasProviders = hasProviders,
+          configuration = configuration,
           profileName = profileName,
         )
       }
@@ -158,6 +164,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
       it.copy(
         mode = null,
         hasProviders = false,
+        configuration = UiConfiguration(),
       )
     }
   }
@@ -216,6 +223,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     val mode: String? = null,
     val profileName: String? = null,
     val hasProviders: Boolean = false,
+    val configuration: UiConfiguration = UiConfiguration(),
     val isTransitioning: Boolean = false,
   )
 
@@ -239,6 +247,8 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     suspend fun hasImportedActiveProfile(): Boolean
 
     suspend fun queryMode(): TunnelState.Mode
+
+    suspend fun queryConfiguration(): UiConfiguration
 
     suspend fun queryHasProviders(): Boolean
 
@@ -267,6 +277,8 @@ internal class AndroidDependencies(private val application: Application) :
   }
 
   override suspend fun queryMode(): TunnelState.Mode = withClash { queryTunnelState().mode }
+
+  override suspend fun queryConfiguration() = withClash { queryConfiguration() }
 
   override suspend fun queryHasProviders(): Boolean = withClash { queryProviders().isNotEmpty() }
 
