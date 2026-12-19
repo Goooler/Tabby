@@ -94,23 +94,21 @@ abstract class PrepareConcord : DefaultTask() {
     for (archive in artifacts) {
       // Gradle can append the Ivy revision to the downloaded asset name.
       val asset = archive.nameWithoutExtension.removeSuffix("-${releaseTag.get()}")
-      // Renovate updates the versioned ABI entries. Header and schema pins require review.
-      val checksumKey =
-        if (archive.extension == "zip") "${releaseTag.get()}/$asset.zip"
-        else "$asset.${archive.extension}"
-      check(archive.inputStream().use { sha256(it) } == hashes.getValue(checksumKey)) {
-        "Invalid SHA-256 for ${archive.name}"
-      }
-      when (archive.extension) {
-        "h" -> {
-          archive.copyTo(output.resolve("include/concord.h"))
-          continue
+      if (archive.extension != "zip") {
+        val name = "$asset.${archive.extension}"
+        val dir =
+          when (name) {
+            "concord.h" -> "include"
+            "api.json" -> "schema"
+            else -> error("Unexpected Concord artifact: $name")
+          }
+        check(archive.inputStream().use { sha256(it) } == hashes.getValue(name)) {
+          "Invalid SHA-256 for $name"
         }
-        "json" -> {
-          archive.copyTo(output.resolve("schema/api.json"))
-          continue
-        }
+        archive.copyTo(output.resolve("$dir/$name"))
+        continue
       }
+
       val abi = asset.removePrefix("concord-android-")
       val target =
         when (abi) {

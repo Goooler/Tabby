@@ -88,30 +88,28 @@ androidApp → ui/*
 
 Gradle caches two ABI archives, `concord.h` and `api.json` from
 [Goooler/concord](https://github.com/Goooler/concord/releases) as Ivy dependencies.
-`:core:prepareConcord` checks every artifact against `core/concord/SHA256SUMS` and verifies
-both libraries against each ABI's `dist.json`. CMake links `libconcord_jni.so` to the verified
-`libconcord.so`. Only the instrumentation APK includes the RPC schema. No local Go or Rust
-toolchain is required.
+`:core:prepareConcord` checks the SHA-256 of `concord.h` and `api.json` against
+`core/concord/SHA256SUMS`. For each ABI it checks the target and verifies
+`libconcord.so` and `libconcord_tsnet.so` against the SHA-256 values in the
+archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
+`libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
+the RPC schema. No local Go or Rust toolchain is required.
 
 Once the [Renovate configuration](.github/renovate.json5) reaches `trunk`, Renovate
-tracks stable `android-v` releases. It groups the catalog version and both ABI
-checksums in one draft PR with automatic merging disabled. The
-[GitHub release attachments datasource](https://docs.renovatebot.com/modules/datasource/github-release-attachments/)
-uses each current digest to find the matching ZIP in the release's `SHA256SUMS`.
+tracks stable `android-v` releases and updates only `concord` in
+`gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
+disabled. For a manual upgrade, change the same catalog entry.
 
-Compare the proposed hashes with GitHub's [release asset digests](https://docs.github.com/en/rest/releases/assets).
-Substitute the proposed tag in this example.
+If the C header or RPC schema changes, `:core:prepareConcord` fails. Review the
+interface changes and adapt the bindings before updating the affected hashes in
+`core/concord/SHA256SUMS`. To obtain the new hashes, substitute the proposed tag
+in this command.
 
 ```bash
-gh release view android-v0.1.0+3 -R Goooler/concord --json assets --jq '.assets[] | [.name, .digest] | @tsv'
+gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
+  --jq '.assets[] | select(.name == "concord.h" or .name == "api.json")
+        | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
-
-For a manual upgrade, set `concord` in `gradle/libs.versions.toml` and copy the
-two ZIP digests without `sha256:` into `core/concord/SHA256SUMS`. Prefix each ZIP
-filename with `<release-tag>/` to match the catalog. Gradle checks the committed
-values so a replacement asset under the same tag fails verification. Keep the
-`concord.h` and `api.json` hashes pinned until you have reviewed any C and RPC
-changes and adapted the bindings.
 
 Check the Build results for both ABI splits and the universal APK. Verify the
 packaged libraries against the manifests and run `zipalign -c -P 16 4 <apk>`
@@ -326,7 +324,7 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 
 Only Build runs the emulator tests. Build and the tag-triggered Release workflow
 run `python3 .github/check_concord_apks.py` after packaging to check
-signatures, 16 KB zip alignment, ABI splits and pinned native libraries.
+signatures, 16 KB zip alignment, ABI splits and packaged native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
 
 ## Pull Request Guidelines

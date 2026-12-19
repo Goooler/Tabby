@@ -40,9 +40,10 @@ Review `a1119942` and the [Gradle artifact checks](../core/build.gradle.kts).
 - [x] Build from stable upstream tags with the [fork workflow](https://github.com/Goooler/concord/blob/trunk/.github/workflows/android-release.yaml).
   Prefix the upstream tag with `android-`, cache build inputs and skip complete
   releases. The release notes identify the upstream revision. The fork's tag
-  identifies the packaging workflow. Pin the two ABI archives, `concord.h` and
-  `api.json` together in the [catalog](../gradle/libs.versions.toml) and
-  [checksums](../core/concord/SHA256SUMS). The pinned tag is `android-v0.1.0+3`.
+  identifies the packaging workflow. The [catalog](../gradle/libs.versions.toml)
+  selects `android-v0.1.0+3` for both ABI archives, `concord.h` and `api.json`.
+  Pin the [interface hashes](../core/concord/SHA256SUMS) and verify the two
+  shared libraries in each archive against its `dist.json`.
 - [x] Build for API 28 and newer with NDK 29. Check ELF alignment and APK
   alignment independently. Both `arm64-v8a` and `x86_64` package
   `libconcord.so`, `libconcord_tsnet.so` and `libconcord_jni.so`.
@@ -173,7 +174,7 @@ review. The following results come from Tabby.
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
 | 6.5 Sustained operation | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. Only the pre-Ktor build completed the one-hour run. | [Later runs](#interrupted-release-runs) stopped during review. Repeat the full workload on the reviewed Release after sign-off. |
 | 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | Run the [integration test](../.github/test_concord_vpn.py) on an empty emulator. The [x86_64 CI run](https://github.com/Goooler/Tabby/actions/runs/50457741885) predates the recovery checks. The expanded test passed locally on both ARM64 guests. |
-| 6.7 Core updates | [Renovate](../.github/renovate.json5) groups the catalog version and both ABI hashes in one draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned header and schema and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle rejected mismatched ABI, header and schema hashes and an incorrect tag prefix. Confirm the first live update after the configuration reaches `trunk`. |
+| 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. Confirm the first live update after the configuration reaches `trunk`. |
 
 ### What automatic recovery protects
 
@@ -357,9 +358,9 @@ test build and address different failure paths.
    run `git merge-base --is-ancestor <fix> <upstream-revision>` for each row.
    For backports with different hashes, inspect the patch and link it.
 2. Follow the [upgrade procedure](../CONTRIBUTING.md#concord-android-artifacts).
-   Confirm that Renovate groups the release tag and both ABI checksums in
-   one draft PR. Review any header or schema changes before updating those
-   pins. Check the Build results, including the VPN integration test.
+   Confirm that the Renovate draft PR changes only the catalog version.
+   Review any header or schema changes before updating the interface hashes.
+   Check the Build results, including the VPN integration test.
 3. Record the source revision, Android tag, Tabby build and test evidence in
    [validation results](#validation-results). Move a row out of this list
    once verified. Keep failed checks and any required workaround visible.
