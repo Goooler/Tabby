@@ -4,7 +4,7 @@
 
 **Review status as of 2026-12-19 — keep `trunk` on mihomo.** The `concord`
 branch implements the 15 original migration goals. The remaining
-[merge checks](#merge-checks) cover real subscriptions and physical devices.
+[merge checks](#merge-checks) cover additional subscriptions and physical devices.
 Track upstream fixes separately from release readiness.
 
 Use [Phases 0–3](#phase-0--build-and-packaging) to review the replacement,
@@ -169,7 +169,7 @@ review. The following results come from Tabby.
 | 6.1 Offline upgrade | `0c927334` respects explicit provider paths. For implicit paths prefer the Concord cache, then reuse the legacy mihomo filename within the same profile and provider kind. | [With the origin disconnected](#phase-61--offline-upgrade-with-implicit-cache-paths), both proxy and rule cache hashes and the saved exit matched. |
 | 6.2 Recovery | `79ec8d1f` and `27f7485a` reproduced process loss. `ff6ed2bc` separates the sticky [VPN session](../service/src/main/kotlin/com/github/kr328/clash/service/VpnSessionService.kt) from the system VPN binding in the same process. | [Release tests](#automatic-recovery-retest) covered provider startup, forwarding, boot, explicit stop, revocation, takeover and invalid profiles. |
 | 6.3 Page size | `48400c00` exercised a 16 KiB ARM64 guest. Both page sizes were retested after the Ktor change. | All 19 core tests passed on API 36 with 16 KiB pages and API 37 with 4 KiB pages. [Release probes](#phase-63--16-kib-runtime) covered DNS, IPv6, rules, system proxy and repair. |
-| 6.4 Profile matrix | `aebfde24` covers Shadowsocks, Trojan, VMess, VLESS, Hysteria2 and TUIC, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [Profile commits and local rule checks](#phase-64--profile-compatibility) passed. Remote protocol handshakes remain open. |
+| 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
 | 6.5 Sustained operation | `2a19ba23` records 100 cycles per guest and one hour of intermittent transfers on the pre-Ktor 16 KiB build. | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. All 31 transfers of 64 MiB passed. |
 | 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | Run the [integration test](../.github/test_concord_vpn.py) on an empty emulator. The [x86_64 CI run](https://github.com/Goooler/Tabby/actions/runs/50457741885) predates the recovery checks. The expanded test passed locally on both ARM64 guests. |
 | 6.7 Core updates | `cda59a47` adds a [release checker](../.github/update_concord.py) and [draft PR workflow](../.github/workflows/concord.yml). Verify checksums, stop on C header or schema changes and skip unchanged versions. | Offline tests covered unchanged, simulated and incompatible releases. Scheduled execution and draft creation with a new compatible release remain to be observed. |
@@ -193,9 +193,12 @@ Keep the migration branch separate until the remaining checks have evidence
 or an explicit release decision. Update the [validation results](#validation-results)
 when the core or the forwarding path changes.
 
-- [ ] Compare representative existing subscriptions on both builds. Check usable
-  nodes, remote handshakes, actual exits, provider updates, implicit cache paths,
-  routing and the system proxy with authentication on the mixed port. Include older database upgrades.
+- [x] Compare one [existing subscription](#existing-subscription-and-live-exits)
+  across an offline upgrade and refresh. Check live AnyTLS and VLESS exits
+  and the advertised system proxy.
+- [ ] Verify a working remote VMess exit. Test additional subscriptions with
+  external proxy and rule providers, implicit cache paths and authenticated
+  mixed ports. Include older database upgrades.
 - [ ] Repeat Wi-Fi and cellular handovers with long-lived WAN traffic on physical
   devices. Cover loss, reconnection, repeated crashes, lockdown and vendor
   background restrictions. Include a physical 16 KiB device.
@@ -661,11 +664,12 @@ connections without VPN** when direct fallback is unacceptable.
 
 ### Phase 6.4 — Profile compatibility
 
-All 17 JNI tests passed on the 4 KiB API 37 and 16 KiB API 36 ARM64 guests.
-The matrix commits Shadowsocks, Trojan, VMess, VLESS, Hysteria2 and TUIC nodes
-in select, fallback, URL test and load balance groups with Fake-IP DNS.
+The initial 17 JNI tests passed on the 4 KiB API 37 and 16 KiB API 36 ARM64 guests.
+The expanded matrix commits AnyTLS, Shadowsocks, Trojan, VMess, VLESS,
+Hysteria2 and TUIC nodes in select, fallback, URL test and load balance
+groups with Fake-IP DNS.
 It checks membership, quarantine status and the saved selection. These nodes
-point to a closed local port. Protocol handshakes and remote exits remain open.
+point to a closed local port. See the [live checks](#existing-subscription-and-live-exits) below.
 An inline proxy provider and a file-backed MRS IP-CIDR set load together.
 Other cases cover HTTP and YAML providers and a quarantined node.
 
@@ -673,6 +677,43 @@ The API 37 Release build used the packaged geodata. Through its mixed listener,
 `GEOSITE,google` sent `www.google.com` to the local A fixture and `GEOIP,US`
 sent `8.8.8.8` there. The unmatched `198.51.100.77` used B. The local SOCKS
 fixtures returned distinct bodies without connecting to those destinations.
+
+#### Existing subscription and live exits
+
+On the 4 KiB API 37 ARM64 guest, compare the [mihomo baseline](#release-pair)
+with the `ff6ed2bc` [recovery build](#automatic-recovery-retest). Both signed
+APKs ran the profile update worker against a temporary loopback server.
+First compare a sanitized copy, then serve the same cached subscription bytes
+to both builds. This avoids fetching the private subscription URL. The loopback server
+observed the expected `Tabby/3.3.1` user agent.
+
+The profile contained 108 AnyTLS, 53 VLESS with REALITY and Vision, and
+three VMess TCP nodes. It used Fake-IP DNS and 11 nested selectors. After
+import on mihomo, disconnect the origin and upgrade in place. Start Concord
+from the cache, reconnect the origin and refresh via Ktor. Both Concord
+snapshots matched the baseline on all 164 node types, ordered group members,
+1,030 ordered rule types, payloads and targets, routing mode, listener ports
+and LAN access. The profile had no external providers.
+
+From a separate app UID, select five nodes one at a time. Check the selected
+chain through the controller and make fresh HTTPS requests to Cloudflare's
+trace endpoint with eight-second connect and read timeouts. Compare each
+observed exit with a VPN-off control and the same node on the other build.
+
+| Path | mihomo | Concord | Exit comparison |
+| --- | --- | --- | --- |
+| AnyTLS over VPN | HTTP 200 | HTTP 200 | Same exit on both, different from direct |
+| VLESS over VPN | HTTP 200 | HTTP 200 | Same exit on both, different from direct |
+| AnyTLS via Android's HTTP proxy | HTTP 200 | HTTP 200 | Matched the AnyTLS VPN exit |
+| VMess over VPN | 3 timeouts | 3 timeouts | No exit observed |
+| VMess via Android's HTTP proxy | 1 timeout | 1 timeout | Retried one of the three nodes |
+
+The timeouts leave remote VMess compatibility unresolved. The local
+[VMess test](../core/src/androidTest/kotlin/com/github/kr328/clash/core/concord/ProfileTest.kt)
+restores two nested selectors that default to REJECT. An HTTP CONNECT through
+the mixed port must reach a loopback VMess TCP listener and exchange data in
+both directions with the origin. The fixture uses synthetic credentials.
+All 20 core device tests passed on API 37.
 
 ### Subscription transport retest
 

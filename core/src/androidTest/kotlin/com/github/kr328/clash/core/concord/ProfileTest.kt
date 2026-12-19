@@ -37,6 +37,7 @@ class ProfileTest {
       val uuid = "00000000-0000-4000-8000-000000000001"
       val nodes =
         linkedMapOf(
+          "AnyTLS" to "anytls, password: test, sni: example.org",
           "SS" to "ss, cipher: aes-128-gcm, password: test",
           "Trojan" to "trojan, password: test",
           "VMess" to "vmess, uuid: $uuid, alterId: 0, cipher: auto",
@@ -128,6 +129,72 @@ class ProfileTest {
     }
   }
 
+  private inline fun ServerSocket.checkTunnel(mixedPort: Int, verify: (Socket) -> Unit = {}) {
+    val address = "127.0.0.1:$localPort"
+    Socket(inetAddress, mixedPort).use { tunnel ->
+      tunnel.soTimeout = 5000
+      tunnel
+        .getOutputStream()
+        .write("CONNECT $address HTTP/1.1\r\nHost: $address\r\n\r\n".encodeToByteArray())
+      val response = tunnel.getInputStream().bufferedReader()
+      check(response.readLine().contains("200"))
+      while (!response.readLine().isNullOrEmpty()) {}
+      tunnel.getOutputStream().write(42)
+      accept().use { target ->
+        target.soTimeout = 5000
+        check(target.getInputStream().read() == 42)
+        target.getOutputStream().write(43)
+        check(response.read() == 43)
+        verify(target)
+      }
+    }
+  }
+
+  @Test
+  fun savedNestedSelectionForwardsThroughVMess() = runBlocking {
+    withTimeout(20000) {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      val uuid = "00000000-0000-4000-8000-000000000001"
+      ServerSocket(0, 1, loopback).use { origin ->
+        origin.soTimeout = 5000
+        val (mixed, inbound) =
+          ServerSocket(0, 1, loopback).use { first ->
+            ServerSocket(0, 1, loopback).use { second -> first.localPort to second.localPort }
+          }
+        dir
+          .resolve("config.yaml")
+          .writeText(
+            """
+              listeners:
+                - {name: relay, type: vmess, listen: 127.0.0.1, port: $inbound, users: [{uuid: $uuid, alterId: 0}]}
+              proxies:
+                - {name: Node, type: vmess, server: 127.0.0.1, port: $inbound, uuid: $uuid, alterId: 0, cipher: auto}
+              proxy-groups:
+                - {name: Outer, type: select, proxies: [REJECT, Inner]}
+                - {name: Inner, type: select, proxies: [REJECT, Node]}
+              rules:
+                - IN-NAME,relay,DIRECT
+                - MATCH,Outer
+              """
+              .trimIndent(),
+          )
+        ConcordClient().use { client ->
+          client.init(context)
+          val runtime = ConcordRuntime(client, null)
+          runtime.run {
+            runtime.load(
+              dir,
+              ConfigurationOverride(mixedPort = mixed),
+              ConfigurationOverride(),
+              mapOf("Outer" to "Inner", "Inner" to "Node"),
+            )
+            origin.checkTunnel(mixed)
+          }
+        }
+      }
+    }
+  }
+
   @Test
   fun measureAndSwitchLiveConnection() = runBlocking {
     withTimeout(20000) {
@@ -175,21 +242,9 @@ class ProfileTest {
               it.init(context)
               it.prepareProfile(dir, blank, blank, emptyMap())
             }
-            Socket(loopback, port).use { tunnel ->
-              tunnel.soTimeout = 5000
-              tunnel
-                .getOutputStream()
-                .write("CONNECT $address HTTP/1.1\r\nHost: $address\r\n\r\n".encodeToByteArray())
-              origin.accept().use { target ->
-                target.soTimeout = 5000
-                val response = tunnel.getInputStream().bufferedReader()
-                check(response.readLine().contains("200"))
-                while (!response.readLine().isNullOrEmpty()) {}
-                tunnel.getOutputStream().write(42)
-                check(target.getInputStream().read() == 42)
-                check(runtime.select(dir.name, "Pick", "REJECT"))
-                check(target.getInputStream().read() == -1)
-              }
+            origin.checkTunnel(port) { target ->
+              check(runtime.select(dir.name, "Pick", "REJECT"))
+              check(target.getInputStream().read() == -1)
             }
           }
         }
