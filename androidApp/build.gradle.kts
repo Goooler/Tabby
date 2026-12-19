@@ -1,4 +1,5 @@
 import com.android.build.api.variant.FilterConfiguration
+import com.android.sdklib.devices.Abi
 import de.undercouch.gradle.tasks.download.Download
 import java.util.Properties
 
@@ -9,6 +10,8 @@ plugins {
   alias(libs.plugins.jb.compose)
   alias(libs.plugins.download)
 }
+
+val supportedAbis = providers.gradleProperty("tabby.abis").get().split(",").toSet()
 
 android {
   namespace = "com.github.kr328.clash.app"
@@ -49,7 +52,8 @@ android {
       // Preserve the exact release binaries verified against dist.json.
       keepDebugSymbols += setOf("**/libconcord.so", "**/libconcord_tsnet.so")
       // The universal APK must only advertise ABIs that include Concord.
-      excludes += setOf("**/armeabi-v7a/*.so", "**/x86/*.so")
+      val excludedAbis = Abi.entries.map { it.toString() } - supportedAbis
+      excludes += excludedAbis.map { "**/$it/*.so" }
     }
     resources { excludes.add("DebugProbesKt.bin") }
   }
@@ -59,7 +63,7 @@ android {
       isEnable = true
       isUniversalApk = true
       reset()
-      include("arm64-v8a", "x86_64")
+      include(*supportedAbis.toTypedArray())
     }
   }
 }
@@ -99,6 +103,8 @@ dependencies {
   implementation(libs.jetbrains.androidx.navigation3.ui)
 
   implementation(libs.koin.android)
+
+  androidTestImplementation(libs.bundles.androidTest)
 }
 
 val downloadGeoFiles =

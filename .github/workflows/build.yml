@@ -59,7 +59,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./gradlew --non-interactive :core:connectedDebugAndroidTest
+          script: |
+            ./gradlew --non-interactive :core:connectedDebugAndroidTest androidApp:assembleDebug androidApp:assembleDebugAndroidTest
+            python3 .github/test_concord_vpn.py "$(adb get-serialno)"
 
   build:
     permissions:

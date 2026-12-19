@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.VpnService
 import androidx.core.content.getSystemService
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
@@ -33,7 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
-class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadException>(service) {
+class ConfigurationModule(service: Service, private val vpn: Boolean) :
+  Module<ConfigurationModule.LoadException>(service) {
   data class LoadException(val message: String)
 
   private val store = ServiceStore(service)
@@ -146,7 +146,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         Logger.e("Load profile failed: ${e.message}", e)
         // Keep the VPN owner and reload receivers alive even before the first valid
         // profile. Validation errors during forwarding leave the last routes intact.
-        if (service is VpnService && !Clash.isForwarding) {
+        if (vpn && !Clash.isForwarding) {
           loaded = null
           blockTraffic()
         } else if (loaded == null || !ImportedDao().exists(loaded)) {

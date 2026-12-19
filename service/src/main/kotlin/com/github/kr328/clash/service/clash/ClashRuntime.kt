@@ -1,7 +1,6 @@
 package com.github.kr328.clash.service.clash
 
 import android.app.Service
-import android.net.VpnService
 import android.os.Build
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.clash.module.ConfigurationModule
@@ -20,7 +19,7 @@ internal suspend fun runRuntime(service: Service, tun: Clash.Tun?): String? {
   var reason: String? = null
   Clash.withRuntime(tun) {
     coroutineScope {
-      val config = ConfigurationModule(service)
+      val config = ConfigurationModule(service, tun != null)
       val network = NetworkObserveModule(service)
       val notification =
         if (ServiceStore(service).dynamicNotification) DynamicNotificationModule(service)
@@ -35,8 +34,8 @@ internal suspend fun runRuntime(service: Service, tun: Clash.Tun?): String? {
             true
           }
           network.onEvent { network ->
-            if (service is VpnService && Build.VERSION.SDK_INT == 28) {
-              service.setUnderlyingNetworks(network?.let { arrayOf(it) })
+            if (tun != null && Build.VERSION.SDK_INT == 28) {
+              tun.service.setUnderlyingNetworks(network?.let { arrayOf(it) })
             }
             false
           }

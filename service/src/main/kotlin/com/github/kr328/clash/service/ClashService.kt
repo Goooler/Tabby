@@ -6,10 +6,13 @@ import android.os.Binder
 import android.os.IBinder
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
+import com.github.kr328.clash.service.clash.runRuntime
 import com.github.kr328.clash.service.util.ClashServiceController
 
-class ClashService : Service() {
+open class ClashService : Service() {
   private val controller = ClashServiceController(this)
+
+  internal open suspend fun runCore(revoke: () -> Unit): String? = runRuntime(this, null)
 
   override fun onCreate() {
     super.onCreate()
