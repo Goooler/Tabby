@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.PreviewWrapper
 import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.settings
 import com.github.kr328.clash.settings.Res
@@ -32,8 +31,6 @@ import com.github.kr328.clash.ui.icon.BaselineExtension
 import com.github.kr328.clash.ui.icon.BaselineSettings
 import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.TabbyPreviews
-import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -108,16 +105,4 @@ private fun SettingsEntryItem(
     Spacer(dimens.itemHeaderMargin)
     Text(text = stringResource(titleRes), style = MaterialTheme.typography.bodyLarge)
   }
-}
-
-@PreviewWrapper(TabbyThemeWrapper::class)
-@TabbyPreviews
-@Composable
-private fun SettingsScreenPreview() {
-  SettingsScreen(
-    onOpenAppSettings = {},
-    onOpenNetworkSettings = {},
-    onOpenOverrideSettings = {},
-    onOpenCoreSettings = {},
-  )
 }

@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
@@ -40,27 +39,29 @@ import com.github.kr328.clash.common.delete
 import com.github.kr328.clash.common.ok
 import com.github.kr328.clash.common.reorder
 import com.github.kr328.clash.common.reset
+import com.github.kr328.clash.settings.Res
+import com.github.kr328.clash.settings.key
+import com.github.kr328.clash.settings.value
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineAdd
 import com.github.kr328.clash.ui.icon.BaselineDragHandle
 import com.github.kr328.clash.ui.icon.OutlineDelete
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.TabbyPreviews
-import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Serializable
-internal data class EditableTextList(val title: String, val initialValues: Set<String>?) : NavKey
+internal data class EditableTextMap(val title: String, val initialValues: Map<String, String>?) :
+  NavKey
 
-internal fun EntryProviderScope<NavKey>.editableTextSetScreenEntry(
+internal fun EntryProviderScope<NavKey>.editableTextMapScreenEntry(
   onDismiss: () -> Unit,
-  onApply: (Set<String>?) -> Unit,
+  onApply: (Map<String, String>?) -> Unit,
 ) {
-  entry<EditableTextList> { key ->
-    EditableTextSetScreen(
+  entry<EditableTextMap> { key ->
+    EditableTextMapScreen(
       title = key.title,
       initialValues = key.initialValues,
       onDismiss = onDismiss,
@@ -70,16 +71,18 @@ internal fun EntryProviderScope<NavKey>.editableTextSetScreenEntry(
 }
 
 @Composable
-private fun EditableTextSetScreen(
+internal fun EditableTextMapScreen(
   title: String,
-  initialValues: Set<String>?,
+  initialValues: Map<String, String>?,
   onDismiss: () -> Unit,
-  onApply: (Set<String>?) -> Unit,
+  onApply: (Map<String, String>?) -> Unit,
 ) {
-
-  val values = remember(initialValues) { initialValues.orEmpty().toMutableStateList() }
+  val values =
+    remember(initialValues) {
+      initialValues?.entries.orEmpty().map { it.toPair() }.toMutableStateList()
+    }
   var showAddDialog by remember { mutableStateOf(false) }
-  var editingValue by remember { mutableStateOf<String?>(null) }
+  var editingKey by remember { mutableStateOf<String?>(null) }
   val lazyListState = rememberLazyListState()
   val reorderableLazyListState =
     rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -103,12 +106,13 @@ private fun EditableTextSetScreen(
         EmptyEditorContent(Modifier.weight(1f))
       } else {
         LazyColumn(state = lazyListState, modifier = Modifier.weight(1f)) {
-          items(items = values, key = { it }) { value ->
-            ReorderableItem(reorderableLazyListState, key = value) { _ ->
+          items(items = values, key = { it.first }) { entry ->
+            val (key, value) = entry
+            ReorderableItem(reorderableLazyListState, key = key) { _ ->
               ListItem(
                 modifier =
                   Modifier.clickable {
-                    editingValue = value
+                    editingKey = key
                     showAddDialog = true
                   },
                 leadingContent = {
@@ -119,14 +123,15 @@ private fun EditableTextSetScreen(
                   )
                 },
                 trailingContent = {
-                  IconButton(onClick = { values.remove(value) }) {
+                  IconButton(onClick = { values.remove(entry) }) {
                     Icon(
                       imageVector = TabbyIcons.OutlineDelete,
                       contentDescription = stringResource(CommonRes.string.delete),
                     )
                   }
                 },
-                content = { Text(value) },
+                supportingContent = { Text(value) },
+                content = { Text(key) },
               )
               HorizontalDivider()
             }
@@ -140,7 +145,7 @@ private fun EditableTextSetScreen(
       ) {
         TextButton(onClick = { onApply(null) }) { Text(stringResource(CommonRes.string.reset)) }
         TextButton(onClick = onDismiss) { Text(stringResource(CommonRes.string.cancel)) }
-        TextButton(onClick = { onApply(values.toSet()) }) {
+        TextButton(onClick = { onApply(values.toMap()) }) {
           Text(stringResource(CommonRes.string.ok))
         }
       }
@@ -148,44 +153,53 @@ private fun EditableTextSetScreen(
   }
 
   if (showAddDialog) {
-    SingleTextInputDialog(
+    val editingEntry = editingKey?.let { k -> values.firstOrNull { it.first == k } }
+    MapEntryInputDialog(
       title = title,
-      initialText = editingValue.orEmpty(),
+      initialKey = editingEntry?.first.orEmpty(),
+      initialValue = editingEntry?.second.orEmpty(),
       onDismiss = {
         showAddDialog = false
-        editingValue = null
+        editingKey = null
       },
-      onConfirm = { newValue ->
-        val normalizedValue = newValue.trim()
-
-        if (normalizedValue.isNotBlank()) {
-          if (editingValue == null) {
-            if (!values.contains(normalizedValue)) {
-              values.add(normalizedValue)
+      onConfirm = { key, valueText ->
+        if (editingKey == null) {
+          val index = values.indexOfFirst { it.first == key }
+          if (index >= 0) values[index] = key to valueText else values.add(key to valueText)
+        } else {
+          val currentIdx = values.indexOfFirst { it.first == editingKey }
+          val existingIndex = values.indexOfFirst { it.first == key }
+          when {
+            existingIndex < 0 || existingIndex == currentIdx -> {
+              if (currentIdx >= 0) values[currentIdx] = key to valueText
             }
-          } else if (!values.contains(normalizedValue) || editingValue == normalizedValue) {
-            val idx = values.indexOf(editingValue)
-            if (idx >= 0) values[idx] = normalizedValue
+            else -> {
+              values[existingIndex] = key to valueText
+              if (currentIdx >= 0) values.removeAt(currentIdx)
+            }
           }
         }
 
         showAddDialog = false
-        editingValue = null
+        editingKey = null
       },
     )
   }
 }
 
 @Composable
-private fun SingleTextInputDialog(
+private fun MapEntryInputDialog(
   title: String,
-  initialText: String,
+  initialKey: String,
+  initialValue: String,
   onDismiss: () -> Unit,
-  onConfirm: (String) -> Unit,
+  onConfirm: (String, String) -> Unit,
 ) {
-  var inputText by remember(initialText) { mutableStateOf(initialTextFieldValue(initialText)) }
+  var keyText by remember(initialKey) { mutableStateOf(initialTextFieldValue(initialKey)) }
+  var valueText by remember(initialValue) { mutableStateOf(initialTextFieldValue(initialValue)) }
   val focusRequester = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
+  val confirmEnabled = keyText.text.isNotBlank() && valueText.text.isNotBlank()
 
   LaunchedEffect(Unit) {
     focusRequester.requestFocus()
@@ -196,32 +210,35 @@ private fun SingleTextInputDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
     text = {
-      OutlinedTextField(
-        value = inputText,
-        onValueChange = { inputText = it },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+          value = keyText,
+          onValueChange = { keyText = it },
+          label = { Text(stringResource(Res.string.key)) },
+          placeholder = { Text(stringResource(Res.string.key)) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        )
+        OutlinedTextField(
+          value = valueText,
+          onValueChange = { valueText = it },
+          label = { Text(stringResource(Res.string.value)) },
+          placeholder = { Text(stringResource(Res.string.value)) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
     },
     confirmButton = {
-      TextButton(onClick = { onConfirm(inputText.text) }) {
+      TextButton(
+        onClick = { onConfirm(keyText.text.trim(), valueText.text.trim()) },
+        enabled = confirmEnabled,
+      ) {
         Text(stringResource(CommonRes.string.ok))
       }
     },
     dismissButton = {
       TextButton(onClick = onDismiss) { Text(stringResource(CommonRes.string.cancel)) }
     },
-  )
-}
-
-@PreviewWrapper(TabbyThemeWrapper::class)
-@TabbyPreviews
-@Composable
-private fun EditableTextSetScreenPreview() {
-  EditableTextSetScreen(
-    title = "sniff_http_ports",
-    initialValues = setOf("80", "8080"),
-    onDismiss = {},
-    onApply = {},
   )
 }

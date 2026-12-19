@@ -3,7 +3,7 @@ package com.github.kr328.clash.settings.vm
 import android.app.Application
 import android.os.Build
 import androidx.lifecycle.ViewModel
-import com.github.kr328.clash.core.ProxyCore.CongestionController
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
@@ -20,10 +20,10 @@ internal class NetworkSettingsViewModel(
 
   val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
 
-  val uiState: StateFlow<UiState>
+  val uiState: StateFlow<NetworkSettingsState>
     field =
       MutableStateFlow(
-        UiState(
+        NetworkSettingsState(
           hasSystemProxyOption = Build.VERSION.SDK_INT >= 29,
           enableVpn = uiStore.enableVpn,
           bypassPrivateNetwork = serviceStore.bypassPrivateNetwork,
@@ -31,7 +31,8 @@ internal class NetworkSettingsViewModel(
           allowBypass = serviceStore.allowBypass,
           allowIpv6 = serviceStore.allowIpv6,
           systemProxy = serviceStore.systemProxy,
-          congestionController = serviceStore.congestionController,
+          congestionController =
+            CongestionController.valueOf(serviceStore.congestionController.name),
           accessControlMode = serviceStore.accessControlMode,
         ),
       )
@@ -67,7 +68,7 @@ internal class NetworkSettingsViewModel(
   }
 
   fun updateCongestionController(value: CongestionController) {
-    serviceStore.congestionController = value
+    serviceStore.congestionController = ProxyCore.CongestionController.valueOf(value.name)
     uiState.update { it.copy(congestionController = value) }
   }
 
@@ -75,16 +76,4 @@ internal class NetworkSettingsViewModel(
     serviceStore.accessControlMode = value
     uiState.update { it.copy(accessControlMode = value) }
   }
-
-  data class UiState(
-    val hasSystemProxyOption: Boolean,
-    val enableVpn: Boolean,
-    val bypassPrivateNetwork: Boolean,
-    val dnsHijacking: Boolean,
-    val allowBypass: Boolean,
-    val allowIpv6: Boolean,
-    val systemProxy: Boolean,
-    val congestionController: CongestionController,
-    val accessControlMode: AccessControlMode,
-  )
 }

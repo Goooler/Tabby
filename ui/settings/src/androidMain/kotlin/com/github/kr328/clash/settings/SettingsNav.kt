@@ -12,21 +12,6 @@ import com.github.kr328.clash.settings.ui.OverrideSettingsScreen
 import com.github.kr328.clash.settings.ui.SettingsScreen
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
-import kotlinx.serialization.Serializable
-
-sealed interface SettingsRoute : NavKey {
-  @Serializable data object Root : SettingsRoute
-}
-
-@Serializable private data object AppSettings : SettingsRoute
-
-@Serializable private data object NetworkSettings : SettingsRoute
-
-@Serializable private data object OverrideSettings : SettingsRoute
-
-@Serializable private data object CoreSettings : SettingsRoute
-
-@Serializable private data object AccessControl : SettingsRoute
 
 fun EntryProviderScope<NavKey>.settingsEntries() {
   entry<SettingsRoute.Root> {
