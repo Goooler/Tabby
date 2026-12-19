@@ -3,4 +3,32 @@
   extends: [
     'github>goooler/renovate-config:default.json5',
   ],
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^gradle\\/libs\\.versions\\.toml$/',
+        '/^core\\/concord\\/SHA256SUMS$/',
+      ],
+      matchStrings: [
+        '(?<depName>concord) = "(?<currentValue>android-v[0-9.+]+)"',
+        '(?<currentDigest>[a-f0-9]{64})  (?<currentValue>android-v[0-9.+]+)/(?<depName>concord-android-(?:arm64-v8a|x86_64)\\.zip)',
+      ],
+      datasourceTemplate: 'github-release-attachments',
+      packageNameTemplate: 'Goooler/concord',
+      // The number after "+" orders releases, including +9 to +10.
+      versioningTemplate: 'regex:^android-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\+(?<build>\\d+))?$',
+    },
+  ],
+  packageRules: [
+    {
+      matchPackageNames: ['Goooler/concord'],
+      groupName: 'Concord Android',
+      // Keep the catalog and both ABI digests together. Review API changes manually.
+      minimumGroupSize: 3,
+      separateMajorMinor: false,
+      draftPR: true,
+      automerge: false,
+    },
+  ],
 }

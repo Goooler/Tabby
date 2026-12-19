@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - trunk
-      - concord
 
 jobs:
   check-style:
@@ -40,7 +39,6 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: python3 -B .github/test_update_concord.py
       - run: ./gradlew --non-interactive test :ui:home:testAndroidHostTest
 
   runtime-test:

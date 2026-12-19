@@ -93,23 +93,22 @@ both libraries against each ABI's `dist.json`. CMake links `libconcord_jni.so` t
 `libconcord.so`. Only the instrumentation APK includes the RPC schema. No local Go or Rust
 toolchain is required.
 
-To upgrade, update `concord` in `gradle/libs.versions.toml` and replace `core/concord/SHA256SUMS`
-with the matching release asset. Review the release's `concord.h` and `api.json` for compatibility.
-Build both ABI splits and the universal APK. Check the packaged libraries against the manifests
-and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment before publishing.
+Once the [Renovate configuration](.github/renovate.json5) reaches `trunk`, Renovate
+tracks stable `android-v` releases. It groups the catalog version and both ABI
+checksums in one draft PR with automatic merging disabled. The
+[GitHub release attachments datasource](https://docs.renovatebot.com/modules/datasource/github-release-attachments/)
+uses each current digest to find the matching ZIP in the release's `SHA256SUMS`.
 
-To check the latest stable Android release, run `python3 .github/update_concord.py`
-with an authenticated GitHub CLI. Add `--apply` to update the catalog and
-checksum file together. The script rejects a changed header or schema until the
-manual upgrade procedure above is followed. Run `python3 -B .github/test_update_concord.py`
-for offline tests of the updater.
+For a manual upgrade, set `concord` in `gradle/libs.versions.toml` and update
+both ZIP entries in `core/concord/SHA256SUMS`. Copy the new hashes from the
+release and prefix each ZIP filename with `<release-tag>/` locally. Gradle
+requires both prefixes to match the catalog. Keep the `concord.h` and `api.json`
+hashes pinned. If either file changes, Build fails at `:core:prepareConcord`.
+Review the C and RPC changes and adapt the bindings before updating those hashes.
 
-The Update Concord workflow runs daily on the default branch once the workflow
-is merged there. It can also run manually on `concord` or `trunk`. Only a new
-tag with matching asset digests and unchanged RPC schema and C header proceeds
-to builds, lint, unit tests, APK checks and emulator tests. A separate job
-proposes the tested pins in a draft PR. This requires permission for GitHub
-Actions to create pull requests and never merges automatically.
+Check the Build results for both ABI splits and the universal APK. Verify the
+packaged libraries against the manifests and run `zipalign -c -P 16 4 <apk>`
+on each APK. The fork checks ELF alignment before publishing.
 
 ### Profiles and runtime
 
@@ -307,7 +306,7 @@ When adding or modifying string/text resources, please ensure that:
 
 ## CI / Automated Checks
 
-GitHub Actions runs on pushes to `trunk` and `concord` and on every pull request.
+Build runs on pull requests, pushes to `trunk` and manual dispatches.
 
 | Job            | Gradle task                  | Description                              |
 |----------------|------------------------------|------------------------------------------|
@@ -318,7 +317,8 @@ GitHub Actions runs on pushes to `trunk` and `concord` and on every pull request
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |
 
-Both workflows run `python3 .github/check_concord_apks.py` after packaging to check
+Only Build runs the emulator tests. Build and the tag-triggered Release workflow
+run `python3 .github/check_concord_apks.py` after packaging to check
 signatures, 16 KB zip alignment, ABI splits and pinned native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
 

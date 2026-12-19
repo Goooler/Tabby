@@ -94,9 +94,11 @@ abstract class PrepareConcord : DefaultTask() {
     for (archive in artifacts) {
       // Gradle can append the Ivy revision to the downloaded asset name.
       val asset = archive.nameWithoutExtension.removeSuffix("-${releaseTag.get()}")
-      check(
-        archive.inputStream().use { sha256(it) } == hashes.getValue("$asset.${archive.extension}"),
-      ) {
+      // Renovate updates the versioned ABI entries. Header and schema pins require review.
+      val checksumKey =
+        if (archive.extension == "zip") "${releaseTag.get()}/$asset.zip"
+        else "$asset.${archive.extension}"
+      check(archive.inputStream().use { sha256(it) } == hashes.getValue(checksumKey)) {
         "Invalid SHA-256 for ${archive.name}"
       }
       when (archive.extension) {

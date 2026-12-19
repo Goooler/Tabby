@@ -173,7 +173,7 @@ review. The following results come from Tabby.
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
 | 6.5 Sustained operation | [All 200 stops](#phase-65--repeated-starts-and-sustained-forwarding) released the TUN descriptors. Only the pre-Ktor build completed the one-hour run. | [Later runs](#interrupted-release-runs) stopped during review. Repeat the full workload on the reviewed Release after sign-off. |
 | 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | Run the [integration test](../.github/test_concord_vpn.py) on an empty emulator. The [x86_64 CI run](https://github.com/Goooler/Tabby/actions/runs/50457741885) predates the recovery checks. The expanded test passed locally on both ARM64 guests. |
-| 6.7 Core updates | `cda59a47` adds a [release checker](../.github/update_concord.py) and [draft PR workflow](../.github/workflows/concord.yml). Verify checksums, stop on C header or schema changes and skip unchanged versions. | Offline tests covered unchanged, simulated and incompatible releases. Scheduled execution and draft creation with a new compatible release remain to be observed. |
+| 6.7 Core updates | [Renovate](../.github/renovate.json5) groups the catalog version and both ABI hashes in one draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned header and schema and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle rejected mismatched ABI, header and schema hashes and an incorrect tag prefix. Confirm the first live update after the configuration reaches `trunk`. |
 
 ### What automatic recovery protects
 
@@ -357,9 +357,9 @@ test build and address different failure paths.
    run `git merge-base --is-ancestor <fix> <upstream-revision>` for each row.
    For backports with different hashes, inspect the patch and link it.
 2. Follow the [upgrade procedure](../CONTRIBUTING.md#concord-android-artifacts).
-   Review changed headers or schema before advancing the pin. Confirm the
-   [update workflow](../.github/workflows/concord.yml) opens one tested draft
-   PR on its first eligible scheduled run and skips repeats.
+   Confirm that Renovate groups the release tag and both ABI checksums in
+   one draft PR. Review any header or schema changes before updating those
+   pins. Check the Build results, including the VPN integration test.
 3. Record the source revision, Android tag, Tabby build and test evidence in
    [validation results](#validation-results). Move a row out of this list
    once verified. Keep failed checks and any required workaround visible.
