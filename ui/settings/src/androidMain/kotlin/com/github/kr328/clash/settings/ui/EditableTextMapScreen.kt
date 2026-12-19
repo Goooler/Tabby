@@ -113,8 +113,6 @@ private fun EditableTextMapScreen(
             val (key, value) = entry
             ReorderableItem(reorderableLazyListState, key = key) { _ ->
               ListItem(
-                headlineContent = { Text(key) },
-                supportingContent = { Text(value) },
                 modifier =
                   Modifier.clickable {
                     editingKey = key
@@ -135,6 +133,8 @@ private fun EditableTextMapScreen(
                     )
                   }
                 },
+                supportingContent = { Text(value) },
+                content = { Text(key) },
               )
               HorizontalDivider()
             }

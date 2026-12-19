@@ -1,17 +1,17 @@
 plugins {
-  alias(libs.plugins.android.library)
+  id("tabby.android.library")
 }
 
 dependencies {
   api(projects.core.database)
   api(projects.service.remote)
 
-  implementation(projects.core.model)
-
-  implementation(projects.core)
   implementation(projects.common)
-
-  implementation(libs.kotlin.coroutine.android)
+  implementation(projects.core)
+  implementation(projects.core.model)
   implementation(libs.androidx.core)
+  implementation(libs.kotlin.coroutine.android)
   implementation(libs.rikkax.multiprocess)
+
+  testImplementation(libs.bundles.test)
 }

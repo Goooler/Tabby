@@ -10,7 +10,6 @@ interface IProfileManager {
     type: Profile.Type,
     name: String,
     source: String = "",
-    ageSecretKey: String? = null,
   ): Uuid
 
   suspend fun clone(uuid: Uuid): Uuid
@@ -26,7 +25,6 @@ interface IProfileManager {
     name: String,
     source: String,
     interval: Long,
-    ageSecretKey: String? = null,
   )
 
   suspend fun update(uuid: Uuid)

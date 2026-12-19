@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import co.touchlab.kermit.Logger
-import java.io.File
 import java.util.zip.ZipFile
 
 object ApplicationObserver {
@@ -69,20 +68,18 @@ object ApplicationObserver {
 fun Context.verifyApk(): Boolean {
   return try {
     val info = applicationInfo
-    val sources = info.splitSourceDirs ?: arrayOf(info.sourceDir) ?: return false
-
-    val regexNativeLibrary = "lib/(\\S+)/libclash.so".toRegex()
-    val availableAbi = Build.SUPPORTED_ABIS.toSet()
-    val apkAbi =
-      sources
-        .asSequence()
-        .filter { File(it).exists() }
-        .flatMap { ZipFile(it).entries().asSequence() }
-        .mapNotNull { regexNativeLibrary.matchEntire(it.name) }
-        .mapNotNull { it.groups[1]?.value }
-        .toSet()
-
-    availableAbi.intersect(apkAbi).isNotEmpty()
+    val sources = listOfNotNull(info.sourceDir) + info.splitSourceDirs.orEmpty()
+    val libraries = setOf("libconcord.so", "libconcord_tsnet.so", "libconcord_jni.so")
+    val missing = Build.SUPPORTED_ABIS.associateWith { libraries.toMutableSet() }
+    for (source in sources) {
+      ZipFile(source).use { apk ->
+        for ((abi, names) in missing) {
+          names.removeAll { apk.getEntry("lib/$abi/$it") != null }
+          if (names.isEmpty()) return true
+        }
+      }
+    }
+    false
   } catch (e: Exception) {
     Logger.e("Verify apk failed: ${e.message}", e)
     false

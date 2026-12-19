@@ -159,13 +159,12 @@ class MainActivity : ComponentActivity() {
         true
       }
       Intents.ACTION_START_CLASH -> {
-        if (!Remote.broadcasts.clashRunning) startClash()
-        else toast(R.string.external_control_already_started)
+        // Status broadcasts can lag behind a preceding stop or start command.
+        startClash()
         true
       }
       Intents.ACTION_STOP_CLASH -> {
-        if (Remote.broadcasts.clashRunning) stopClash()
-        else toast(R.string.external_control_already_stopped)
+        stopClash()
         true
       }
       else -> false
@@ -178,12 +177,18 @@ class MainActivity : ComponentActivity() {
       toast(R.string.unable_to_start_vpn)
       return
     }
-    toast(R.string.external_control_started)
+    toast(
+      if (Remote.broadcasts.clashRunning) R.string.external_control_already_started
+      else R.string.external_control_started,
+    )
   }
 
   private fun stopClash() {
     stopClashService()
-    toast(R.string.external_control_stopped)
+    toast(
+      if (Remote.broadcasts.clashRunning) R.string.external_control_stopped
+      else R.string.external_control_already_stopped,
+    )
   }
 
   private fun requestNotificationPermission() {

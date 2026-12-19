@@ -36,6 +36,12 @@ object ProfileProcessor {
             PendingDao().queryByUUID(uuid)
               ?: throw IllegalArgumentException("profile $uuid not found")
 
+          require(
+            pending.ageSecretKey.isNullOrBlank() &&
+              ImportedDao().queryByUUID(uuid)?.ageSecretKey.isNullOrBlank(),
+          ) {
+            "Encrypted profiles are unsupported"
+          }
           pending.enforceFieldValid()
 
           context.processingDir.deleteRecursively()
@@ -49,14 +55,13 @@ object ProfileProcessor {
         }
 
         val force = snapshot.type != Profile.Type.File
-        val subscriptionInfo =
-          fetchProfile(context, snapshot.source, force, snapshot.ageSecretKey, callback)
+        val subscriptionInfo = fetchProfile(context, snapshot.source, force, callback)
 
         profileLock.withLock {
           if (PendingDao().queryByUUID(snapshot.uuid) == snapshot) {
             context.importedDir.resolve(snapshot.uuid.toString()).deleteRecursively()
             context.processingDir.copyRecursively(
-              context.importedDir.resolve(snapshot.uuid.toString())
+              context.importedDir.resolve(snapshot.uuid.toString()),
             )
 
             val old = ImportedDao().queryByUUID(snapshot.uuid)
@@ -76,7 +81,6 @@ object ProfileProcessor {
                 subscriptionInfo?.subTotal ?: 0,
                 subscriptionInfo?.subExpire ?: 0,
                 old?.createdAt ?: System.currentTimeMillis(),
-                ageSecretKey = snapshot.ageSecretKey,
               )
 
             if (old != null) {
@@ -107,6 +111,7 @@ object ProfileProcessor {
           context.processingDir.deleteRecursively()
           context.processingDir.mkdirs()
 
+          require(imported.ageSecretKey.isNullOrBlank()) { "Encrypted profiles are unsupported" }
           context.importedDir
             .resolve(imported.uuid.toString())
             .copyRecursively(context.processingDir, overwrite = true)
@@ -114,15 +119,14 @@ object ProfileProcessor {
           imported
         }
 
-        val subscriptionInfo =
-          fetchProfile(context, snapshot.source, true, snapshot.ageSecretKey, callback)
+        val subscriptionInfo = fetchProfile(context, snapshot.source, true, callback)
 
         profileLock.withLock {
           val imported = ImportedDao().queryByUUID(snapshot.uuid)
           if (imported != null) {
             context.importedDir.resolve(snapshot.uuid.toString()).deleteRecursively()
             context.processingDir.copyRecursively(
-              context.importedDir.resolve(snapshot.uuid.toString())
+              context.importedDir.resolve(snapshot.uuid.toString()),
             )
 
             if (subscriptionInfo != null && subscriptionInfo.subTotal > 0) {
@@ -133,7 +137,7 @@ object ProfileProcessor {
                     download = subscriptionInfo.subDownload,
                     total = subscriptionInfo.subTotal,
                     expire = subscriptionInfo.subExpire,
-                  )
+                  ),
                 )
             }
 
@@ -148,7 +152,6 @@ object ProfileProcessor {
     context: Context,
     source: String,
     force: Boolean,
-    ageSecretKey: String?,
     callback: IFetchObserver?,
   ): FetchStatus? {
     var subscriptionInfo: FetchStatus? = null
@@ -158,7 +161,6 @@ object ProfileProcessor {
       context.processingDir,
       source,
       force,
-      ageSecretKey?.takeIf { it.isNotBlank() },
     ) {
       if (it.action == FetchStatus.Action.SubscriptionInfo) {
         subscriptionInfo = it
@@ -207,7 +209,8 @@ object ProfileProcessor {
   suspend fun active(context: Context, uuid: Uuid) {
     withContext(NonCancellable) {
       profileLock.withLock {
-        if (ImportedDao().exists(uuid)) {
+        val profile = ImportedDao().queryByUUID(uuid) ?: return@withLock
+        if (profile.ageSecretKey.isNullOrBlank()) {
           val store = ServiceStore(context)
 
           store.activeProfile = uuid

@@ -14,9 +14,12 @@
   <string name="github_issues">GitHub Issues</string>
   <string name="google_play">Google Play</string>
   <string name="help">Help</string>
+  <string name="ignored_settings">Ignored settings</string>
   <string name="no_profile_selected">No profile selected</string>
   <string name="open">Open</string>
   <string name="profile">Profile</string>
+  <string name="profile_warnings">Profile warnings</string>
+  <string name="quarantined_nodes">Quarantined nodes</string>
   <string name="sources">Sources</string>
   <string name="tips_help"><![CDATA[Tabby is a <strong>freeware</strong> and we do <strong>NOT</strong> provide any service for it]]></string>
   <string name="update_available">A new version is available</string>

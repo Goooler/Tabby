@@ -1,7 +1,7 @@
 <h1 align="center">
   <img src="./assets/Foreground.webp" alt="Tabby" width="256" />
   <br>
-  Tabby - Mihomo on Compose
+  Tabby - Concord on Compose
   <br>
 </h1>
 

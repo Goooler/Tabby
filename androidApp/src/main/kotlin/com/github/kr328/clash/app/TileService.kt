@@ -13,6 +13,7 @@ import com.github.kr328.clash.common.di.AppInfoProvider
 import com.github.kr328.clash.glue.remote.StatusClient
 import com.github.kr328.clash.glue.util.startClashService
 import com.github.kr328.clash.glue.util.stopClashService
+import com.github.kr328.clash.service.R as ServiceR
 import org.koin.android.ext.android.inject
 
 class TileService : android.service.quicksettings.TileService() {
@@ -42,6 +43,7 @@ class TileService : android.service.quicksettings.TileService() {
       IntentFilter().apply {
         addAction(Intents.ACTION_CLASH_STARTED)
         addAction(Intents.ACTION_CLASH_STOPPED)
+        addAction(Intents.ACTION_PROFILE_BLOCKED)
         addAction(Intents.ACTION_PROFILE_LOADED)
         addAction(Intents.ACTION_SERVICE_RECREATED)
       },
@@ -49,11 +51,15 @@ class TileService : android.service.quicksettings.TileService() {
       null,
     )
 
-    val name = StatusClient(this).currentProfile()
+    refresh()
+  }
 
-    clashRunning = name != null
-    currentProfile = name.orEmpty()
-
+  private fun refresh() {
+    val status = StatusClient(this).status()
+    clashRunning = status != null
+    currentProfile =
+      if (status?.blocked == true) getString(ServiceR.string.vpn_traffic_blocked)
+      else status?.name.orEmpty()
     updateTile()
   }
 
@@ -90,9 +96,8 @@ class TileService : android.service.quicksettings.TileService() {
 
             currentProfile = ""
           }
-          Intents.ACTION_PROFILE_LOADED -> {
-            currentProfile = StatusClient(this@TileService).currentProfile().orEmpty()
-          }
+          Intents.ACTION_PROFILE_BLOCKED,
+          Intents.ACTION_PROFILE_LOADED -> return refresh()
         }
 
         updateTile()

@@ -15,4 +15,6 @@
   <string name="running">正在运行</string>
   <string name="update_failure">更新失败</string>
   <string name="update_successfully">更新成功</string>
+  <string name="vpn_profile_failed">请重新加载或切换配置后重试</string>
+  <string name="vpn_traffic_blocked">VPN 流量已阻断</string>
 </resources>

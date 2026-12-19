@@ -20,7 +20,7 @@ data class ProfileParcelable(
   val updatedAt: Long,
   val imported: Boolean,
   val pending: Boolean,
-  val ageSecretKey: String?,
+  val encrypted: Boolean,
 ) : Parcelable
 
 fun Profile.toParcelable(): ProfileParcelable =
@@ -38,7 +38,7 @@ fun Profile.toParcelable(): ProfileParcelable =
     updatedAt,
     imported,
     pending,
-    ageSecretKey,
+    encrypted,
   )
 
 fun ProfileParcelable.toProfile(): Profile =
@@ -56,5 +56,5 @@ fun ProfileParcelable.toProfile(): Profile =
     updatedAt,
     imported,
     pending,
-    ageSecretKey,
+    encrypted,
   )

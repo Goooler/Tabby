@@ -4,123 +4,46 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.ProxyInfo
 import android.net.VpnService
+import android.os.Binder
 import android.os.Build
+import android.os.IBinder
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
+import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.mainIntent
-import com.github.kr328.clash.service.clash.ClashRuntime
-import com.github.kr328.clash.service.clash.clashRuntime
-import com.github.kr328.clash.service.clash.module.AppListCacheModule
-import com.github.kr328.clash.service.clash.module.CloseModule
-import com.github.kr328.clash.service.clash.module.ConfigurationModule
-import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
-import com.github.kr328.clash.service.clash.module.NetworkObserveModule
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.module.SuspendModule
-import com.github.kr328.clash.service.clash.module.TimeZoneModule
-import com.github.kr328.clash.service.clash.module.TunModule
+import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.store.ServiceStore
-import com.github.kr328.clash.service.util.ClashServiceController
 import com.github.kr328.clash.service.util.IPNet
-import com.github.kr328.clash.service.util.cancelAndJoinBlocking
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withContext
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.security.SecureRandom
 
-class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.Default) {
+class TunService : VpnService() {
   private val self: TunService
     get() = this
 
-  private var reason: String? = null
-  private val controller = ClashServiceController(this) { runtime.launch() }
+  @Volatile internal var revoked: (() -> Unit)? = null
 
-  private val runtime: ClashRuntime = clashRuntime {
-    val store = ServiceStore(self)
+  override fun onBind(intent: Intent): IBinder? =
+    if (intent.action == SERVICE_INTERFACE) super.onBind(intent) else LocalBinder(this)
 
-    val close = install(CloseModule(self))
-    val tun = install(TunModule(self))
-    val config = install(ConfigurationModule(self))
-    val network = install(NetworkObserveModule(self))
-
-    if (store.dynamicNotification) install(DynamicNotificationModule(self))
-    else install(StaticNotificationModule(self))
-
-    install(AppListCacheModule(self))
-    install(TimeZoneModule(self))
-    install(SuspendModule(self))
-
-    try {
-      tun.open()
-
-      while (isActive) {
-        val quit = select {
-          close.onEvent { true }
-          config.onEvent {
-            reason = it.message
-
-            true
-          }
-          network.onEvent { n ->
-            if (Build.VERSION.SDK_INT in 22..28) {
-              setUnderlyingNetworks(arrayOf(n))
-            }
-
-            false
-          }
-        }
-
-        if (quit) break
-      }
-    } catch (e: Exception) {
-      Logger.e("Create clash runtime: ${e.message}", e)
-
-      reason = e.message
-    } finally {
-      withContext(NonCancellable) {
-        tun.close()
-        controller.onFinished(reason)
-      }
-    }
-  }
-
-  override fun onCreate() {
-    super.onCreate()
-
-    StaticNotificationModule.createNotificationChannel(this)
-  }
-
+  // Android starts the VPN component directly for always-on VPN.
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    controller.onStart(startId)
-
-    return super.onStartCommand(intent, flags, startId)
+    startForegroundService(VpnSessionService::class.intent)
+    stopSelf(startId)
+    return START_NOT_STICKY
   }
 
-  override fun onDestroy() {
-    TunModule.requestStop()
-
-    controller.onDestroy(reason)
-
-    cancelAndJoinBlocking()
-
-    Logger.i("TunService destroyed: ${reason ?: "successfully"}")
-
-    super.onDestroy()
+  override fun onRevoke() {
+    revoked?.invoke()
   }
 
-  override fun onTrimMemory(level: Int) {
-    super.onTrimMemory(level)
-
-    runtime.requestGc()
-  }
-
-  private fun TunModule.open() {
+  internal fun createTun(): Clash.Tun {
     val store = ServiceStore(self)
 
-    val device =
-      with(Builder()) {
+    val builder =
+      Builder().apply {
         // Interface address
         addAddress(TUN_GATEWAY, TUN_SUBNET_PREFIX)
         if (store.allowIpv6) {
@@ -189,7 +112,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
               addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             },
             pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT),
-          )
+          ),
         )
 
         // Metered
@@ -197,46 +120,48 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
           setMetered(false)
         }
 
-        // System Proxy
-        if (Build.VERSION.SDK_INT >= 29 && store.systemProxy) {
-          listenHttp()?.let {
-            setHttpProxy(
-              ProxyInfo.buildDirectProxy(
-                it.address.hostAddress,
-                it.port,
-                HTTP_PROXY_BLACK_LIST +
-                  if (store.bypassPrivateNetwork) HTTP_PROXY_LOCAL_LIST else emptyList(),
-              )
-            )
-          }
-        }
-
         if (store.allowBypass) {
           allowBypass()
         }
-
-        TunModule.TunDevice(
-          fd =
-            establish()?.detachFd()
-              ?: throw NullPointerException("Establish VPN rejected by system"),
-          stack = store.tunStackMode,
-          gateway =
-            "$TUN_GATEWAY/$TUN_SUBNET_PREFIX" +
-              if (store.allowIpv6) ",$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6" else "",
-          portal = TUN_PORTAL + if (store.allowIpv6) ",$TUN_PORTAL6" else "",
-          dns =
-            if (store.dnsHijacking) NET_ANY
-            else (TUN_DNS + if (store.allowIpv6) ",$TUN_DNS6" else ""),
-        )
       }
 
-    attach(device)
+    val addresses = buildList {
+      add("$TUN_GATEWAY/$TUN_SUBNET_PREFIX")
+      if (store.allowIpv6) add("$TUN_GATEWAY6/$TUN_SUBNET_PREFIX6")
+    }
+    val dns = buildList {
+      add(if (store.dnsHijacking) NET_ANY else TUN_DNS)
+      if (store.allowIpv6) add(if (store.dnsHijacking) NET_ANY6 else TUN_DNS6)
+    }
+    val systemProxy =
+      if (Build.VERSION.SDK_INT >= 29 && store.systemProxy) {
+        val random = SecureRandom()
+        val host = "127." + List(3) { 1 + random.nextInt(199) }.joinToString(".")
+        val address = InetAddress.getByName(host)
+        val port = ServerSocket(0, 1, address).use { it.localPort }
+        val exclusions =
+          HTTP_PROXY_BLACK_LIST +
+            if (store.bypassPrivateNetwork) HTTP_PROXY_LOCAL_LIST else emptyList()
+        builder.setHttpProxy(ProxyInfo.buildDirectProxy(host, port, exclusions))
+        InetSocketAddress(address, port)
+      } else null
+    return Clash.Tun(
+      self,
+      TUN_MTU,
+      addresses,
+      dns,
+      store.congestionController,
+      systemProxy,
+      builder::establish,
+    )
   }
+
+  internal class LocalBinder(val service: TunService) : Binder()
 
   companion object {
     private const val TUN_MTU = 9000
     private const val TUN_SUBNET_PREFIX = 30
-    private const val TUN_GATEWAY = "172.19.0.1"
+    internal const val TUN_GATEWAY = "172.19.0.1"
     private const val TUN_SUBNET_PREFIX6 = 126
     private const val TUN_GATEWAY6 = "fdfe:dcba:9876::1"
     private const val TUN_PORTAL = "172.19.0.2"

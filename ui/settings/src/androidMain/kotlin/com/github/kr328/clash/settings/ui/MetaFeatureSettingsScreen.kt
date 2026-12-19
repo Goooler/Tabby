@@ -1,20 +1,13 @@
 package com.github.kr328.clash.settings.ui
 
-import android.content.ClipData
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.GetContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,42 +21,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.PreviewWrapper
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.github.kr328.clash.common.Res as CommonRes
-import com.github.kr328.clash.common.copied
 import com.github.kr328.clash.common.ok
 import com.github.kr328.clash.common.reset
-import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.settings.Res
-import com.github.kr328.clash.settings.age_key_category
-import com.github.kr328.clash.settings.age_key_copy
-import com.github.kr328.clash.settings.age_key_generate
-import com.github.kr328.clash.settings.age_key_generate_summary
-import com.github.kr328.clash.settings.age_key_to_public
-import com.github.kr328.clash.settings.age_key_type_hybrid
-import com.github.kr328.clash.settings.age_key_type_x25519
-import com.github.kr328.clash.settings.age_public_key
-import com.github.kr328.clash.settings.age_public_key_error
-import com.github.kr328.clash.settings.age_secret_key
-import com.github.kr328.clash.settings.age_secret_key_error
 import com.github.kr328.clash.settings.always
 import com.github.kr328.clash.settings.dont_modify
-import com.github.kr328.clash.settings.error
 import com.github.kr328.clash.settings.find_process_mode
 import com.github.kr328.clash.settings.force_dns_mapping
 import com.github.kr328.clash.settings.force_domain
 import com.github.kr328.clash.settings.general
-import com.github.kr328.clash.settings.geodata_mode
 import com.github.kr328.clash.settings.geofile_import_failed
 import com.github.kr328.clash.settings.geofile_imported
 import com.github.kr328.clash.settings.geofile_unknown_db_format
@@ -149,8 +123,6 @@ internal fun MetaFeatureSettingsScreen(
           var showUnsupportedFormatDialog by remember { mutableStateOf(false) }
           var validExtensionsSummary by remember { mutableStateOf("") }
           var showResetConfirmDialog by remember { mutableStateOf(false) }
-          var showAgeKeyHelper by remember { mutableStateOf(false) }
-          var ageKeyHelperHybrid by remember { mutableStateOf(false) }
 
           LaunchedEffect(importResult) {
             when (val result = importResult) {
@@ -210,10 +182,6 @@ internal fun MetaFeatureSettingsScreen(
                 backStack.addIfNotLast(EditableTextList(getString(title), initialValues?.toSet()))
               }
             },
-            onAgeKeyHelperRequested = { hybrid ->
-              ageKeyHelperHybrid = hybrid
-              showAgeKeyHelper = true
-            },
           )
 
           if (showUnsupportedFormatDialog) {
@@ -225,7 +193,7 @@ internal fun MetaFeatureSettingsScreen(
                   stringResource(
                     Res.string.geofile_unknown_db_format_message,
                     validExtensionsSummary,
-                  )
+                  ),
                 )
               },
               confirmButton = {
@@ -233,14 +201,6 @@ internal fun MetaFeatureSettingsScreen(
                   Text(text = stringResource(CommonRes.string.ok))
                 }
               },
-            )
-          }
-
-          if (showAgeKeyHelper) {
-            AgeKeyHelperDialog(
-              hybrid = ageKeyHelperHybrid,
-              onDismiss = { showAgeKeyHelper = false },
-              onShowMessage = { message -> snackbarHostState.showSnackbar(message = message) },
             )
           }
         }
@@ -273,7 +233,6 @@ private fun MetaFeatureSettingsContent(
   onImportCountry: () -> Unit,
   onImportASN: () -> Unit,
   onOpenEditableTextList: (StringResource, List<String>?, (List<String>?) -> Unit) -> Unit,
-  onAgeKeyHelperRequested: (Boolean) -> Unit,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   TabbyScaffold(
@@ -292,7 +251,6 @@ private fun MetaFeatureSettingsContent(
   ) { innerPadding ->
     ProvidePreferenceLocals {
       LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = innerPadding) {
-        metaAgeKeyItems(onAgeKeyHelperRequested = onAgeKeyHelperRequested)
         metaBasicPreferenceItems(configuration, actions)
         metaSnifferPreferenceItems(configuration, actions, onOpenEditableTextList)
         metaGeoFileItems(
@@ -316,25 +274,6 @@ private fun MetaFeatureSettingsContent(
   }
 }
 
-private fun LazyListScope.metaAgeKeyItems(onAgeKeyHelperRequested: (Boolean) -> Unit) {
-  preferenceCategory(
-    key = "cat_age_key",
-    title = { Text(stringResource(Res.string.age_key_category)) },
-  )
-  preference(
-    key = "ageKeyX25519",
-    title = { Text(stringResource(Res.string.age_key_type_x25519)) },
-    summary = { Text(stringResource(Res.string.age_key_generate_summary)) },
-    onClick = { onAgeKeyHelperRequested(false) },
-  )
-  preference(
-    key = "ageKeyHybrid",
-    title = { Text(stringResource(Res.string.age_key_type_hybrid)) },
-    summary = { Text(stringResource(Res.string.age_key_generate_summary)) },
-    onClick = { onAgeKeyHelperRequested(true) },
-  )
-}
-
 private fun LazyListScope.metaBasicPreferenceItems(
   configuration: ConfigurationOverride,
   actions: MetaFeatureSettingsActions,
@@ -347,15 +286,6 @@ private fun LazyListScope.metaBasicPreferenceItems(
     values = booleanOptions,
     title = { Text(stringResource(Res.string.unified_delay)) },
     summary = { Text(stringResource(configuration.unifiedDelay.textRes)) },
-    valueToText = { AnnotatedString(stringResource(it.textRes)) },
-  )
-  listPreference(
-    key = "geodataMode",
-    value = configuration.geodataMode,
-    onValueChange = actions::updateGeodataMode,
-    values = booleanOptions,
-    title = { Text(stringResource(Res.string.geodata_mode)) },
-    summary = { Text(stringResource(configuration.geodataMode.textRes)) },
     valueToText = { AnnotatedString(stringResource(it.textRes)) },
   )
   listPreference(
@@ -601,8 +531,6 @@ private val ConfigurationOverride.FindProcessMode?.textRes: StringResource
 interface MetaFeatureSettingsActions {
   fun updateUnifiedDelay(value: Boolean?) = Unit
 
-  fun updateGeodataMode(value: Boolean?) = Unit
-
   fun updateTcpConcurrent(value: Boolean?) = Unit
 
   fun updateFindProcessMode(value: ConfigurationOverride.FindProcessMode?) = Unit
@@ -636,118 +564,6 @@ interface MetaFeatureSettingsActions {
   fun updateSkipDstAddress(value: List<String>?) = Unit
 }
 
-@Composable
-private fun AgeKeyHelperDialog(
-  hybrid: Boolean,
-  onDismiss: () -> Unit,
-  onShowMessage: suspend (String) -> Unit,
-) {
-  var secretKey by remember { mutableStateOf("") }
-  var publicKey by remember { mutableStateOf("") }
-  val clipboard = LocalClipboard.current
-  val scope = rememberCoroutineScope()
-  val copiedText = stringResource(CommonRes.string.copied)
-  val genericError = stringResource(Res.string.error)
-  val secretInvalid =
-    remember(secretKey) {
-      secretKey.isNotBlank() &&
-        !runCatching { Clash.verifySecretKeys(secretKey) }.getOrDefault(false)
-    }
-  val publicInvalid =
-    remember(publicKey) {
-      publicKey.isNotBlank() &&
-        !runCatching { Clash.verifyPublicKeys(publicKey) }.getOrDefault(false)
-    }
-  fun copy(label: String, value: String) {
-    if (value.isBlank()) return
-    scope.launch {
-      clipboard.setClipEntry(ClipData.newPlainText(label, value).toClipEntry())
-      onShowMessage(copiedText)
-    }
-  }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = {
-      Text(
-        stringResource(
-          if (hybrid) Res.string.age_key_type_hybrid else Res.string.age_key_type_x25519
-        )
-      )
-    },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-          value = secretKey,
-          onValueChange = { secretKey = it },
-          label = { Text(stringResource(Res.string.age_secret_key)) },
-          singleLine = true,
-          isError = secretInvalid,
-          supportingText =
-            if (secretInvalid) {
-              { Text(text = stringResource(Res.string.age_secret_key_error)) }
-            } else {
-              null
-            },
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-          modifier = Modifier.fillMaxWidth(),
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-          TextButton(
-            onClick = {
-              runCatching {
-                if (hybrid) Clash.genHybridKeyPair() else Clash.genX25519KeyPair()
-              }
-                .onSuccess {
-                  secretKey = it.secretKey
-                  publicKey = it.publicKey
-                }
-                .onFailure { scope.launch { onShowMessage(genericError) } }
-            }
-          ) {
-            Text(stringResource(Res.string.age_key_generate))
-          }
-          TextButton(onClick = { copy("age_secret_key", secretKey) }) {
-            Text(stringResource(Res.string.age_key_copy))
-          }
-        }
-        OutlinedTextField(
-          value = publicKey,
-          onValueChange = { publicKey = it },
-          label = { Text(stringResource(Res.string.age_public_key)) },
-          singleLine = true,
-          isError = publicInvalid,
-          supportingText =
-            if (publicInvalid) {
-              { Text(text = stringResource(Res.string.age_public_key_error)) }
-            } else {
-              null
-            },
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-          modifier = Modifier.fillMaxWidth(),
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-          TextButton(
-            onClick = {
-              runCatching { Clash.toPublicKeys(secretKey).firstOrNull().orEmpty() }
-                .onSuccess { publicKey = it }
-                .onFailure { scope.launch { onShowMessage(genericError) } }
-            }
-          ) {
-            Text(stringResource(Res.string.age_key_to_public))
-          }
-          TextButton(onClick = { copy("age_public_key", publicKey) }) {
-            Text(stringResource(Res.string.age_key_copy))
-          }
-        }
-      }
-    },
-    confirmButton = {
-      TextButton(onClick = onDismiss) { Text(stringResource(CommonRes.string.ok)) }
-    },
-  )
-}
-
 @PreviewWrapper(TabbyThemeWrapper::class)
 @PreviewTabby
 @Composable
@@ -764,6 +580,5 @@ private fun MetaFeatureSettingsContentPreview() {
     onImportCountry = {},
     onImportASN = {},
     onOpenEditableTextList = { _, _, _ -> },
-    onAgeKeyHelperRequested = {},
   )
 }

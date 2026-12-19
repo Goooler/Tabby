@@ -35,6 +35,9 @@ class Broadcasts(private val context: Application) {
   val clashRunningFlow: StateFlow<Boolean>
     field = MutableStateFlow(false)
 
+  val trafficBlockedFlow: StateFlow<Boolean>
+    field = MutableStateFlow(false)
+
   val profileLoadedFlow: StateFlow<Boolean>
     field = MutableStateFlow(false)
 
@@ -44,6 +47,7 @@ class Broadcasts(private val context: Application) {
   var clashRunning: Boolean
     get() = clashRunningFlow.value
     private set(value) {
+      if (!value) trafficBlockedFlow.value = false
       clashRunningFlow.value = value
     }
 
@@ -66,6 +70,7 @@ class Broadcasts(private val context: Application) {
             event.tryEmit(Event.ServiceRecreated)
           }
           Intents.ACTION_CLASH_STARTED -> {
+            trafficBlockedFlow.value = false
             clashRunning = true
             profileLoaded = false
             event.tryEmit(Event.Started)
@@ -81,16 +86,22 @@ class Broadcasts(private val context: Application) {
           }
           Intents.ACTION_PROFILE_UPDATE_COMPLETED ->
             event.tryEmit(
-              Event.ProfileUpdateCompleted(intent.getSerializableCompat(Intents.EXTRA_UUID))
+              Event.ProfileUpdateCompleted(intent.getSerializableCompat(Intents.EXTRA_UUID)),
             )
           Intents.ACTION_PROFILE_UPDATE_FAILED ->
             event.tryEmit(
               Event.ProfileUpdateFailed(
                 intent.getSerializableCompat(Intents.EXTRA_UUID),
                 intent.getStringExtra(Intents.EXTRA_FAIL_REASON),
-              )
+              ),
             )
+          Intents.ACTION_PROFILE_BLOCKED -> {
+            clashRunning = true
+            profileLoaded = false
+            trafficBlockedFlow.value = true
+          }
           Intents.ACTION_PROFILE_LOADED -> {
+            trafficBlockedFlow.value = false
             clashRunning = true
             profileLoaded = true
             event.tryEmit(Event.ProfileLoaded)
@@ -112,14 +123,16 @@ class Broadcasts(private val context: Application) {
           addAction(Intents.ACTION_PROFILE_CHANGED)
           addAction(Intents.ACTION_PROFILE_UPDATE_COMPLETED)
           addAction(Intents.ACTION_PROFILE_UPDATE_FAILED)
+          addAction(Intents.ACTION_PROFILE_BLOCKED)
           addAction(Intents.ACTION_PROFILE_LOADED)
         },
       )
       registered = true
 
-      val currentProfile = StatusClient(context).currentProfile()
-      clashRunning = currentProfile != null
-      profileLoaded = currentProfile != null
+      val status = StatusClient(context).status()
+      clashRunning = status != null
+      profileLoaded = status?.name != null
+      trafficBlockedFlow.value = status?.blocked == true
     } catch (e: Exception) {
       Logger.w("Register global receiver: $e", e)
     }

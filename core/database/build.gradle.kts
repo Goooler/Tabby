@@ -1,5 +1,5 @@
 plugins {
-  alias(libs.plugins.android.multiplatform)
+  id("tabby.android.kmp")
   alias(libs.plugins.ksp)
   alias(libs.plugins.room)
 }
@@ -18,7 +18,6 @@ kotlin {
       implementation(libs.androidx.sqlite.bundled)
     }
     commonTest.dependencies { implementation(kotlin("test")) }
-    androidUnitTest.dependencies { implementation(libs.androidx.room.sqlite.wrapper) }
   }
 }
 

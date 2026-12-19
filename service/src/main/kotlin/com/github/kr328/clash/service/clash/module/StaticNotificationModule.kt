@@ -10,11 +10,9 @@ import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.compat.getColorCompat
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.compat.startForegroundCompat
-import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.mainIntent
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
-import kotlinx.coroutines.channels.Channel
 
 class StaticNotificationModule(service: Service) : Module<Unit>(service) {
   private val builder =
@@ -33,25 +31,18 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
           },
           pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT),
-        )
+        ),
       )
 
   override suspend fun run() {
-    val loaded =
-      receiveBroadcast(capacity = Channel.CONFLATED) { addAction(Intents.ACTION_PROFILE_LOADED) }
-
-    while (true) {
-      loaded.receive()
-
-      val profileName = StatusProvider.currentProfile ?: "Not selected"
-
-      val notification =
-        builder
-          .setContentTitle(profileName)
-          .setContentText(service.getText(R.string.running))
-          .build()
-
-      service.startForegroundCompat(R.id.nf_tabby_status, notification)
+    StatusProvider.profile.collect { state ->
+      if (state.blocked) {
+        builder.showBlocked(service)
+      } else {
+        val name = state.name ?: return@collect
+        builder.setContentTitle(name).setContentText(service.getText(R.string.running))
+      }
+      service.startForegroundCompat(R.id.nf_tabby_status, builder.build())
     }
   }
 
@@ -63,7 +54,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
         .createNotificationChannel(
           NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(service.getText(R.string.tabby_service_status_channel))
-            .build()
+            .build(),
         )
     }
 
@@ -81,4 +72,10 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
       service.startForegroundCompat(R.id.nf_tabby_status, notification)
     }
   }
+}
+
+internal fun NotificationCompat.Builder.showBlocked(service: Service) {
+  setContentTitle(service.getText(R.string.vpn_traffic_blocked))
+  setContentText(service.getText(R.string.vpn_profile_failed))
+  setSubText(null)
 }

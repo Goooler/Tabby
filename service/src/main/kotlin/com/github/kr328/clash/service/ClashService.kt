@@ -1,70 +1,18 @@
 package com.github.kr328.clash.service
 
+import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
-import co.touchlab.kermit.Logger
-import com.github.kr328.clash.service.clash.ClashRuntime
-import com.github.kr328.clash.service.clash.clashRuntime
-import com.github.kr328.clash.service.clash.module.AppListCacheModule
-import com.github.kr328.clash.service.clash.module.CloseModule
-import com.github.kr328.clash.service.clash.module.ConfigurationModule
-import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
-import com.github.kr328.clash.service.clash.module.NetworkObserveModule
+import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.module.SuspendModule
-import com.github.kr328.clash.service.clash.module.TimeZoneModule
-import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.clash.runRuntime
 import com.github.kr328.clash.service.util.ClashServiceController
-import com.github.kr328.clash.service.util.cancelAndJoinBlocking
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withContext
 
-class ClashService : BaseService() {
-  private val self: ClashService
-    get() = this
+open class ClashService : Service() {
+  private val controller = ClashServiceController(this)
 
-  private var reason: String? = null
-  private val controller = ClashServiceController(this) { runtime.launch() }
-
-  private val runtime: ClashRuntime = clashRuntime {
-    val store = ServiceStore(self)
-
-    val close = install(CloseModule(self))
-    val config = install(ConfigurationModule(self))
-    val network = install(NetworkObserveModule(self))
-
-    if (store.dynamicNotification) install(DynamicNotificationModule(self))
-    else install(StaticNotificationModule(self))
-
-    install(AppListCacheModule(self))
-    install(TimeZoneModule(self))
-    install(SuspendModule(self))
-
-    try {
-      while (isActive) {
-        val quit = select {
-          close.onEvent { true }
-          config.onEvent {
-            reason = it.message
-
-            true
-          }
-          network.onEvent { false }
-        }
-
-        if (quit) break
-      }
-    } catch (e: Exception) {
-      Logger.e("Create clash runtime: ${e.message}", e)
-
-      reason = e.message
-    } finally {
-      withContext(NonCancellable) { controller.onFinished(reason) }
-    }
-  }
+  internal open suspend fun runCore(revoke: () -> Unit): String? = runRuntime(this, null)
 
   override fun onCreate() {
     super.onCreate()
@@ -72,29 +20,26 @@ class ClashService : BaseService() {
     StaticNotificationModule.createNotificationChannel(this)
   }
 
-  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    controller.onStart(startId)
-
-    return START_STICKY
-  }
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) =
+    controller.onStart(intent, startId)
 
   override fun onBind(intent: Intent?): IBinder {
     return Binder()
   }
 
   override fun onDestroy() {
-    controller.onDestroy(reason)
-
-    cancelAndJoinBlocking()
-
-    Logger.i("ClashService destroyed: ${reason ?: "successfully"}")
-
+    controller.onDestroy()
     super.onDestroy()
   }
 
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
+    Clash.onTrimMemory(level)
+  }
 
-    runtime.requestGc()
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun onLowMemory() {
+    super.onLowMemory()
+    Clash.onLowMemory()
   }
 }

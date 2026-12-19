@@ -12,8 +12,7 @@ class ProfileClient(private val remote: IProfileManager) {
     type: Profile.Type,
     name: String,
     source: String = "",
-    ageSecretKey: String? = null,
-  ): Uuid = remote.create(type, name, source, ageSecretKey)
+  ): Uuid = remote.create(type, name, source)
 
   suspend fun clone(uuid: Uuid): Uuid = remote.clone(uuid)
 
@@ -28,8 +27,7 @@ class ProfileClient(private val remote: IProfileManager) {
     name: String,
     source: String,
     interval: Long,
-    ageSecretKey: String? = null,
-  ) = remote.patch(uuid, name, source, interval, ageSecretKey)
+  ) = remote.patch(uuid, name, source, interval)
 
   suspend fun update(uuid: Uuid) = remote.update(uuid)
 

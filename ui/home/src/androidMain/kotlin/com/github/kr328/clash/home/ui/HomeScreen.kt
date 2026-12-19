@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,21 +28,26 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.Res as CommonRes
+import com.github.kr328.clash.common.close
 import com.github.kr328.clash.common.loading
 import com.github.kr328.clash.common.logs
 import com.github.kr328.clash.common.not_selected
@@ -51,13 +59,18 @@ import com.github.kr328.clash.common.settings
 import com.github.kr328.clash.common.stopped
 import com.github.kr328.clash.common.tabby
 import com.github.kr328.clash.common.tap_to_start
+import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.format_profile_activated
 import com.github.kr328.clash.home.format_traffic_forwarded
 import com.github.kr328.clash.home.help
+import com.github.kr328.clash.home.ignored_settings
 import com.github.kr328.clash.home.no_profile_selected
 import com.github.kr328.clash.home.profile
+import com.github.kr328.clash.home.profile_warnings
+import com.github.kr328.clash.home.quarantined_nodes
 import com.github.kr328.clash.home.vm.HomeViewModel
+import com.github.kr328.clash.service.R as ServiceR
 import com.github.kr328.clash.ui.component.Spacer
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineApps
@@ -68,6 +81,7 @@ import com.github.kr328.clash.ui.icon.BaselineSwapVerticalCircle
 import com.github.kr328.clash.ui.icon.BaselineSync
 import com.github.kr328.clash.ui.icon.BaselineViewList
 import com.github.kr328.clash.ui.icon.OutlineCheckCircle
+import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.OutlineNotInterested
 import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.PreviewTabby
@@ -89,6 +103,7 @@ internal fun HomeScreen(
   onOpenSettings: () -> Unit,
   onOpenHelp: () -> Unit,
 ) {
+  val trafficBlocked by viewModel.trafficBlocked.collectAsStateWithLifecycle()
   val clashRunning by viewModel.clashRunning.collectAsStateWithLifecycle()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -134,8 +149,10 @@ internal fun HomeScreen(
     modifier = modifier,
     snackbarHostState = snackbarHostState,
     clashRunning = clashRunning,
+    trafficBlocked = trafficBlocked,
     forwarded = uiState.forwarded,
     mode = uiState.mode,
+    configuration = uiState.configuration,
     profileName = uiState.profileName,
     hasProviders = uiState.hasProviders,
     isTransitioning = uiState.isTransitioning,
@@ -154,9 +171,11 @@ private fun HomeContent(
   modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   clashRunning: Boolean,
+  trafficBlocked: Boolean = false,
   forwarded: String?,
   mode: String?,
   profileName: String?,
+  configuration: UiConfiguration = UiConfiguration(),
   hasProviders: Boolean,
   isTransitioning: Boolean,
   onToggleStatus: () -> Unit,
@@ -181,7 +200,7 @@ private fun HomeContent(
         Modifier.fillMaxSize()
           .padding(innerPadding)
           .padding(horizontal = 30.dp)
-          .verticalScroll(rememberScrollState())
+          .verticalScroll(rememberScrollState()),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth().height(90.dp),
@@ -205,25 +224,28 @@ private fun HomeContent(
         icon =
           when {
             isTransitioning -> TabbyIcons.BaselineSync
+            trafficBlocked -> TabbyIcons.OutlineNotInterested
             clashRunning -> TabbyIcons.OutlineCheckCircle
             else -> TabbyIcons.OutlineNotInterested
           },
         text =
           when {
             isTransitioning -> stringResource(CommonRes.string.loading)
+            trafficBlocked -> androidStringResource(ServiceR.string.vpn_traffic_blocked)
             clashRunning -> stringResource(CommonRes.string.running)
             else -> stringResource(CommonRes.string.stopped)
           },
         subtext =
           when {
             isTransitioning -> null
+            trafficBlocked -> androidStringResource(ServiceR.string.vpn_profile_failed)
             clashRunning && forwarded != null ->
               stringResource(Res.string.format_traffic_forwarded, forwarded)
             else -> stringResource(CommonRes.string.tap_to_start)
           },
         backgroundColor =
           when {
-            isTransitioning -> stoppedColor
+            isTransitioning || trafficBlocked -> stoppedColor
             clashRunning -> MaterialTheme.colorScheme.primary
             else -> stoppedColor
           },
@@ -232,7 +254,7 @@ private fun HomeContent(
         enabled = !isTransitioning,
       )
 
-      AnimatedVisibility(visible = clashRunning) {
+      AnimatedVisibility(visible = clashRunning && !trafficBlocked) {
         HomeActionCard(
           modifier = Modifier.padding(vertical = cardMarginVertical),
           icon = TabbyIcons.BaselineApps,
@@ -249,12 +271,27 @@ private fun HomeContent(
         icon = TabbyIcons.BaselineViewList,
         text = stringResource(Res.string.profile),
         subtext =
-          if (profileName != null) stringResource(Res.string.format_profile_activated, profileName)
-          else stringResource(CommonRes.string.not_selected),
+          when {
+            profileName == null -> stringResource(CommonRes.string.not_selected)
+            trafficBlocked -> profileName
+            else -> stringResource(Res.string.format_profile_activated, profileName)
+          },
         backgroundColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         onClick = onOpenProfiles,
       )
+
+      if (clashRunning && configuration.hasWarnings) {
+        var expanded by remember(configuration, profileName) { mutableStateOf(false) }
+        val count = configuration.warnings.size + configuration.ignoredSettings.size
+        HomeActionLabel(
+          modifier = Modifier.padding(vertical = labelMarginVertical),
+          icon = TabbyIcons.OutlineInfo,
+          text = "${stringResource(Res.string.profile_warnings)} ($count)",
+          onClick = { expanded = true },
+        )
+        if (expanded) ProfileWarningsDialog(configuration) { expanded = false }
+      }
 
       AnimatedVisibility(visible = clashRunning && hasProviders) {
         HomeActionLabel(
@@ -284,6 +321,59 @@ private fun HomeContent(
         onClick = onOpenHelp,
       )
     }
+  }
+}
+
+@Composable
+private fun ProfileWarningsDialog(configuration: UiConfiguration, onDismiss: () -> Unit) {
+  val (quarantined, others) =
+    remember(configuration) { configuration.warnings.partition { it.quarantined } }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(Res.string.profile_warnings)) },
+    text = {
+      LazyColumn {
+        if (quarantined.isNotEmpty()) {
+          item {
+            Text(
+              "${stringResource(Res.string.quarantined_nodes)} (${quarantined.size})",
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.error,
+            )
+          }
+          items(quarantined) { warning ->
+            WarningItem(warning.subject?.name ?: warning.path, warning.message)
+          }
+        }
+        if (configuration.ignoredSettings.isNotEmpty()) {
+          item {
+            WarningItem(
+              stringResource(Res.string.ignored_settings),
+              configuration.ignoredSettings.joinToString(),
+            )
+          }
+        }
+        items(others) { warning ->
+          WarningItem(
+            listOfNotNull(warning.subject?.name, warning.path.ifBlank { null }, warning.code)
+              .distinct()
+              .joinToString(" · "),
+            warning.message,
+          )
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = onDismiss) { Text(stringResource(CommonRes.string.close)) }
+    },
+  )
+}
+
+@Composable
+private fun WarningItem(title: String, message: String) {
+  Column(Modifier.padding(vertical = 6.dp)) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(message, style = MaterialTheme.typography.bodyMedium)
   }
 }
 

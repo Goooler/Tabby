@@ -3,30 +3,30 @@
   extends: [
     'github>goooler/renovate-config:default.json5',
   ],
-  'git-submodules': {
-    enabled: true,
-  },
-  // Clone submodules so local Go replace directives to ./clash can be resolved during go mod tidy.
-  cloneSubmodules: true,
-  // Run go mod tidy on both main and foss modules in dependency order after Go dependency updates.
-  postUpdateOptions: [
-    'gomodTidyAll',
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^gradle\\/libs\\.versions\\.toml$/'],
+      matchStrings: ['(?:^|\\n)(?<depName>concord) = "(?<currentValue>android-v[0-9.+]+)"'],
+      datasourceTemplate: 'github-releases',
+      packageNameTemplate: 'Goooler/concord',
+      // The number after "+" orders releases, including +9 to +10.
+      versioningTemplate: 'regex:^android-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\+(?<build>\\d+))?$',
+    },
   ],
   packageRules: [
     {
-      groupName: 'Mihomo',
-      matchPackageNames: [
-        'github.com/metacubex/mihomo',
-        'core/src/foss/golang/clash',
-        'https://github.com/MetaCubeX/mihomo',
-      ],
+      // The GitHub Releases manager above updates the shared version for these Ivy artifacts.
+      matchManagers: ['gradle'],
+      matchPackageNames: ['io.github.goooler.concord:*'],
+      enabled: false,
     },
     {
-      matchPackageNames: [
-        'cfa',
-      ],
-      // Ignore internal virtual module 'cfa' from remote package lookups.
-      enabled: false,
+      matchPackageNames: ['Goooler/concord'],
+      pinDigests: false,
+      separateMajorMinor: false,
+      draftPR: true,
+      automerge: false,
     },
   ],
 }

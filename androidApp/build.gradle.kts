@@ -1,14 +1,15 @@
 import com.android.build.api.variant.FilterConfiguration
+import com.android.sdklib.devices.Abi
 import de.undercouch.gradle.tasks.download.Download
 import java.util.Properties
 
 plugins {
-  alias(libs.plugins.android.application)
-  alias(libs.plugins.kotlin.compose)
+  id("tabby.android.application")
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.jb.compose)
   alias(libs.plugins.download)
 }
+
+val supportedAbis = providers.gradleProperty("tabby.abis").get().split(",").toSet()
 
 android {
   namespace = "com.github.kr328.clash.app"
@@ -44,7 +45,14 @@ android {
   }
 
   packaging {
-    jniLibs { useLegacyPackaging = true }
+    jniLibs {
+      useLegacyPackaging = true
+      // Preserve the exact release binaries verified against dist.json.
+      keepDebugSymbols += setOf("**/libconcord.so", "**/libconcord_tsnet.so")
+      // The universal APK must only advertise ABIs that include Concord.
+      val excludedAbis = Abi.entries.map { it.toString() } - supportedAbis
+      excludes += excludedAbis.map { "**/$it/*.so" }
+    }
     resources { excludes.add("DebugProbesKt.bin") }
   }
 
@@ -53,7 +61,7 @@ android {
       isEnable = true
       isUniversalApk = true
       reset()
-      include("arm64-v8a", "x86_64")
+      include(*supportedAbis.toTypedArray())
     }
   }
 }
@@ -78,21 +86,19 @@ dependencies {
   implementation(projects.ui.crash)
   implementation(projects.ui.home)
   implementation(projects.ui.log)
-  implementation(projects.ui.proxy)
   implementation(projects.ui.profile)
+  implementation(projects.ui.proxy)
   implementation(projects.ui.settings)
-
+  implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.core)
+  implementation(libs.jetbrains.androidx.navigation3.ui)
+  implementation(libs.jetbrains.compose.uiToolingPreview)
+  implementation(libs.koin.android)
   implementation(libs.kotlin.coroutine.android)
 
-  implementation(libs.androidx.core)
-  implementation(libs.androidx.activity.compose)
-
-  implementation(libs.jetbrains.compose.uiToolingPreview)
   debugImplementation(libs.jetbrains.compose.uiTooling)
 
-  implementation(libs.jetbrains.androidx.navigation3.ui)
-
-  implementation(libs.koin.android)
+  androidTestImplementation(libs.bundles.androidTest)
 }
 
 val downloadGeoFiles =
@@ -103,7 +109,7 @@ val downloadGeoFiles =
         "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.metadb",
         "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat",
         "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb",
-      )
+      ),
     )
     dest("src/main/assets")
     onlyIfModified(true)

@@ -3,15 +3,6 @@
   <string name="access_control_mode">Chế độ kiểm soát truy cập</string>
   <string name="access_control_packages">Các gói kiểm soát truy cập</string>
   <string name="access_control_packages_summary">Định cấu hình quyền truy cập cho các ứng dụng</string>
-  <string name="age_key_category">Khóa Age</string>
-  <string name="age_key_copy">Sao chép</string>
-  <string name="age_key_generate">Tạo</string>
-  <string name="age_key_generate_summary">Nhấn để tạo</string>
-  <string name="age_key_to_public">Từ khóa bí mật</string>
-  <string name="age_public_key">Khóa công khai Age</string>
-  <string name="age_public_key_error">Khóa công khai Age không hợp lệ</string>
-  <string name="age_secret_key">Khóa bí mật Age</string>
-  <string name="age_secret_key_error">Khóa bí mật Age không hợp lệ</string>
   <string name="allow_all_apps">Cho phép tất cả các ứng dụng</string>
   <string name="allow_bypass">Cho phép bỏ qua</string>
   <string name="allow_bypass_summary">Cho phép tất cả các ứng dụng bỏ qua kết nối VPN này</string>
@@ -52,7 +43,6 @@
   <string name="error">Lỗi</string>
   <string name="export_to_clipboard">Nhập từ khay nhớ tạm</string>
   <string name="external_controller">Bộ điều khiển bên ngoài</string>
-  <string name="external_controller_tls">Bộ điều khiển bên ngoài TLS</string>
   <string name="fakeip">Fake-IP thành ánh xạ miền</string>
   <string name="fakeip_filter">Bộ lọc Fake-IP</string>
   <string name="fakeip_filter_mode">Chế độ lọc Fake-IP</string>
@@ -63,7 +53,6 @@
   <string name="force_domain">Buộc tên miền</string>
   <string name="force_enable">Buộc bật</string>
   <string name="general">Chung</string>
-  <string name="geodata_mode">Chế độ dữ liệu địa lý</string>
   <string name="geofile_import_failed">Nhập thất bại</string>
   <string name="geofile_imported">Đã nhập %1$s</string>
   <string name="geofile_unknown_db_format">Định dạng cơ sở dữ liệu không xác định</string>
@@ -110,7 +99,6 @@
   <string name="port_whitelist">Danh sách trắng cổng</string>
   <string name="prefer_h3">Ưu tiên h3</string>
   <string name="press_to_import">Chạm để nhập...</string>
-  <string name="redirect_port">Cổng Redirect</string>
   <string name="reset_override_settings">Đặt lại cài đặt ghi đè</string>
   <string name="reset_override_settings_message">Tất cả cài đặt ghi đè sẽ bị hủy</string>
   <string name="reverse">Đảo ngược</string>
@@ -148,13 +136,9 @@
   <string name="strict">Nghiêm ngặt</string>
   <string name="system_apps">Ứng dụng hệ thống</string>
   <string name="system_proxy">Proxy hệ thống</string>
-  <string name="system_proxy_summary">Đính kèm proxy,http vào hệ thống Vpn</string>
+  <string name="system_proxy_summary">Đặt proxy HTTP cho VPN. Ứng dụng trên thiết bị này có thể kết nối mà không cần mật khẩu.</string>
   <string name="tcp_concurrent">TCP đồng thời</string>
-  <string name="tproxy_port">Cổng TProxy</string>
-  <string name="tun_stack_gvisor">Gvisor</string>
-  <string name="tun_stack_mixed">Mixed</string>
-  <string name="tun_stack_mode">Chế độ xếp chồng dữ liệu</string>
-  <string name="tun_stack_system">Hệ thống</string>
+  <string name="tun_congestion_controller">Kiểm soát tắc nghẽn TUN</string>
   <string name="unified_delay">Độ trễ thống nhất</string>
   <string name="update_time">Thời gian cập nhật</string>
   <string name="use_built_in">Sử dụng tích hợp</string>

@@ -34,10 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -204,7 +205,11 @@ private fun ProxyContent(
 
   if (menuVisible) {
     ModalBottomSheet(
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      sheetState =
+        rememberBottomSheetState(
+          initialValue = SheetValue.Hidden,
+          enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
       onDismissRequest = { menuVisible = false },
     ) {
       ProxyMenuSheetContent(
@@ -256,7 +261,7 @@ private fun ProxyContent(
           onClick = {
             scrollSelectedToTopRequestPage = pagerState?.currentPage ?: uiState.currentPage
             scrollSelectedToTopRequestVersion += 1
-          }
+          },
         ) {
           Icon(
             imageVector = TabbyIcons.BaselineCircleCenter,
@@ -280,7 +285,7 @@ private fun ProxyContent(
             val currentGridState =
               gridStates.getOrNull(validPagerState.currentPage) ?: return@FloatingActionButton
             scope.launch { currentGridState.animateScrollToItem(0) }
-          }
+          },
         ) {
           Icon(
             imageVector = TabbyIcons.BaselineArrowUp,
@@ -670,7 +675,7 @@ private fun ProxyContentPreview() {
               linkIndex = -1,
             ),
           ),
-      )
+      ),
     )
   }
 

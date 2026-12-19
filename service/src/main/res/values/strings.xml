@@ -15,4 +15,6 @@
   <string name="running">Running</string>
   <string name="update_failure">Update Failure</string>
   <string name="update_successfully">Update Successfully</string>
+  <string name="vpn_profile_failed">Reload or choose another profile to retry.</string>
+  <string name="vpn_traffic_blocked">VPN traffic blocked</string>
 </resources>

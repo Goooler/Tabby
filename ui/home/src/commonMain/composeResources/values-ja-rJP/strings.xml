@@ -14,9 +14,12 @@
   <string name="github_issues">GitHub Issues</string>
   <string name="google_play">Google Play</string>
   <string name="help">ヘルプ</string>
+  <string name="ignored_settings">無視された設定</string>
   <string name="no_profile_selected">プロファイルが選択されていません</string>
   <string name="open">開く</string>
   <string name="profile">プロファイル</string>
+  <string name="profile_warnings">プロファイルの警告</string>
+  <string name="quarantined_nodes">隔離されたノード</string>
   <string name="sources">ソース</string>
   <string name="tips_help"><![CDATA[Tabby は<strong>無料アプリ</strong>です。当開発者は<strong>一切のプロキシサービスを提供していません。</strong> <strong>サービスに関する問い合わせはご遠慮ください。</strong>]]></string>
   <string name="update_available">新しいバージョンが利用可能です</string>

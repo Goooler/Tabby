@@ -1,72 +1,49 @@
 package com.github.kr328.clash.service.clash
 
-import co.touchlab.kermit.Logger
+import android.app.Service
+import android.os.Build
 import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.service.clash.module.Module
-import kotlinx.coroutines.CoroutineScope
+import com.github.kr328.clash.service.clash.module.ConfigurationModule
+import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
+import com.github.kr328.clash.service.clash.module.NetworkObserveModule
+import com.github.kr328.clash.service.clash.module.StaticNotificationModule
+import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.selects.select
 
-private val globalLock = Mutex()
-
-interface ClashRuntimeScope {
-  fun <E, T : Module<E>> install(module: T): T
-}
-
-interface ClashRuntime {
-  fun launch()
-
-  fun requestGc()
-}
-
-fun CoroutineScope.clashRuntime(block: suspend ClashRuntimeScope.() -> Unit): ClashRuntime {
-  return object : ClashRuntime {
-    override fun launch() {
-      launch(Dispatchers.IO) {
-        globalLock.withLock {
-          Logger.d("ClashRuntime: initialize")
-
-          try {
-            val modules = mutableListOf<Module<*>>()
-
-            Clash.reset()
-            Clash.clearOverride(Clash.OverrideSlot.Session)
-
-            val scope =
-              object : ClashRuntimeScope {
-                override fun <E, T : Module<E>> install(module: T): T {
-                  launch {
-                    modules.add(module)
-
-                    module.execute()
-                  }
-
-                  return module
-                }
-              }
-
-            scope.block()
-
-            cancel()
-          } finally {
-            withContext(NonCancellable) {
-              Clash.reset()
-              Clash.clearOverride(Clash.OverrideSlot.Session)
-
-              Logger.d("ClashRuntime: destroyed")
+internal suspend fun runRuntime(service: Service, tun: Clash.Tun?): String? {
+  var reason: String? = null
+  Clash.withRuntime(tun) {
+    coroutineScope {
+      val config = ConfigurationModule(service, tun != null)
+      val network = NetworkObserveModule(service)
+      val notification =
+        if (ServiceStore(service).dynamicNotification) DynamicNotificationModule(service)
+        else StaticNotificationModule(service)
+      launch(Dispatchers.Main.immediate) { notification.execute() }
+      launch { network.execute() }
+      launch { config.execute() }
+      while (isActive) {
+        val quit = select {
+          config.onEvent {
+            reason = it.message
+            true
+          }
+          network.onEvent { network ->
+            if (tun != null && Build.VERSION.SDK_INT == 28) {
+              tun.service.setUnderlyingNetworks(network?.let { arrayOf(it) })
             }
+            false
           }
         }
+        if (quit) break
       }
-    }
-
-    override fun requestGc() {
-      Clash.forceGc()
+      coroutineContext.cancelChildren()
     }
   }
+  return reason
 }

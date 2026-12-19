@@ -24,11 +24,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ import com.github.kr328.clash.glue.util.toDateStr
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.duplicate
 import com.github.kr328.clash.profile.edit
+import com.github.kr328.clash.profile.encrypted_profile_unsupported
 import com.github.kr328.clash.profile.format_type_unsaved
 import com.github.kr328.clash.profile.update
 import com.github.kr328.clash.profile.update_all
@@ -158,36 +160,42 @@ private fun ProfilesContent(
 
   menuProfile?.let { profile ->
     ModalBottomSheet(
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      sheetState =
+        rememberBottomSheetState(
+          initialValue = SheetValue.Hidden,
+          enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
       onDismissRequest = { menuProfile = null },
     ) {
-      if (profile.imported && profile.type != File) {
+      if (!profile.encrypted) {
+        if (profile.imported && profile.type != File) {
+          ProfilesMenuAction(
+            icon = TabbyIcons.BaselineUpdate,
+            text = stringResource(Res.string.update),
+            onClick = {
+              menuProfile = null
+              onUpdate(profile)
+            },
+          )
+        }
         ProfilesMenuAction(
-          icon = TabbyIcons.BaselineUpdate,
-          text = stringResource(Res.string.update),
+          icon = TabbyIcons.BaselineEdit,
+          text = stringResource(Res.string.edit),
           onClick = {
             menuProfile = null
-            onUpdate(profile)
+            onEdit(profile)
           },
         )
-      }
-      ProfilesMenuAction(
-        icon = TabbyIcons.BaselineEdit,
-        text = stringResource(Res.string.edit),
-        onClick = {
-          menuProfile = null
-          onEdit(profile)
-        },
-      )
-      if (profile.imported) {
-        ProfilesMenuAction(
-          icon = TabbyIcons.BaselineContentCopy,
-          text = stringResource(Res.string.duplicate),
-          onClick = {
-            menuProfile = null
-            onDuplicate(profile)
-          },
-        )
+        if (profile.imported) {
+          ProfilesMenuAction(
+            icon = TabbyIcons.BaselineContentCopy,
+            text = stringResource(Res.string.duplicate),
+            onClick = {
+              menuProfile = null
+              onDuplicate(profile)
+            },
+          )
+        }
       }
       ProfilesMenuAction(
         icon = TabbyIcons.OutlineDelete,
@@ -257,7 +265,9 @@ private fun ProfileItem(
   val itemTextMargin = dimens.itemTextMargin
 
   val profileTypeText =
-    if (profile.pending) {
+    if (profile.encrypted) {
+      stringResource(Res.string.encrypted_profile_unsupported)
+    } else if (profile.pending) {
       stringResource(Res.string.format_type_unsaved, profile.type.text())
     } else {
       profile.type.text()
@@ -322,7 +332,7 @@ private fun ProfileItem(
 
       Box(
         modifier =
-          Modifier.width(1.dp).height(itemMinHeight).background(MaterialTheme.colorScheme.outline)
+          Modifier.width(1.dp).height(itemMinHeight).background(MaterialTheme.colorScheme.outline),
       )
 
       IconButton(onClick = onMenuClick, modifier = Modifier.padding(horizontal = 4.dp)) {

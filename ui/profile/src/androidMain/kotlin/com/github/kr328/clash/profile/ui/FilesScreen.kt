@@ -25,10 +25,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,7 +127,7 @@ internal fun FilesScreen(
         }
         is OpenFile -> {
           openFileLauncher.launch(
-            Intent(Intent.ACTION_VIEW).setDataAndType(event.uri, "text/plain").grantPermissions()
+            Intent(Intent.ACTION_VIEW).setDataAndType(event.uri, "text/plain").grantPermissions(),
           )
         }
         is RequestImport -> {
@@ -184,7 +185,11 @@ private fun FilesContent(
 
   if (menuConfigFile != null) {
     ModalBottomSheet(
-      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+      sheetState =
+        rememberBottomSheetState(
+          initialValue = SheetValue.Hidden,
+          enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
       onDismissRequest = { menuConfigFile = null },
     ) {
       val file = menuConfigFile!!
@@ -303,7 +308,7 @@ private fun TextInputDialog(
 
   var inputText by remember {
     mutableStateOf(
-      TextFieldValue(text = initialText, selection = TextRange(initialValue?.length ?: 0))
+      TextFieldValue(text = initialText, selection = TextRange(initialValue?.length ?: 0)),
     )
   }
   var inputError by remember { mutableStateOf(if (!validator(initialText)) error else null) }

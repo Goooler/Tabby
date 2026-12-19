@@ -12,8 +12,6 @@ import kotlinx.serialization.Transient
 data class ConfigurationOverride(
   @SerialName("port") val httpPort: Int? = null,
   @SerialName("socks-port") val socksPort: Int? = null,
-  @SerialName("redir-port") val redirectPort: Int? = null,
-  @SerialName("tproxy-port") val tproxyPort: Int? = null,
   @SerialName("mixed-port") val mixedPort: Int? = null,
   val authentication: List<String>? = null,
   @SerialName("allow-lan") val allowLan: Boolean? = null,
@@ -22,13 +20,11 @@ data class ConfigurationOverride(
   @SerialName("log-level") val logLevel: LogMessage.Level? = null,
   val ipv6: Boolean? = null,
   @SerialName("external-controller") val externalController: String? = null,
-  @SerialName("external-controller-tls") val externalControllerTLS: String? = null,
   @SerialName("external-controller-cors")
   val externalControllerCors: ExternalControllerCors = ExternalControllerCors(),
   val secret: String? = null,
   val hosts: Map<String, String>? = null,
   @SerialName("unified-delay") val unifiedDelay: Boolean? = null,
-  @SerialName("geodata-mode") val geodataMode: Boolean? = null,
   @SerialName("tcp-concurrent") val tcpConcurrent: Boolean? = null,
   @SerialName("find-process-mode") val findProcessMode: FindProcessMode? = null,
   val dns: Dns = Dns(),

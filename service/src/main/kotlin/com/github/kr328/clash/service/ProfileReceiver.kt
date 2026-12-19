@@ -87,7 +87,10 @@ class ProfileReceiver : BroadcastReceiver(), KoinComponent {
 
       context.getSystemService<AlarmManager>()?.cancel(intent)
 
-      if (imported.interval < 15.minutes.inWholeMilliseconds) return
+      if (
+        !imported.ageSecretKey.isNullOrBlank() || imported.interval < 15.minutes.inWholeMilliseconds
+      )
+        return
 
       val current = System.currentTimeMillis()
       val last =

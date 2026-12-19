@@ -1,8 +1,6 @@
 pluginManagement {
+  includeBuild("build-logic")
   repositories {
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-      mavenContent { includeGroupAndSubgroups("io.github.goooler.golang") }
-    }
     google {
       mavenContent {
         includeGroupAndSubgroups("androidx")
@@ -26,11 +24,22 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
+    exclusiveContent {
+      forRepository {
+        ivy {
+          name = "Concord"
+          url = uri("https://github.com/Goooler/concord/releases/download")
+          patternLayout { artifact("[revision]/[artifact].[ext]") }
+          metadataSources { artifact() }
+        }
+      }
+      filter { includeGroup("io.github.goooler.concord") }
+    }
   }
 }
 
 plugins {
-  id("com.gradle.develocity") version "4.5.1"
+  id("com.gradle.develocity") version "4.6.2"
 }
 
 develocity {
@@ -52,8 +61,8 @@ include(
   ":androidApp",
   ":core",
   ":core:model",
-  ":service",
   ":core:database",
+  ":service",
   ":service:remote",
   ":common",
   ":glue",

@@ -32,14 +32,11 @@ import com.github.kr328.clash.common.name
 import com.github.kr328.clash.common.ok
 import com.github.kr328.clash.common.url
 import com.github.kr328.clash.core.model.Profile
-import com.github.kr328.clash.glue.util.ValidatorAgeSecretKey
 import com.github.kr328.clash.glue.util.ValidatorAutoUpdateInterval
 import com.github.kr328.clash.glue.util.ValidatorHttpUrl
 import com.github.kr328.clash.glue.util.ValidatorNotBlank
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.accept_http_content
-import com.github.kr328.clash.profile.age_secret_key
-import com.github.kr328.clash.profile.age_secret_key_hint
 import com.github.kr328.clash.profile.auto_update
 import com.github.kr328.clash.profile.browse_configuration_providers
 import com.github.kr328.clash.profile.browse_files
@@ -53,7 +50,6 @@ import com.github.kr328.clash.profile.tips_properties
 import com.github.kr328.clash.profile.vm.PropertiesViewModel
 import com.github.kr328.clash.ui.component.ModelProgressBarDialog
 import com.github.kr328.clash.ui.component.TabbyScaffold
-import com.github.kr328.clash.ui.icon.BaselineKey
 import com.github.kr328.clash.ui.icon.BaselineSave
 import com.github.kr328.clash.ui.icon.OutlineFolder
 import com.github.kr328.clash.ui.icon.OutlineInbox
@@ -118,7 +114,6 @@ internal fun PropertiesScreen(
       onNameChanged = viewModel::onNameChanged,
       onUrlChanged = viewModel::onUrlChanged,
       onIntervalChanged = viewModel::onIntervalChanged,
-      onAgeSecretKeyChanged = viewModel::onAgeSecretKeyChanged,
     )
   }
 }
@@ -137,7 +132,6 @@ private fun PropertiesContent(
   onNameChanged: (String) -> Unit,
   onUrlChanged: (String) -> Unit,
   onIntervalChanged: (Long) -> Unit,
-  onAgeSecretKeyChanged: (String?) -> Unit,
 ) {
   var showExitWithoutSavingDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -246,22 +240,6 @@ private fun PropertiesContent(
             }
           },
         )
-        textFieldPreference(
-          key = "age_secret_key",
-          value = profile.ageSecretKey ?: "",
-          onValueChange = { newKey ->
-            val key = newKey.ifBlank { null }
-            if (key != profile.ageSecretKey) {
-              onAgeSecretKeyChanged(key)
-            }
-          },
-          title = { Text(stringResource(Res.string.age_secret_key)) },
-          textToValue = { input -> if (ValidatorAgeSecretKey(input)) input else null },
-          icon = { Icon(imageVector = TabbyIcons.BaselineKey, contentDescription = null) },
-          summary = {
-            Text(profile.ageSecretKey ?: stringResource(Res.string.age_secret_key_hint))
-          },
-        )
         preference(
           key = "browse_files",
           title = { Text(stringResource(Res.string.browse_files)) },
@@ -335,6 +313,5 @@ private fun PropertiesContentPreview() {
     onNameChanged = {},
     onUrlChanged = {},
     onIntervalChanged = {},
-    onAgeSecretKeyChanged = {},
   )
 }

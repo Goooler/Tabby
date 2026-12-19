@@ -18,7 +18,7 @@ data class Profile(
   val updatedAt: Long,
   val imported: Boolean,
   val pending: Boolean,
-  val ageSecretKey: String? = null,
+  val encrypted: Boolean = false,
 ) {
   enum class Type {
     File,
