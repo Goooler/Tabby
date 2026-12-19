@@ -1,18 +1,16 @@
 package com.github.kr328.clash.profile.vm
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.unknown
-import com.github.kr328.clash.core.model.Profile
-import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.util.withProfile
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.active_unsaved_tips
 import com.github.kr328.clash.profile.encrypted_profile_unsupported
+import com.github.kr328.clash.profile.model.Profile
 import com.github.kr328.clash.profile.toast_profile_updated_complete
 import com.github.kr328.clash.profile.toast_profile_updated_failed
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
-internal class ProfilesViewModel(private val application: Application) : ViewModel() {
+internal class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel() {
   private var elapsedJob: Job? = null
   private var fetchJob: Job? = null
 
@@ -40,19 +38,11 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
 
   init {
     viewModelScope.launch {
-      Remote.broadcasts.event.collect { event ->
+      repository.events.collect { event ->
         when (event) {
-          ServiceRecreated,
-          Started,
-          ProfileChanged,
-          ProfileLoaded -> fetch()
-          is Stopped -> Unit
-          is ProfileUpdateCompleted -> {
-            event.uuid?.let { uuid -> showProfileUpdateCompleted(uuid) }
-          }
-          is ProfileUpdateFailed -> {
-            event.uuid?.let { uuid -> showProfileUpdateFailed(uuid, event.reason) }
-          }
+          ProfileEvent.Changed -> fetch()
+          is ProfileEvent.Updated -> showProfileUpdateCompleted(event.uuid)
+          is ProfileEvent.Failed -> showProfileUpdateFailed(event.uuid, event.reason)
         }
       }
     }
@@ -79,7 +69,7 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
           EventState.ShowMessage(getString(Res.string.encrypted_profile_unsupported)),
         )
       } else if (profile.imported) {
-        withProfile { setActive(profile.uuid) }
+        repository.activate(profile.uuid)
       } else {
         eventState.tryEmit(
           EventState.ShowEditableMessage(
@@ -97,13 +87,7 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
     viewModelScope.launch {
       uiState.update { it.copy(allUpdating = true) }
       try {
-        withProfile {
-          queryAll().forEach { profile ->
-            if (!profile.encrypted && profile.imported && profile.type != File) {
-              update(profile.uuid)
-            }
-          }
-        }
+        repository.list().filter { it.canUpdate }.forEach { repository.update(it.uuid) }
       } finally {
         uiState.update { it.copy(allUpdating = false) }
       }
@@ -111,7 +95,8 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
   }
 
   fun onUpdate(profile: Profile) {
-    viewModelScope.launch { withProfile { update(profile.uuid) } }
+    if (!profile.canUpdate) return
+    viewModelScope.launch { repository.update(profile.uuid) }
   }
 
   fun onEdit(profile: Profile) {
@@ -120,22 +105,22 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
 
   fun onDuplicate(profile: Profile) {
     viewModelScope.launch {
-      val uuid = withProfile { clone(profile.uuid) }
+      val uuid = repository.duplicate(profile.uuid)
       eventState.tryEmit(EventState.OpenEdit(uuid))
     }
   }
 
   fun onDelete(profile: Profile) {
-    viewModelScope.launch { withProfile { delete(profile.uuid) } }
+    viewModelScope.launch { repository.delete(profile.uuid) }
   }
 
   fun fetch() {
     fetchJob?.cancel()
     fetchJob = viewModelScope.launch {
-      val profiles = withProfile { queryAll() }
+      val profiles = repository.list()
       val hasUpdatableProfile =
         withContext(Dispatchers.Default) {
-          profiles.any { !it.encrypted && it.imported && it.type != File }
+          profiles.any { it.canUpdate }
         }
 
       uiState.update { it.copy(profiles = profiles, hasUpdatableProfile = hasUpdatableProfile) }
@@ -148,20 +133,20 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
     elapsedJob = viewModelScope.launch {
       while (isActive) {
         delay(1.minutes)
-        uiState.update { it.copy(currentTime = System.currentTimeMillis()) }
+        uiState.update { it.copy(currentTime = Clock.System.now().toEpochMilliseconds()) }
       }
     }
   }
 
   private suspend fun showProfileUpdateCompleted(uuid: Uuid) {
-    val name = withProfile { queryByUUID(uuid)?.name.orEmpty() }
+    val name = repository.get(uuid)?.name.orEmpty()
     eventState.tryEmit(
       EventState.ShowMessage(getString(Res.string.toast_profile_updated_complete, name)),
     )
   }
 
   private suspend fun showProfileUpdateFailed(uuid: Uuid, reason: String?) {
-    val name = withProfile { queryByUUID(uuid)?.name.orEmpty() }
+    val name = repository.get(uuid)?.name.orEmpty()
     val displayReason = reason?.takeUnless { it.isBlank() } ?: getString(CommonRes.string.unknown)
     eventState.tryEmit(
       EventState.ShowEditableMessage(
@@ -175,7 +160,7 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
     val profiles: List<Profile> = emptyList(),
     val allUpdating: Boolean = false,
     val hasUpdatableProfile: Boolean = false,
-    val currentTime: Long = System.currentTimeMillis(),
+    val currentTime: Long = Clock.System.now().toEpochMilliseconds(),
   )
 
   sealed interface EventState {

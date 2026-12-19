@@ -1,25 +1,21 @@
 package com.github.kr328.clash.profile.vm
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.unknown
-import com.github.kr328.clash.core.model.FetchStatus
-import com.github.kr328.clash.core.model.Profile
-import com.github.kr328.clash.glue.util.withProfile
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.empty_name
 import com.github.kr328.clash.profile.format_fetching_configuration
 import com.github.kr328.clash.profile.format_fetching_provider
 import com.github.kr328.clash.profile.initializing
 import com.github.kr328.clash.profile.invalid_url
+import com.github.kr328.clash.profile.model.Profile
 import com.github.kr328.clash.profile.verifying
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,7 +26,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 internal class PropertiesViewModel(
-  private val application: Application,
+  private val repository: ProfileRepository,
   private val scope: CoroutineScope,
 ) : ViewModel() {
   private var rootUuid: Uuid? = null
@@ -47,7 +43,7 @@ internal class PropertiesViewModel(
     rootUuid = uuid
 
     viewModelScope.launch {
-      val profile = withProfile { queryByUUID(uuid) }
+      val profile = repository.get(uuid)
       if (profile == null) {
         eventState.tryEmit(EventState.Finish(false))
         return@launch
@@ -61,19 +57,15 @@ internal class PropertiesViewModel(
       val profile = uiState.value.profile ?: return
       viewModelScope.launch {
         runCatching {
-          withProfile {
-            patch(
-              profile.uuid,
-              profile.name,
-              profile.source,
-              profile.interval,
-            )
-          }
+          repository.patch(profile)
         }
           .onFailure { e -> Logger.e("Auto save profile failed: ${e.message}", e) }
           .onSuccess {
             uiState.update { state ->
-              state.copy(originalProfile = profile.copy(), hasUnsavedChanges = false)
+              state.copy(
+                originalProfile = profile,
+                hasUnsavedChanges = state.profile?.let { hasUnsavedChanges(it, profile) } == true,
+              )
             }
           }
       }
@@ -84,7 +76,7 @@ internal class PropertiesViewModel(
     rootUuid?.let { uuid ->
       scope.launch {
         try {
-          withProfile { release(uuid) }
+          repository.release(uuid)
         } catch (e: Exception) {
           Logger.e("Release profile failed: ${e.message}", e)
         }
@@ -148,15 +140,7 @@ internal class PropertiesViewModel(
 
       try {
         withProcessing { updateStatus ->
-          withProfile {
-            patch(
-              profile.uuid,
-              profile.name,
-              profile.source,
-              profile.interval,
-            )
-            coroutineScope { commit(profile.uuid) { launch { updateStatus(it) } } }
-          }
+          repository.commit(profile, updateStatus)
         }
         canceled = true
         eventState.tryEmit(EventState.Finish(true))
@@ -167,7 +151,9 @@ internal class PropertiesViewModel(
     }
   }
 
-  private suspend fun withProcessing(executeTask: suspend (suspend (FetchStatus) -> Unit) -> Unit) {
+  private suspend fun withProcessing(
+    executeTask: suspend (suspend (FetchProgress) -> Unit) -> Unit,
+  ) {
     try {
       withContext(Dispatchers.Main) {
         uiState.update {
@@ -195,7 +181,7 @@ internal class PropertiesViewModel(
     }
   }
 
-  private suspend fun applyProgressStatus(status: FetchStatus) {
+  private suspend fun applyProgressStatus(status: FetchProgress) {
     uiState.update { current ->
       val newProgress =
         when (status.action) {
@@ -204,7 +190,7 @@ internal class PropertiesViewModel(
               text =
                 getString(
                   Res.string.format_fetching_configuration,
-                  status.args.getOrNull(0).orEmpty(),
+                  status.source,
                 ),
               isIndeterminate = true,
             )
@@ -214,7 +200,7 @@ internal class PropertiesViewModel(
               text =
                 getString(
                   Res.string.format_fetching_provider,
-                  status.args.getOrNull(0).orEmpty(),
+                  status.source,
                 ),
               isIndeterminate = false,
               max = status.max,
@@ -229,7 +215,6 @@ internal class PropertiesViewModel(
               progress = status.progress,
             )
           }
-          SubscriptionInfo -> current.progress
         }
       current.copy(progress = newProgress)
     }

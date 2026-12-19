@@ -1,6 +1,4 @@
-package com.github.kr328.clash.glue.util
-
-import com.github.kr328.clash.common.util.PatternFileName
+package com.github.kr328.clash.common.util
 
 typealias Validator = (String) -> Boolean
 

@@ -1,17 +1,16 @@
 package com.github.kr328.clash.profile.vm
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.core.model.Provider
-import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.format_update_provider_failure
+import com.github.kr328.clash.profile.model.Provider
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,7 +20,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
-internal class ProvidersViewModel(private val application: Application) : ViewModel() {
+internal interface ProviderRepository {
+  val profileLoaded: Flow<Unit>
+
+  suspend fun list(): List<Provider>
+
+  suspend fun update(provider: Provider)
+}
+
+internal class ProvidersViewModel(private val repository: ProviderRepository) : ViewModel() {
   private var elapsedJob: Job? = null
   private var fetchJob: Job? = null
 
@@ -33,12 +40,7 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
 
   init {
     viewModelScope.launch {
-      Remote.broadcasts.event.collect { event ->
-        when (event) {
-          ProfileLoaded -> fetch()
-          else -> Unit
-        }
-      }
+      repository.profileLoaded.collect { fetch() }
     }
   }
 
@@ -64,14 +66,14 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
 
     viewModelScope.launch {
       try {
-        withCore { updateProvider(provider.type, provider.name) }
+        repository.update(provider)
         updateProviderState(provider) {
-          it.copy(updating = false, updatedAt = System.currentTimeMillis())
+          it.copy(updating = false, updatedAt = Clock.System.now().toEpochMilliseconds())
         }
       } catch (e: Exception) {
         Logger.e("Update provider ${provider.name} failed: ${e.message}", e)
         updateProviderState(provider) { it.copy(updating = false) }
-        val errorMessage = e.localizedMessage ?: e.message ?: e.toString()
+        val errorMessage = e.message ?: e.toString()
         eventState.tryEmit(
           EventState.ShowMessage(
             getString(
@@ -108,7 +110,7 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
   fun fetch() {
     fetchJob?.cancel()
     fetchJob = viewModelScope.launch {
-      val providers = withCore { queryProviders().sorted() }
+      val providers = repository.list()
       uiState.update { current ->
         val existingMap = current.providers.associateBy { providerKey(it.provider) }
         val newStates = providers.map { provider ->
@@ -137,14 +139,14 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
     elapsedJob = viewModelScope.launch {
       while (isActive) {
         delay(1.minutes)
-        uiState.update { it.copy(currentTime = System.currentTimeMillis()) }
+        uiState.update { it.copy(currentTime = Clock.System.now().toEpochMilliseconds()) }
       }
     }
   }
 
   data class UiState(
     val providers: List<ProviderItemState> = emptyList(),
-    val currentTime: Long = System.currentTimeMillis(),
+    val currentTime: Long = Clock.System.now().toEpochMilliseconds(),
   ) {
     data class ProviderItemState(val provider: Provider, val updatedAt: Long, val updating: Boolean)
   }

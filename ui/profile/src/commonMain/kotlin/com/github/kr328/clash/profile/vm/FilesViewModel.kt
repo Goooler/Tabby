@@ -1,14 +1,9 @@
 package com.github.kr328.clash.profile.vm
 
-import android.app.Application
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.glue.model.ConfigFile
-import com.github.kr328.clash.glue.remote.FilesClient
-import com.github.kr328.clash.glue.util.fileName
-import com.github.kr328.clash.glue.util.withProfile
+import com.github.kr328.clash.common.model.ConfigFile
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,8 +13,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class FilesViewModel(private val application: Application) : ViewModel() {
-  private val client = FilesClient(application)
+internal interface ProfileFiles {
+  fun buildDocumentUri(id: String): String
+
+  suspend fun list(id: String): List<ConfigFile>
+
+  suspend fun renameDocument(id: String, name: String)
+
+  suspend fun deleteDocument(id: String)
+
+  suspend fun importFile(parent: String, source: String, target: String?)
+
+  suspend fun exportFile(destination: String, id: String)
+}
+
+internal class FilesViewModel(
+  private val client: ProfileFiles,
+  private val repository: ProfileRepository,
+) : ViewModel() {
   private val stack = ArrayDeque<String>()
   private var root: String = ""
   private var fetchJob: Job? = null
@@ -35,7 +46,7 @@ internal class FilesViewModel(private val application: Application) : ViewModel(
     root = uuid.toString()
 
     viewModelScope.launch {
-      val profile = withProfile { queryByUUID(uuid) }
+      val profile = repository.get(uuid)
       if (profile == null) {
         eventState.tryEmit(EventState.Finish)
         return@launch
@@ -98,16 +109,12 @@ internal class FilesViewModel(private val application: Application) : ViewModel(
     eventState.tryEmit(EventState.RequestImport(configFile))
   }
 
-  fun onImportResult(uri: Uri?, targetConfigFile: ConfigFile?) {
+  fun onImportResult(uri: String?, targetConfigFile: ConfigFile?) {
     if (uri == null) return
     val parentId = if (stack.isEmpty()) root else stack.last()
     viewModelScope.launch {
       try {
-        if (targetConfigFile == null) {
-          client.importDocument(parentId, uri, uri.fileName ?: "File")
-        } else {
-          client.copyDocument(targetConfigFile.id, uri)
-        }
+        client.importFile(parentId, uri, targetConfigFile?.id)
       } catch (e: Exception) {
         Logger.e("Import file failed: ${e.message}", e)
         eventState.tryEmit(EventState.ShowMessage(e.message ?: "Unknown error"))
@@ -120,11 +127,11 @@ internal class FilesViewModel(private val application: Application) : ViewModel(
     eventState.tryEmit(EventState.RequestExport(configFile))
   }
 
-  fun onExportResult(uri: Uri?, sourceConfigFile: ConfigFile?) {
+  fun onExportResult(uri: String?, sourceConfigFile: ConfigFile?) {
     if (uri == null || sourceConfigFile == null) return
     viewModelScope.launch {
       try {
-        client.copyDocument(uri, sourceConfigFile.id)
+        client.exportFile(uri, sourceConfigFile.id)
       } catch (e: Exception) {
         Logger.e("Export file failed: ${e.message}", e)
         eventState.tryEmit(EventState.ShowMessage(e.message ?: "Unknown error"))
@@ -166,7 +173,7 @@ internal class FilesViewModel(private val application: Application) : ViewModel(
   sealed interface EventState {
     data object Finish : EventState
 
-    data class OpenFile(val uri: Uri) : EventState
+    data class OpenFile(val uri: String) : EventState
 
     data class RequestImport(val targetConfigFile: ConfigFile?) : EventState
 
