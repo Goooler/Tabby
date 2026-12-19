@@ -1,0 +1,110 @@
+package com.github.kr328.clash.app
+
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.test.platform.app.InstrumentationRegistry
+import com.github.kr328.clash.core.model.Profile
+import com.github.kr328.clash.glue.remote.Remote
+import com.github.kr328.clash.service.data.Imported
+import com.github.kr328.clash.service.data.ImportedDao
+import com.github.kr328.clash.service.store.ServiceStore
+import com.github.kr328.clash.service.util.importedDir
+import com.github.kr328.clash.service.util.sendOverrideChanged
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assume.assumeNotNull
+import org.junit.Test
+
+// Run only through .github/test_concord_vpn.py on an empty emulator.
+class VpnIntegrationTest {
+  private val instrumentation = InstrumentationRegistry.getInstrumentation()
+  private val context = instrumentation.targetContext
+
+  private fun shell(command: String): String {
+    val output = instrumentation.uiAutomation.executeShellCommand(command)
+    return ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
+  }
+
+  @Test
+  fun blockRepairReloadAndStop() = runBlocking {
+    val args = InstrumentationRegistry.getArguments()
+    assumeNotNull(args.getString("fixturePort"))
+    val port = checkNotNull(args.getString("fixturePort")).toInt()
+    val proxy = checkNotNull(args.getString("proxyPort")).toInt()
+    val store = ServiceStore(context)
+    val dao = ImportedDao()
+    check(store.activeProfile == null && dao.queryAllUUIDs().isEmpty())
+    val uuid = Uuid.random()
+    val dir = context.importedDir.resolve(uuid.toString()).apply { mkdirs() }
+    val config = dir.resolve("config.yaml")
+    val invalid = "proxies: ["
+    val valid =
+      """
+      proxies:
+        - {name: Fixture, type: socks5, server: 127.0.0.1, port: $proxy}
+      rules: ['MATCH,Fixture']
+    """
+        .trimIndent()
+    val broadcasts = Remote.broadcasts
+    fun command(action: String) {
+      val name = context.packageName
+      shell(
+        "am start -W -n $name/${MainActivity::class.java.name} -a $name.intent.action.${action}_CLASH",
+      )
+    }
+
+    // Probe as the shell UID, outside Tabby's process and its protected sockets.
+    fun probe(): String {
+      check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+      val (output, input) = instrumentation.uiAutomation.executeShellCommandRw("sh")
+      return ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { reader ->
+        ParcelFileDescriptor.AutoCloseOutputStream(input).bufferedWriter().use { writer ->
+          writer.write(
+            """(printf 'GET /check HTTP/1.0\r\n\r\n'; sleep .3) | timeout 4 nc -w 2 10.0.2.2 $port""",
+          )
+        }
+        reader.readText().substringAfter("\r\n\r\n").trim()
+      }
+    }
+
+    suspend fun expectExit(expected: String) {
+      withTimeout(10000) {
+        while (true) {
+          val actual = probe()
+          if (actual == expected) break
+          check(actual.isEmpty()) { "Expected $expected, got $actual" }
+          delay(100)
+        }
+      }
+    }
+
+    config.writeText(invalid)
+    dao.insert(Imported(uuid, "Fixture", Profile.Type.File, "", 0, 0, 0, 0, 0, 0))
+    store.bypassPrivateNetwork = false
+    store.activeProfile = uuid
+    try {
+      expectExit("DIRECT")
+      command("START")
+      withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
+      check(probe().isEmpty()) { "Traffic escaped while blocked" }
+      config.writeText(valid)
+      context.sendOverrideChanged()
+      withTimeout(15000) { broadcasts.profileLoadedFlow.first { it } }
+      expectExit("PROXY")
+      config.writeText(invalid)
+      context.sendOverrideChanged()
+      repeat(3) { check(probe() == "PROXY") { "Lost the last valid route during reload" } }
+      command("STOP")
+      withTimeout(15000) { broadcasts.clashRunningFlow.first { !it } }
+      expectExit("DIRECT")
+    } finally {
+      if (broadcasts.clashRunning) command("STOP")
+      store.activeProfile = null
+      dao.remove(uuid)
+      dir.deleteRecursively()
+    }
+  }
+}

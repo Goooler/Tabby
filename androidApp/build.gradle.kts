@@ -14,6 +14,7 @@ android {
   namespace = "com.github.kr328.clash.app"
   defaultConfig {
     applicationId = "io.github.goooler.tabby"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     targetSdk = 37
     versionName = "3.3.1"
     versionCode = checkNotNull(versionName).toVersionCode()
@@ -99,6 +100,9 @@ dependencies {
   implementation(libs.jetbrains.androidx.navigation3.ui)
 
   implementation(libs.koin.android)
+
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.junit)
 }
 
 val downloadGeoFiles =

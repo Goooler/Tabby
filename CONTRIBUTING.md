@@ -179,6 +179,16 @@ provider updates, selectors, latency, failed reloads and restarts. A socket pair
 TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
 Run `./gradlew --non-interactive :ui:home:testAndroidHostTest` for the dashboard state tests.
 
+### VPN integration test
+
+Use a dedicated API 31+ emulator with neither Tabby nor its test package
+installed. Build with `./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest`
+and run `python3 .github/test_concord_vpn.py emulator-5554` with its serial.
+The script grants VPN consent on this guest and removes both installs on exit.
+It probes from the shell UID. A loopback fixture distinguishes direct requests
+from requests routed through the SOCKS5 proxy and never forwards to the Internet.
+The test covers blocked startup, repair, invalid live reload and stop.
+
 ## Build Commands
 
 ```bash
@@ -273,7 +283,7 @@ GitHub Actions runs on pushes to `trunk` and `concord` and on every pull request
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
-| `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord on an x86_64 emulator |
+| `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |
 
