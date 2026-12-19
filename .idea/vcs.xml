@@ -12,6 +12,5 @@
   </component>
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/core/src/foss/golang/clash" vcs="Git" />
   </component>
 </project>
