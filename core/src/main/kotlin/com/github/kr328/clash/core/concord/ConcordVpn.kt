@@ -14,7 +14,7 @@ import kotlinx.serialization.json.putJsonObject
 internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Closeable {
   val systemProxy = spec.systemProxy
   private val host: PlatformHost
-  private var device: ParcelFileDescriptor? = null
+  private val device: ParcelFileDescriptor
 
   init {
     val capabilities = hello.obj("platform").array("capabilities")
@@ -22,18 +22,23 @@ internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Clos
       JsonPrimitive("tun.inherited") in capabilities &&
         JsonPrimitive("host.protect") in capabilities,
     )
-    host = PlatformHost(spec.service)
-    if (!NativeBridge.setHost(host)) {
-      host.close()
-      error("Cannot register the VPN host")
+    // Capture routes before the first profile read. Until a valid commit starts the
+    // reader, Android keeps sending covered traffic to this descriptor.
+    device = checkNotNull(spec.establish()) { "VPN permission denied" }
+    try {
+      host = PlatformHost(spec.service)
+      if (!NativeBridge.setHost(host)) {
+        host.close()
+        error("Cannot register the VPN host")
+      }
+    } catch (failure: Throwable) {
+      device.close()
+      throw failure
     }
   }
 
   suspend fun start(client: ConcordClient) {
-    // Retain the Android side while switching profiles. With no reader the VPN drops traffic.
-    val owner =
-      device ?: checkNotNull(spec.establish()) { "VPN permission denied" }.also { device = it }
-    val handle = owner.dup().use { NativeBridge.adoptFd(it.detachFd()) }
+    val handle = device.dup().use { NativeBridge.adoptFd(it.detachFd()) }
     check(handle != 0L) { "Cannot transfer TUN descriptor" }
     client.call(
       "tun.start",
@@ -65,7 +70,7 @@ internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Clos
 
   override fun close() {
     try {
-      device?.close()
+      device.close()
     } finally {
       try {
         check(NativeBridge.setHost(null))

@@ -1,6 +1,8 @@
 package com.github.kr328.clash.service.clash.module
 
 import android.app.Service
+import android.content.Intent
+import android.net.VpnService
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.getSerializableCompat
@@ -10,6 +12,7 @@ import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
+import com.github.kr328.clash.service.util.sendBroadcastSelf
 import com.github.kr328.clash.service.util.sendProfileLoaded
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.channels.Channel
@@ -59,7 +62,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
           selections,
         )
         loaded = current
-        StatusProvider.currentProfile = active.name
+        StatusProvider.profile.value = StatusProvider.Profile(active.name)
 
         service.sendProfileLoaded(current)
 
@@ -67,12 +70,17 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         Logger.e("Load profile failed: ${e.message}", e)
-        if (loaded == null || !ImportedDao().exists(loaded)) {
+        // Keep the VPN owner and reload receivers alive even before the first valid
+        // profile. Validation errors during forwarding leave the last routes intact.
+        if (service is VpnService && !Clash.isForwarding) {
+          loaded = null
+          StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
+          service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
+        } else if (loaded == null || !ImportedDao().exists(loaded)) {
           return enqueueEvent(LoadException(e.message ?: "Unknown"))
+        } else if (!Clash.isForwarding) {
+          StatusProvider.profile.value = StatusProvider.Profile()
         }
-        // A validation failure leaves the last working profile untouched. A failed commit
-        // leaves the VPN established without a reader until a valid configuration arrives.
-        if (!Clash.isForwarding) StatusProvider.currentProfile = null
       }
     }
   }

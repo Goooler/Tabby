@@ -3,9 +3,9 @@
 [Issue #488](https://github.com/Goooler/Tabby/issues/488) · 2026-12-19
 
 **Hold the merge.** The upgrade retained the test data and Concord forwarded
-traffic through the Android VPN. A failed first start still allowed direct traffic
-with default Android settings. Physical battery and external network tests remain
-open.
+traffic through the Android VPN. The [startup fix](#startup-protection-retest)
+addresses the initial profile failure found in this comparison. Physical battery
+and external network tests remain open.
 
 ## Release pair
 
@@ -109,7 +109,7 @@ error means the transition was not lossless. Counts depend on response latency.
 A malformed file tests validation failure. The JNI test
 `rejectedCommitStopsForwardingUntilRecovery` separately injects failure at commit.
 
-**Startup remains a gap.** Both services terminated on invalid YAML before a
+**Original startup failure.** Both tested revisions terminated on invalid YAML before a
 working tunnel existed. The direct responses came over the underlying Android
 network.
 
@@ -118,6 +118,30 @@ in Android Settings. `dumpsys vpn_management` confirmed both flags.
 All 106 attempts in the invalid startup window failed to connect, with zero direct
 responses. Restoring a valid profile returned traffic to B. Stopping then blocked
 traffic again. This protection depends on Android settings.
+
+### Startup protection retest
+
+The follow-up ARM64 Release APK had SHA-256
+`ee00deb5845dae9a98cd079b0b666d61d6d72ebf37885db2765780a8c37c751c`.
+The performance table below still refers to the original release pair.
+
+On a fresh Android 17 guest with always-on and lockdown off, start VPN mode
+with the malformed YAML already on disk. Repeat the reload with the same bad file,
+then restore the valid file without restarting the service.
+
+- Both static and dynamic notifications and the home screen showed **VPN traffic
+  blocked**. In two five-second windows after startup, all 12 new connections
+  timed out. The direct server received none.
+- After repair, the Android network ID and proxy endpoint stayed unchanged in
+  each run. The saved B selection, A and REJECT rules, DNS, IPv6 and system
+  proxy passed. A later bad reload kept B active. Selecting the valid local
+  profile from the blocked state also recovered forwarding through A.
+- Tapping the blocked status card released the VPN. Proxy-only startup still
+  stopped on an invalid profile.
+- In a separate trace spanning startup, two requests initiated on the underlying
+  network reached the direct server. Both preceded VPN registration. All seven
+  new requests on the VPN timed out. The app can protect only covered routes
+  once Android installs the VPN. Use Android lockdown for the remaining window.
 
 ## Release performance
 
@@ -156,9 +180,8 @@ These are emulator model estimates. Physical battery consumption remains unverif
 
 ## Before merging
 
-- Decide whether a failed initial start should retain a blocking VPN. Test boot
-  and permission revocation separately. The default setup permits direct traffic
-  when the service stops.
+- Test boot, permission revocation and service death separately. Android can
+  route outside the VPN before establishment and after teardown without lockdown.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
   flows and metered power measurements. Include a 16 KiB device and a sustained
   run to check background work and memory growth.

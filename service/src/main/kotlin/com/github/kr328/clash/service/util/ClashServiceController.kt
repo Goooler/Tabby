@@ -24,7 +24,7 @@ class ClashServiceController(
     lastStartId = startId
 
     if (!StatusProvider.serviceRunning) {
-      StatusProvider.currentProfile = null
+      StatusProvider.profile.value = StatusProvider.Profile()
       StatusProvider.serviceRunning = true
 
       StaticNotificationModule.notifyLoadingNotification(service)
@@ -43,7 +43,7 @@ class ClashServiceController(
    * foreground notification, and requests service shutdown for lastStartId.
    */
   fun onFinished(reason: String?) {
-    StatusProvider.currentProfile = null
+    StatusProvider.profile.value = StatusProvider.Profile()
     StatusProvider.serviceRunning = false
 
     // Notify UI immediately that Clash is stopped
@@ -62,7 +62,7 @@ class ClashServiceController(
    */
   fun onDestroy(reason: String?) {
     if (StatusProvider.serviceRunning) {
-      StatusProvider.currentProfile = null
+      StatusProvider.profile.value = StatusProvider.Profile()
       StatusProvider.serviceRunning = false
 
       service.sendClashStopped(reason)

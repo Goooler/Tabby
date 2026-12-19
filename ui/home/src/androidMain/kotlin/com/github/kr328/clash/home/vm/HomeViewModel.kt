@@ -40,6 +40,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   private var lastClashRunning: Boolean? = null
 
   val clashRunning: StateFlow<Boolean> = dependencies.clashRunning
+  val trafficBlocked = dependencies.trafficBlocked
 
   val uiState: StateFlow<UiState>
     field = MutableStateFlow(UiState())
@@ -174,7 +175,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     trafficPollingJob = viewModelScope.launch {
       while (isActive) {
         delay(1.seconds)
-        if (clashRunning.value) {
+        if (clashRunning.value && !trafficBlocked.value) {
           val total = dependencies.queryTrafficTotal()
           uiState.update { it.copy(forwarded = total.trafficTotal()) }
         }
@@ -238,6 +239,8 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   interface Dependencies {
     val clashRunning: StateFlow<Boolean>
 
+    val trafficBlocked: StateFlow<Boolean>
+
     val profileLoaded: StateFlow<Boolean>
 
     val events: Flow<Broadcasts.Event>
@@ -267,6 +270,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
 internal class AndroidDependencies(private val application: Application) :
   HomeViewModel.Dependencies {
   override val clashRunning: StateFlow<Boolean> = Remote.broadcasts.clashRunningFlow
+  override val trafficBlocked = Remote.broadcasts.trafficBlockedFlow
   override val profileLoaded: StateFlow<Boolean> = Remote.broadcasts.profileLoadedFlow
   override val events: Flow<Broadcasts.Event> = Remote.broadcasts.event
 

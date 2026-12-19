@@ -12,12 +12,12 @@ class StatusClient(private val context: Context) {
       return Uri.Builder().scheme("content").authority(Authorities.STATUS_PROVIDER).build()
     }
 
-  fun currentProfile(): String? {
+  fun status(): StatusProvider.Profile? {
     return try {
       val result =
         context.contentResolver.call(uri, StatusProvider.METHOD_CURRENT_PROFILE, null, null)
 
-      result?.getString("name")
+      result?.let { StatusProvider.Profile(it.getString("name"), it.getBoolean("blocked")) }
     } catch (e: Exception) {
       Logger.w("Query current profile: $e", e)
 

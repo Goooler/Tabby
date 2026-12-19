@@ -105,6 +105,11 @@ The staging directory and each imported profile keep their own `providers/` dire
 Existing persistent overrides stay in `clash/override.json`. Session overrides take
 precedence and are cleared when the service exits.
 
+In VPN mode, establish the Android TUN before the first profile read. If loading
+fails, keep the descriptor and the profile and override receivers alive. Report
+the blocked state separately from service liveness so users can recover or stop.
+Only a successful commit starts the reader. Proxy-only startup errors stop the service.
+
 Tabby builds and validates the merged profile before switching. The embedded core can
 install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
 before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby

@@ -160,6 +160,16 @@ class HomeViewModelTest : KoinComponent {
   }
 
   @Test
+  fun blockedVpnCanBeStoppedWithoutAnActiveProfile() = runTest {
+    dependencies.clashRunning.value = true
+    dependencies.trafficBlocked.value = true
+    assertThat(viewModel.trafficBlocked.value).isEqualTo(true)
+    assertThat(viewModel.uiState.value.mode).isNull()
+    viewModel.toggleStatus()
+    assertThat(dependencies.stopCalls).isEqualTo(1)
+  }
+
+  @Test
   fun trafficPolling_whenResumedAndPaused_startsAndStops() = runTest {
     dependencies.clashRunning.value = true
 
@@ -169,6 +179,7 @@ class HomeViewModelTest : KoinComponent {
 
   private class TestHomeDependencies : HomeViewModel.Dependencies {
     override val clashRunning = MutableStateFlow(false)
+    override val trafficBlocked = MutableStateFlow(false)
     override val profileLoaded = MutableStateFlow(false)
     val eventsFlow = MutableSharedFlow<Broadcasts.Event>(extraBufferCapacity = 16)
     override val events: Flow<Broadcasts.Event> = eventsFlow
@@ -205,6 +216,10 @@ class HomeViewModelTest : KoinComponent {
 
     override fun startClashService(): Intent? = null
 
-    override fun stopClashService() = Unit
+    var stopCalls = 0
+
+    override fun stopClashService() {
+      stopCalls++
+    }
   }
 }

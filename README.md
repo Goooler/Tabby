@@ -10,8 +10,12 @@ The experimental `concord` branch runs Tabby's proxy and VPN services with
 subscription updates, proxy selection and latency tests. A failed validation leaves the
 current profile running. If the core rejects a reload during activation, Tabby pauses
 forwarding until a valid profile loads. If the initial profile fails to load,
-the VPN service stops. Android can route traffic outside the VPN unless
-**Always-on VPN** and **Block connections without VPN** are enabled.
+Tabby keeps the VPN open and blocks traffic covered by its routes. Choose a
+working profile or correct the configuration to resume without disconnecting.
+
+Stopping Tabby releases the VPN. For protection before Android establishes the VPN
+and when the service is down, enable **Always-on VPN** and **Block connections
+without VPN** in Android Settings. Proxy-only mode cannot block device traffic.
 
 Existing age-encrypted profiles remain stored but cannot be activated or updated.
 Import an unencrypted copy to use one on this branch.
