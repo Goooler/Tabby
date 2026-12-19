@@ -1,10 +1,11 @@
+import com.android.build.gradle.tasks.ExternalNativeBuildJsonTask
 import groovy.json.JsonSlurper
 import java.io.InputStream
-import java.io.OutputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.ZipFile
+import kotlin.io.path.createTempDirectory
 
 plugins {
   alias(libs.plugins.android.library)
@@ -13,6 +14,14 @@ plugins {
 }
 
 val concordVersion = libs.versions.concord.get()
+val concordPlatforms =
+  providers.gradleProperty("tabby.abis").get().split(",").associateWith { abi ->
+    when (abi) {
+      "arm64-v8a" -> libs.concord.android.arm64 to "aarch64-linux-android"
+      "x86_64" -> libs.concord.android.x64 to "x86_64-linux-android"
+      else -> error("Unsupported Concord ABI: $abi")
+    }
+  }
 val concord =
   configurations.create("concord") {
     isCanBeConsumed = false
@@ -26,52 +35,59 @@ dependencies {
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.kotlin.serialization.json)
   implementation(libs.bytesize)
-  implementation(libs.ktor.client.core)
-  implementation(libs.ktor.client.cio)
+  implementation(libs.bundles.ktor.client)
   implementation(libs.ktor.client.encoding)
 
-  testImplementation(libs.junit)
-  testImplementation(libs.kotlin.coroutine.test)
-  androidTestImplementation(libs.androidx.test.runner)
-  androidTestImplementation(libs.junit)
+  testImplementation(libs.bundles.test)
+  androidTestImplementation(libs.bundles.androidTest)
 
-  add(concord.name, "io.github.goooler.concord:concord:$concordVersion@h")
-  add(concord.name, "io.github.goooler.concord:api:$concordVersion@json")
-  for (abi in listOf("arm64-v8a", "x86_64")) {
-    add(concord.name, "io.github.goooler.concord:concord-android-$abi:$concordVersion@zip")
+  concord(variantOf(libs.concord.header) { artifactType("h") })
+  concord(variantOf(libs.concord.api) { artifactType("json") })
+  for ((archive, _) in concordPlatforms.values) {
+    concord(variantOf(archive) { artifactType("zip") })
   }
 }
 
-val concordDir = layout.buildDirectory.dir("generated/concord").get().asFile
+val concordDir = layout.buildDirectory.dir("generated/concord")
 val prepareConcord =
   tasks.register<PrepareConcord>("prepareConcord") {
-    releaseTag.set(concordVersion)
-    artifacts.from(concord)
-    checksums.set(layout.projectDirectory.file("concord/SHA256SUMS"))
-    destination.set(concordDir)
+    releaseTag = concordVersion
+    abiTargets = concordPlatforms.mapValues { it.value.second }
+    artifacts = concord
+    checksums = layout.projectDirectory.file("concord/SHA256SUMS")
+    destination = concordDir
   }
 
 android {
   buildFeatures.buildConfig = true
   defaultConfig {
     buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
-    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    ndk.abiFilters += listOf("arm64-v8a", "x86_64")
-    externalNativeBuild.cmake.arguments += listOf("-DCONCORD_DIR=$concordDir", "-DANDROID_STL=none")
+    ndk.abiFilters += concordPlatforms.keys
+    externalNativeBuild.cmake.arguments += "-DANDROID_STL=none"
   }
   externalNativeBuild.cmake {
     path = file("src/main/cpp/CMakeLists.txt")
     version = "4.1.2"
   }
-  sourceSets.named("main") { jniLibs.srcDir(concordDir.resolve("jniLibs")) }
-  sourceSets.named("androidTest") { assets.srcDir(concordDir.resolve("schema")) }
 }
 
-tasks.named("preBuild") { dependsOn(prepareConcord) }
+androidComponents {
+  onVariants { variant ->
+    variant.externalNativeBuild?.arguments?.add(concordDir.map { "-DCONCORD_DIR=${it.asFile}" })
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(prepareConcord, PrepareConcord::jniLibs)
+    variant.deviceTests.values.forEach { test ->
+      test.sources.assets?.addGeneratedSourceDirectory(prepareConcord, PrepareConcord::schema)
+    }
+  }
+}
+
+// CMake needs the header and libraries before the JNI sources are compiled.
+tasks.withType<ExternalNativeBuildJsonTask>().configureEach { dependsOn(prepareConcord) }
 
 @CacheableTask
 abstract class PrepareConcord : DefaultTask() {
   @get:Input abstract val releaseTag: Property<String>
+  @get:Input abstract val abiTargets: MapProperty<String, String>
 
   @get:InputFiles
   @get:PathSensitive(PathSensitivity.NAME_ONLY)
@@ -83,67 +99,85 @@ abstract class PrepareConcord : DefaultTask() {
 
   @get:OutputDirectory abstract val destination: DirectoryProperty
 
+  // Expose subdirectories of the same output to the Android variant API.
+  @get:Internal val jniLibs = project.objects.directoryProperty().value(destination.dir("jniLibs"))
+  @get:Internal val schema = project.objects.directoryProperty().value(destination.dir("schema"))
+
+  @get:Inject abstract val fileSystem: FileSystemOperations
+
   @TaskAction
   fun prepare() {
+    val targets = abiTargets.get()
+    val archives = targets.keys.associateWith { "concord-android-$it.zip" }
+    val interfaces = mapOf("concord.h" to "include", "api.json" to "schema")
+    val files = verifiedInputs(interfaces.keys + archives.values)
     val hashes =
       checksums.get().asFile.readLines().associate {
         it.substringAfter("  ") to it.substringBefore("  ")
       }
-    val output = destination.get().asFile
-    output.deleteRecursively()
-    for (archive in artifacts) {
-      // Gradle can append the Ivy revision to the downloaded asset name.
-      val asset = archive.nameWithoutExtension.removeSuffix("-${releaseTag.get()}")
-      if (archive.extension != "zip") {
-        val name = "$asset.${archive.extension}"
-        val dir =
-          when (name) {
-            "concord.h" -> "include"
-            "api.json" -> "schema"
-            else -> error("Unexpected Concord artifact: $name")
-          }
-        check(archive.inputStream().use { sha256(it) } == hashes.getValue(name)) {
-          "Invalid SHA-256 for $name"
-        }
-        archive.copyTo(output.resolve("$dir/$name"))
-        continue
-      }
 
-      val abi = asset.removePrefix("concord-android-")
-      val target =
-        when (abi) {
-          "arm64-v8a" -> "aarch64-linux-android"
-          "x86_64" -> "x86_64-linux-android"
-          else -> error("Unsupported Concord ABI: $abi")
-        }
-      ZipFile(archive).use { zip ->
-        val manifest =
-          zip.getInputStream(zip.getEntry("dist.json")).use {
-            JsonSlurper().parse(it) as Map<*, *>
-          }
-        check(manifest["schema"] == 1 && manifest["target"] == target) {
-          "Unexpected Concord manifest for $abi"
-        }
-        val dir = output.resolve("jniLibs/$abi").apply { mkdirs() }
-        for ((key, name) in mapOf("core" to "libconcord.so", "tsnet" to "libconcord_tsnet.so")) {
-          val library = manifest[key] as Map<*, *>
-          check(library["file"] == name) { "Unexpected Concord $key library for $abi" }
-          zip.getInputStream(zip.getEntry(name)).use { input ->
-            dir.resolve(name).outputStream().use { out ->
-              check(sha256(input, out) == library["sha256"]) { "Invalid SHA-256 for $abi/$name" }
-            }
-          }
-        }
+    // Publish only after every interface and native library has passed verification.
+    val staged = createTempDirectory(temporaryDir.toPath(), "verified").toFile()
+    try {
+      for ((name, dir) in interfaces) {
+        files
+          .getValue(name)
+          .inputStream()
+          .copyVerified(staged.resolve("$dir/$name"), hashes.getValue(name))
+      }
+      for ((abi, archive) in archives) {
+        extractLibraries(
+          files.getValue(archive),
+          targets.getValue(abi),
+          staged.resolve("jniLibs/$abi"),
+        )
+      }
+      fileSystem.sync {
+        from(staged)
+        into(destination)
+      }
+    } finally {
+      staged.deleteRecursively()
+    }
+  }
+
+  private fun verifiedInputs(expected: Set<String>): Map<String, File> {
+    // Ivy may append the release tag to the asset name.
+    val suffix = "-${releaseTag.get()}"
+    val files = artifacts.associateBy {
+      it.nameWithoutExtension.removeSuffix(suffix) + "." + it.extension
+    }
+    check(files.size == artifacts.files.size) { "Duplicate Concord artifacts" }
+    check(files.keys == expected) {
+      "Missing Concord artifacts: ${expected - files.keys}, unexpected: ${files.keys - expected}"
+    }
+    return files
+  }
+
+  private fun extractLibraries(archive: File, target: String, dir: File) {
+    ZipFile(archive).use { zip ->
+      fun open(name: String) =
+        zip.getInputStream(checkNotNull(zip.getEntry(name)) { "Missing $name in ${archive.name}" })
+
+      val manifest = open("dist.json").use { JsonSlurper().parse(it) as Map<*, *> }
+      check(manifest["schema"] == 1 && manifest["target"] == target) {
+        "Unexpected Concord manifest for $target"
+      }
+      for ((key, name) in mapOf("core" to "libconcord.so", "tsnet" to "libconcord_tsnet.so")) {
+        val library = manifest[key] as? Map<*, *>
+        val hash = library?.get("sha256")
+        check(hash is String && library["file"] == name) { "Invalid $key entry for $target" }
+        open(name).copyVerified(dir.resolve(name), hash)
       }
     }
   }
 
-  private fun sha256(
-    input: InputStream,
-    output: OutputStream = OutputStream.nullOutputStream(),
-  ): String {
+  private fun InputStream.copyVerified(file: File, expected: String) {
     val digest = MessageDigest.getInstance("SHA-256")
-    DigestInputStream(input, digest).copyTo(output)
-    return HexFormat.of().formatHex(digest.digest())
+    DigestInputStream(this, digest).use { input ->
+      file.parentFile.mkdirs()
+      file.outputStream().use { input.copyTo(it) }
+    }
+    check(HexFormat.of().formatHex(digest.digest()) == expected) { "Invalid SHA-256 for $file" }
   }
 }

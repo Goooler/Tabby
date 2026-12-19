@@ -4,11 +4,9 @@ Thank you for contributing to this project.
 
 ## Project Overview
 
-**Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
-The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-See the [migration plan, fixes and test results](docs/concord-migration.md).
-Use `trunk` for daily use while device testing is in progress.
-The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
+**Tabby** is an Android proxy and VPN client written in Kotlin and Jetpack
+Compose. It uses Concord for forwarding. The [migration guide](docs/concord-migration.md)
+tracks the move from mihomo, the comparison builds and the remaining device tests.
 
 - **Application ID**: `io.github.goooler.tabby`
 - **Min SDK**: 28 | **Compile SDK**: 37 | **Target SDK**: 37
@@ -72,7 +70,7 @@ androidApp → ui/*
 ## Development Setup
 
 1. Fork this repository.
-2. Check out the migration branch with `git clone --branch concord https://github.com/Goooler/Tabby`.
+2. Clone your fork and branch from `trunk`.
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
@@ -95,15 +93,29 @@ archive's `dist.json`. The ZIP itself has no pinned digest. CMake links
 `libconcord_jni.so` to `libconcord.so`. Only the instrumentation APK includes
 the RPC schema. No local Go or Rust toolchain is required.
 
-Once the [Renovate configuration](.github/renovate.json5) reaches `trunk`, Renovate
-tracks stable `android-v` releases and updates only `concord` in
+Gradle runs `:core:prepareConcord` before CMake configuration, JNI library
+merging and device test asset merging. Kotlin compilation and host tests
+can run without preparing the native artifacts. To verify the downloads
+separately, run `./gradlew --non-interactive :core:prepareConcord`.
+
+`tabby.abis` in `gradle.properties` selects the Concord archives, NDK targets
+and APK splits. For a local x86_64 emulator build, run
+`./gradlew --non-interactive -Ptabby.abis=x86_64 androidApp:assembleDebug`.
+The universal APK also contains only the selected ABIs. Use the default
+ABI list for releases. The packaging check independently requires both
+`arm64-v8a` and `x86_64`.
+
+[Renovate](.github/renovate.json5) tracks stable `android-v` releases and updates only `concord` in
 `gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
 disabled. For a manual upgrade, change the same catalog entry.
 
-If the C header or RPC schema changes, `:core:prepareConcord` fails. Review the
-interface changes and adapt the bindings before updating the affected hashes in
-`core/concord/SHA256SUMS`. To obtain the new hashes, substitute the proposed tag
-in this command.
+For every Concord update, check the JNI bridge against the pinned C header
+(`concord.h`) and the JSON-RPC client against the pinned schema (`api.json`).
+Run the [bridge and runtime tests](#bridge-and-runtime-tests) to verify compatibility.
+
+If either file changes, `:core:prepareConcord` fails. Review the interface changes
+and adapt the bindings before updating the affected hashes in `core/concord/SHA256SUMS`.
+To obtain the new hashes, substitute the proposed tag in this command.
 
 ```bash
 gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
@@ -152,9 +164,11 @@ that no active rule or group currently uses.
 
 ### Compatibility
 
-- Age support is retired on this branch. Keep the Room v2 columns and migration so existing
-  installations retain their data. The UI receives only the encrypted flag. Encrypted profiles
-  cannot be selected or refreshed. Users can import an unencrypted copy.
+- Age support is retired. Keep the Room v2 columns and migration to preserve
+  existing encrypted profiles and their keys. Never expose stored keys to the
+  UI, logs or Binder clients. Use only the `encrypted` flag to communicate
+  encryption status. Encrypted profiles cannot be selected or refreshed.
+  Users can import an unencrypted copy.
 - On API 29 and newer, the system proxy option adds a separate HTTP listener on a random
   loopback address and dynamic port for the VPN session. Android supplies no credentials,
   so only this listener uses `users: []`. Local apps can use it without authentication.
