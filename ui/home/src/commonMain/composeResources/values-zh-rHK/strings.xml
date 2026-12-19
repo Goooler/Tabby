@@ -14,9 +14,12 @@
   <string name="github_issues">GitHub Issues</string>
   <string name="google_play">Google Play</string>
   <string name="help">幫助</string>
+  <string name="ignored_settings">已忽略的設定</string>
   <string name="no_profile_selected">沒有選擇配置文件</string>
   <string name="open">開啟</string>
   <string name="profile">配置</string>
+  <string name="profile_warnings">設定檔警告</string>
+  <string name="quarantined_nodes">已隔離的節點</string>
   <string name="sources">源代碼</string>
   <string name="tips_help"><![CDATA[Tabby 是一個<strong>免費軟件</strong>並且我們<strong>不</strong>為其提供任何服務, <strong>請務必不要反饋非應用自身引起的問題</strong>]]></string>
   <string name="update_available">有新版本可用</string>

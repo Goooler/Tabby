@@ -4,6 +4,7 @@ plugins {
 }
 
 kotlin {
+  android { withHostTest {} }
   sourceSets {
     commonMain.dependencies {
       implementation(projects.ui)
@@ -20,7 +21,7 @@ kotlin {
     androidMain.dependencies {
       implementation(projects.glue)
     }
-    androidUnitTest.dependencies {
+    getByName("androidHostTest").dependencies {
       implementation(libs.junit)
       implementation(libs.kotlin.coroutine.test)
       implementation(libs.assertk)

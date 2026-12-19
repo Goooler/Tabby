@@ -16,7 +16,6 @@ import com.github.kr328.clash.core.concord.prepareProfile
 import com.github.kr328.clash.core.concord.providers
 import com.github.kr328.clash.core.concord.strings
 import com.github.kr328.clash.core.concord.text
-import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
 import com.github.kr328.clash.core.model.LogMessage
@@ -29,6 +28,7 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
 import java.io.FileNotFoundException
+import java.net.InetSocketAddress
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -58,11 +58,19 @@ object Clash {
     Session,
   }
 
+  enum class CongestionController {
+    CUBIC,
+    Reno,
+    BBR,
+  }
+
   data class Tun(
     val service: VpnService,
     val mtu: Int,
     val addresses: List<String>,
     val dns: List<String>,
+    val congestionController: CongestionController = CongestionController.CUBIC,
+    val systemProxy: InetSocketAddress? = null,
     val establish: () -> ParcelFileDescriptor?,
   )
 
@@ -143,13 +151,9 @@ object Clash {
     path: File,
     url: String,
     force: Boolean,
-    ageSecretKey: String? = null,
     reportStatus: (FetchStatus) -> Unit,
   ) =
     withContext(Dispatchers.IO) {
-      require(ageSecretKey.isNullOrBlank()) {
-        "Encrypted profiles are not yet supported by Tabby with Concord"
-      }
       val subscription = Subscription(application, reportStatus)
       subscription.fetch(path, url, force)
       ConcordClient().use { client ->
@@ -164,10 +168,7 @@ object Clash {
       }
     }
 
-  suspend fun load(path: File, ageSecretKey: String?, selections: Map<String, String>) {
-    require(ageSecretKey.isNullOrBlank()) {
-      "Encrypted profiles are not yet supported by Tabby with Concord"
-    }
+  suspend fun load(path: File, selections: Map<String, String>) {
     checkNotNull(runtime)
       .load(
         path,
@@ -225,7 +226,7 @@ object Clash {
     if (slot == OverrideSlot.Session) session = ConfigurationOverride() else overrideFile.delete()
   }
 
-  fun queryConfiguration(): UiConfiguration = UiConfiguration()
+  fun queryConfiguration(): UiConfiguration = blocking(UiConfiguration()) { it.configuration() }
 
   fun subscribeLogcat(): Flow<LogMessage> = flow {
     ConcordClient().use { client ->
@@ -252,17 +253,4 @@ object Clash {
         }
     }
   }
-
-  private fun unavailable(): Nothing =
-    throw UnsupportedOperationException("Age key management is not supported by Concord")
-
-  fun genX25519KeyPair(): AgeKeyPair = unavailable()
-
-  fun genHybridKeyPair(): AgeKeyPair = unavailable()
-
-  fun verifySecretKeys(vararg secretKeys: String): Boolean = secretKeys.isEmpty()
-
-  fun toPublicKeys(vararg secretKeys: String): List<String> = unavailable()
-
-  fun verifyPublicKeys(vararg publicKeys: String): Boolean = publicKeys.isEmpty()
 }

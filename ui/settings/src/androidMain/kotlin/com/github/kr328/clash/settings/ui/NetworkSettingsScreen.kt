@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.kr328.clash.core.Clash.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.settings.Res
 import com.github.kr328.clash.settings.access_control_mode
@@ -36,10 +37,7 @@ import com.github.kr328.clash.settings.route_system_traffic
 import com.github.kr328.clash.settings.routing_via_vpn_service
 import com.github.kr328.clash.settings.system_proxy
 import com.github.kr328.clash.settings.system_proxy_summary
-import com.github.kr328.clash.settings.tun_stack_gvisor
-import com.github.kr328.clash.settings.tun_stack_mixed
-import com.github.kr328.clash.settings.tun_stack_mode
-import com.github.kr328.clash.settings.tun_stack_system
+import com.github.kr328.clash.settings.tun_congestion_controller
 import com.github.kr328.clash.settings.vm.NetworkSettingsViewModel
 import com.github.kr328.clash.settings.vpn_service_options
 import com.github.kr328.clash.ui.component.TabbyScaffold
@@ -74,7 +72,7 @@ internal fun NetworkSettingsScreen(
     onAllowBypassChange = viewModel::updateAllowBypass,
     onAllowIpv6Change = viewModel::updateAllowIpv6,
     onSystemProxyChange = viewModel::updateSystemProxy,
-    onTunStackModeChange = viewModel::updateTunStackMode,
+    onCongestionControllerChange = viewModel::updateCongestionController,
     onAccessControlModeChange = viewModel::updateAccessControlMode,
     onAccessControlPackagesClick = onStartAccessControlList,
     modifier = modifier,
@@ -91,7 +89,7 @@ private fun NetworkSettingsContent(
   onAllowBypassChange: (Boolean) -> Unit,
   onAllowIpv6Change: (Boolean) -> Unit,
   onSystemProxyChange: (Boolean) -> Unit,
-  onTunStackModeChange: (String) -> Unit,
+  onCongestionControllerChange: (CongestionController) -> Unit,
   onAccessControlModeChange: (AccessControlMode) -> Unit,
   onAccessControlPackagesClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -110,7 +108,6 @@ private fun NetworkSettingsContent(
   }
 
   val vpnDependenciesEnabled = !clashRunning && uiState.enableVpn
-  val tunStackMode = TunStackMode.fromValue(uiState.tunStackMode)
 
   TabbyScaffold(
     title = stringResource(Res.string.network),
@@ -175,14 +172,14 @@ private fun NetworkSettingsContent(
           )
         }
         listPreference(
-          key = "tun_stack_mode",
-          value = tunStackMode,
-          onValueChange = { onTunStackModeChange(it.persistedValue) },
-          values = TunStackMode.entries,
+          key = "tun_congestion_controller",
+          value = uiState.congestionController,
+          onValueChange = onCongestionControllerChange,
+          values = CongestionController.entries,
           enabled = vpnDependenciesEnabled,
-          title = { Text(stringResource(Res.string.tun_stack_mode)) },
-          summary = { Text(stringResource(tunStackMode.summaryRes)) },
-          valueToText = { AnnotatedString(stringResource(it.summaryRes)) },
+          title = { Text(stringResource(Res.string.tun_congestion_controller)) },
+          summary = { Text(uiState.congestionController.name) },
+          valueToText = { AnnotatedString(it.name) },
         )
         listPreference(
           key = "access_control_mode",
@@ -204,26 +201,6 @@ private fun NetworkSettingsContent(
     }
   }
 }
-
-private enum class TunStackMode(val persistedValue: String) {
-  System("system"),
-  Gvisor("gvisor"),
-  Mixed("mixed");
-
-  companion object {
-    fun fromValue(value: String): TunStackMode {
-      return entries.firstOrNull { it.persistedValue == value } ?: System
-    }
-  }
-}
-
-private val TunStackMode.summaryRes: StringResource
-  get() =
-    when (this) {
-      TunStackMode.System -> Res.string.tun_stack_system
-      Gvisor -> Res.string.tun_stack_gvisor
-      Mixed -> Res.string.tun_stack_mixed
-    }
 
 private val AccessControlMode.summaryRes: StringResource
   get() =
@@ -248,7 +225,7 @@ private fun NetworkSettingsScreenPreview() {
         allowBypass = true,
         allowIpv6 = false,
         systemProxy = true,
-        tunStackMode = "system",
+        congestionController = CongestionController.CUBIC,
         accessControlMode = AcceptAll,
       ),
     onEnableVpnChange = {},
@@ -257,7 +234,7 @@ private fun NetworkSettingsScreenPreview() {
     onAllowBypassChange = {},
     onAllowIpv6Change = {},
     onSystemProxyChange = {},
-    onTunStackModeChange = {},
+    onCongestionControllerChange = {},
     onAccessControlModeChange = {},
     onAccessControlPackagesClick = {},
   )
@@ -278,7 +255,7 @@ private fun NetworkSettingsScreenRunningPreview() {
         allowBypass = true,
         allowIpv6 = false,
         systemProxy = true,
-        tunStackMode = "mixed",
+        congestionController = CongestionController.BBR,
         accessControlMode = DenySelected,
       ),
     onEnableVpnChange = {},
@@ -287,7 +264,7 @@ private fun NetworkSettingsScreenRunningPreview() {
     onAllowBypassChange = {},
     onAllowIpv6Change = {},
     onSystemProxyChange = {},
-    onTunStackModeChange = {},
+    onCongestionControllerChange = {},
     onAccessControlModeChange = {},
     onAccessControlPackagesClick = {},
   )

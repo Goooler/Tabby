@@ -2,9 +2,6 @@
 
   <string name="accept_http_content">http(s) のみを許可</string>
   <string name="active_unsaved_tips">プロファイルを有効にする前に保存する必要があります</string>
-  <string name="age_secret_key">Age秘密鍵</string>
-  <string name="age_secret_key_error">フォーマットが無効です。鍵は AGE-SECRET-KEY- で始まる必要があります</string>
-  <string name="age_secret_key_hint">AGE-SECRET-KEY-…（任意）</string>
   <string name="at_least_15_minutes">15分以上か空白にしてください</string>
   <string name="auto_update">自動更新</string>
   <string name="auto_update_minutes">自動更新 (分)</string>
@@ -15,6 +12,7 @@
   <string name="duplicate">複製</string>
   <string name="edit">編集</string>
   <string name="empty_name">空の名前</string>
+  <string name="encrypted_profile_unsupported">暗号化されたプロファイルは使用できません。暗号化されていないコピーをインポートしてください。</string>
   <string name="exit_without_save">保存せずに閉じる</string>
   <string name="exit_without_save_warning">すべての変更は失われます</string>
   <string name="file_name">ファイル名</string>

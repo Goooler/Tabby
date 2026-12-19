@@ -45,12 +45,6 @@ internal class OverrideSettingsViewModel(private val scope: CoroutineScope) :
 
   override fun updateSocksPort(value: Int?) = configuration.update { it.copy(socksPort = value) }
 
-  override fun updateRedirectPort(value: Int?) = configuration.update {
-    it.copy(redirectPort = value)
-  }
-
-  override fun updateTproxyPort(value: Int?) = configuration.update { it.copy(tproxyPort = value) }
-
   override fun updateMixedPort(value: Int?) = configuration.update { it.copy(mixedPort = value) }
 
   override fun updateAuthentication(value: List<String>?) = configuration.update {
@@ -67,10 +61,6 @@ internal class OverrideSettingsViewModel(private val scope: CoroutineScope) :
 
   override fun updateExternalController(value: String?) = configuration.update {
     it.copy(externalController = value)
-  }
-
-  override fun updateExternalControllerTls(value: String?) = configuration.update {
-    it.copy(externalControllerTLS = value)
   }
 
   override fun updateAllowOrigins(value: List<String>?) = configuration.update {

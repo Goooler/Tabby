@@ -2,9 +2,6 @@
 
   <string name="accept_http_content">Принимать только http(s)</string>
   <string name="active_unsaved_tips">Профиль должен быть сохранён перед активацией</string>
-  <string name="age_secret_key">Секретный ключ Age</string>
-  <string name="age_secret_key_error">Неверный формат. Ключ должен начинаться с AGE-SECRET-KEY-</string>
-  <string name="age_secret_key_hint">AGE-SECRET-KEY-… (необязательно)</string>
   <string name="at_least_15_minutes">Не менее 15 минут или пустой</string>
   <string name="auto_update">Автообновление</string>
   <string name="auto_update_minutes">Автообновление (минут)</string>
@@ -15,6 +12,7 @@
   <string name="duplicate">Создать копию</string>
   <string name="edit">Изменить</string>
   <string name="empty_name">Пустое название</string>
+  <string name="encrypted_profile_unsupported">Зашифрованные профили не поддерживаются. Импортируйте незашифрованную копию.</string>
   <string name="exit_without_save">Выйти без сохранения</string>
   <string name="exit_without_save_warning">Все изменения будут ПОТЕРЯНЫ</string>
   <string name="file_name">Название файла</string>

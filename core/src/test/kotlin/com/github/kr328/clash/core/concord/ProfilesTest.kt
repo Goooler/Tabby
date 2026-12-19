@@ -3,6 +3,7 @@ package com.github.kr328.clash.core.concord
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
+import java.net.InetSocketAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Rule
@@ -41,6 +42,7 @@ class ProfilesTest {
         dns = ConfigurationOverride.Dns(preferH3 = true),
       )
     val overlay = androidOverlay(folder.root, base, persistent, session)
+    check(overlay.ignored == listOf("listeners[1].type", "listeners[2].type", "listeners[3].type"))
     check(overlay.host.text("externalController") == "" && overlay.host.text("secret") == "")
     with(overlay.config) {
       check("external-controller" !in this && "secret" !in this)
@@ -51,6 +53,52 @@ class ProfilesTest {
       check(dns.flag("respect-rules") && dns.flag("prefer-h3") && dns.text("ipv6") == "false")
       check(dns.array("nameserver") == strings(listOf("1.1.1.1", "system://")))
     }
+  }
+
+  @Test
+  fun systemProxyIsLocalAndDoesNotChangeOtherListeners() {
+    val profile =
+      Json.parseToJsonElement(
+          """{
+      "listeners":[{"type":"http","name":"other","port":7890}],
+      "authentication":["user:password"],
+      "tun":{"stack":"gvisor"},
+      "external-ui":"ui",
+      "external-controller-tls":"127.0.0.1:9090",
+      "geodata-mode":true
+    }""",
+        )
+        .jsonObject
+    val regular = androidOverlay(folder.root, profile, defaults, defaults)
+    check(regular.config.array("listeners").size == 1)
+    check("stack" !in regular.config.obj("tun"))
+    check("external-ui" !in regular.config && "external-controller-tls" !in regular.config)
+    check(
+      regular.ignored.toSet() ==
+        setOf("tun.stack", "external-ui", "external-controller-tls", "geodata-mode"),
+    )
+    fun withProxy(host: String) =
+      androidOverlay(folder.root, profile, defaults, defaults, InetSocketAddress(host, 9000))
+    check(runCatching { withProxy("0.0.0.0") }.isFailure)
+    val config = withProxy("127.0.0.2").config
+    val listeners = config.array("listeners")
+    check(listeners.first() == profile.array("listeners").first())
+    check(config["authentication"] == profile["authentication"] && "skip-auth-prefixes" !in config)
+    val proxy = listeners.last().jsonObject
+    check(proxy.text("listen") == "127.0.0.2" && proxy.number("port") == 9000L)
+    check(proxy["users"] == strings(emptyList()))
+    check(
+      runCatching {
+        androidOverlay(
+          folder.root,
+          config,
+          defaults,
+          defaults,
+          InetSocketAddress("127.0.0.1", 8080),
+        )
+      }
+        .isFailure,
+    )
   }
 
   @Test

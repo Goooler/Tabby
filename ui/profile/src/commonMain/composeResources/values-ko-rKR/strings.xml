@@ -2,9 +2,6 @@
 
   <string name="accept_http_content">http(s) 연결만 허용</string>
   <string name="active_unsaved_tips">활성화하기 전에 구성 파일을 저장해야합니다.</string>
-  <string name="age_secret_key">Age 비밀 키</string>
-  <string name="age_secret_key_error">잘못된 형식입니다. 키는 AGE-SECRET-KEY- 로 시작해야 합니다</string>
-  <string name="age_secret_key_hint">AGE-SECRET-KEY-… (선택사항)</string>
   <string name="at_least_15_minutes">최소 15분 이상 또는 공백</string>
   <string name="auto_update">자동 업데이트</string>
   <string name="auto_update_minutes">자동 업데이트 (분)</string>
@@ -15,6 +12,7 @@
   <string name="duplicate">복제</string>
   <string name="edit">편집</string>
   <string name="empty_name">빈칸</string>
+  <string name="encrypted_profile_unsupported">암호화된 프로필은 지원되지 않습니다. 암호화되지 않은 복사본을 가져오세요.</string>
   <string name="exit_without_save">저장없이 종료</string>
   <string name="exit_without_save_warning">모든 변경 사항이 저장되지 않습니다.</string>
   <string name="file_name">파일명</string>

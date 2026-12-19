@@ -5,6 +5,7 @@ import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
+import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ internal class ConcordRuntime(
   var activeProfile: String? = null
     private set
 
+  private var ignoredSettings = emptyList<String>()
   private var applied = false
   private lateinit var scope: CoroutineScope
 
@@ -92,7 +94,9 @@ internal class ConcordRuntime(
     selections: Map<String, String>,
   ) {
     changes.withLock {
-      client.prepareProfile(dir, persistent, session, selections) { params ->
+      client.prepareProfile(dir, persistent, session, selections, systemProxy = vpn?.systemProxy) {
+        params,
+        ignored ->
         // A rejected embedded apply can install DIRECT before its error is delivered.
         // Never let a live listener or inherited TUN observe that intermediate state.
         activeProfile = null
@@ -108,6 +112,7 @@ internal class ConcordRuntime(
             proxies.reset()
             proxies.refresh()
             if (vpn != null) vpn.start(client) else client.call("engine.start")
+            ignoredSettings = ignored
             activeProfile = dir.name
           }
         } catch (e: Exception) {
@@ -120,6 +125,12 @@ internal class ConcordRuntime(
         }
       }
     }
+  }
+
+  suspend fun configuration(): UiConfiguration = changes.withLock {
+    if (activeProfile == null) return@withLock UiConfiguration()
+    Json.decodeFromJsonElement(UiConfiguration.serializer(), client.call("core.lastWarnings"))
+      .copy(ignoredSettings = ignoredSettings)
   }
 
   suspend fun patchMode(value: TunnelState.Mode) = changes.withLock {
