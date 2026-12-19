@@ -381,6 +381,13 @@ connections without VPN** in Android Settings and confirm both flags in
 `dumpsys vpn_management`. Writing secure settings alone did not activate them
 on this image. With both enabled a reboot also restored B.
 
+To interrupt startup, hold the node-provider response until after the Android
+VPN is active. The API 37 background process died 700 ms after configuration
+initialization, while the fixture was holding the HTTP request. IPC returned
+in a new process. Home showed **Stopped**, the tile changed to **Tabby** and
+the direct canary was reachable. With the provider back online, explicit start
+restored **Running**, the **Remote** tile, B, IPv6 and both DNS probes.
+
 Keep unexpected process loss open. A service restart may reduce downtime but
 cannot block traffic while Android has no tunnel and lockdown is off.
 
@@ -403,8 +410,8 @@ fixtures returned distinct bodies without connecting to those destinations.
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before
   removing the workaround. Verify delayed service destruction on affected hardware.
-- Investigate [recovery after process loss](#phase-62--restart-and-process-loss),
-  including termination during initialization and stale UI or tile state.
+- Decide when to retry after [unexpected process loss](#phase-62--restart-and-process-loss).
+  Preserve explicit stops and revocation. Retest recovery during startup and forwarding.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
   flows and metered power measurements. Include a 16 KiB device and a sustained
   run to check background work and memory growth.
