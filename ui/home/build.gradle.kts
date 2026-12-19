@@ -20,7 +20,6 @@ kotlin {
     }
     named("androidHostTest") {
       dependencies {
-        implementation(libs.assertk)
         implementation(libs.bundles.test)
       }
     }

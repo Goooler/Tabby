@@ -1,5 +1,16 @@
 package com.github.kr328.clash.core.concord
 
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContainKey
+import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
+import assertk.assertions.isFalse
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
@@ -42,16 +53,23 @@ class ProfilesTest {
         dns = ConfigurationOverride.Dns(preferH3 = true),
       )
     val overlay = androidOverlay(folder.root, base, persistent, session)
-    check(overlay.ignored == listOf("listeners[1].type", "listeners[2].type", "listeners[3].type"))
-    check(overlay.host.text("externalController") == "" && overlay.host.text("secret") == "")
+    assertThat(overlay.ignored)
+      .containsExactly("listeners[1].type", "listeners[2].type", "listeners[3].type")
+    assertThat(overlay.host.text("externalController")).isEqualTo("")
+    assertThat(overlay.host.text("secret")).isEqualTo("")
     with(overlay.config) {
-      check("external-controller" !in this && "secret" !in this)
-      check(text("mode") == "rule" && number("mixed-port") == 9001L)
-      check(array("listeners").single().jsonObject.number("port") == 7891L)
-      check(!obj("tun").flag("enable") && !obj("tun").flag("auto-route"))
+      assertThat(this).doesNotContainKey("external-controller")
+      assertThat(this).doesNotContainKey("secret")
+      assertThat(text("mode")).isEqualTo("rule")
+      assertThat(number("mixed-port")).isEqualTo(9001L)
+      assertThat(array("listeners").single().jsonObject.number("port")).isEqualTo(7891L)
+      assertThat(obj("tun").flag("enable")).isFalse()
+      assertThat(obj("tun").flag("auto-route")).isFalse()
       val dns = obj("dns")
-      check(dns.flag("respect-rules") && dns.flag("prefer-h3") && dns.text("ipv6") == "false")
-      check(dns.array("nameserver") == strings(listOf("1.1.1.1", "system://")))
+      assertThat(dns.flag("respect-rules")).isTrue()
+      assertThat(dns.flag("prefer-h3")).isTrue()
+      assertThat(dns.text("ipv6")).isEqualTo("false")
+      assertThat(dns.array("nameserver")).isEqualTo(strings(listOf("1.1.1.1", "system://")))
     }
   }
 
@@ -70,35 +88,36 @@ class ProfilesTest {
         )
         .jsonObject
     val regular = androidOverlay(folder.root, profile, defaults, defaults)
-    check(regular.config.array("listeners").size == 1)
-    check("stack" !in regular.config.obj("tun"))
-    check("external-ui" !in regular.config && "external-controller-tls" !in regular.config)
-    check(
-      regular.ignored.toSet() ==
-        setOf("tun.stack", "external-ui", "external-controller-tls", "geodata-mode"),
-    )
+    assertThat(regular.config.array("listeners")).hasSize(1)
+    assertThat(regular.config.obj("tun")).doesNotContainKey("stack")
+    assertThat(regular.config).doesNotContainKey("external-ui")
+    assertThat(regular.config).doesNotContainKey("external-controller-tls")
+    assertThat(regular.ignored.toSet())
+      .isEqualTo(setOf("tun.stack", "external-ui", "external-controller-tls", "geodata-mode"))
     fun withProxy(host: String) =
       androidOverlay(folder.root, profile, defaults, defaults, InetSocketAddress(host, 9000))
-    check(runCatching { withProxy("0.0.0.0") }.isFailure)
+    assertThat(runCatching { withProxy("0.0.0.0") }).isFailure()
     val config = withProxy("127.0.0.2").config
     val listeners = config.array("listeners")
-    check(listeners.first() == profile.array("listeners").first())
-    check(config["authentication"] == profile["authentication"] && "skip-auth-prefixes" !in config)
+    assertThat(listeners.first()).isEqualTo(profile.array("listeners").first())
+    assertThat(config["authentication"]).isEqualTo(profile["authentication"])
+    assertThat(config).doesNotContainKey("skip-auth-prefixes")
     val proxy = listeners.last().jsonObject
-    check(proxy.text("listen") == "127.0.0.2" && proxy.number("port") == 9000L)
-    check(proxy["users"] == strings(emptyList()))
-    check(
-      runCatching {
-        androidOverlay(
-          folder.root,
-          config,
-          defaults,
-          defaults,
-          InetSocketAddress("127.0.0.1", 8080),
-        )
-      }
-        .isFailure,
-    )
+    assertThat(proxy.text("listen")).isEqualTo("127.0.0.2")
+    assertThat(proxy.number("port")).isEqualTo(9000L)
+    assertThat(proxy["users"]).isEqualTo(strings(emptyList()))
+    assertThat(
+        runCatching {
+          androidOverlay(
+            folder.root,
+            config,
+            defaults,
+            defaults,
+            InetSocketAddress("127.0.0.1", 8080),
+          )
+        },
+      )
+      .isFailure()
   }
 
   @Test
@@ -121,14 +140,12 @@ class ProfilesTest {
     val a = folder.newFolder("a")
     val b = folder.newFolder("b")
     val first = overlay(a, "./rules.yaml")
-    check(first.config.obj("dns").text("enhanced-mode") == "fake-ip")
-    check(
-      first.providers.single { it.name == "Rules" }.file ==
-        a.resolve("providers/rules.yaml").canonicalFile,
-    )
-    check(first.providers == overlay(a, "rules.yaml").providers)
-    check(overlay(b, "rules.yaml").providers.none { it in first.providers })
-    check(runCatching { overlay(a, "../config.yaml") }.isFailure)
+    assertThat(first.config.obj("dns").text("enhanced-mode")).isEqualTo("fake-ip")
+    assertThat(first.providers.single { it.name == "Rules" }.file)
+      .isEqualTo(a.resolve("providers/rules.yaml").canonicalFile)
+    assertThat(first.providers).isEqualTo(overlay(a, "rules.yaml").providers)
+    assertThat(overlay(b, "rules.yaml").providers.intersect(first.providers.toSet())).isEmpty()
+    assertThat(runCatching { overlay(a, "../config.yaml") }).isFailure()
   }
 
   @Test
@@ -145,25 +162,23 @@ class ProfilesTest {
     val legacy = current.resolveSibling("34e317dabd33d8ad4fd229180ce9f885")
     checkNotNull(legacy.parentFile).mkdirs()
     legacy.writeText("old")
-    check(path(a) == legacy)
-    check(path(b).name == current.name)
+    assertThat(path(a)).isEqualTo(legacy)
+    assertThat(path(b).name).isEqualTo(current.name)
     current.writeText("new")
-    check(path(a) == current)
-    check(legacy.readText() == "old")
+    assertThat(path(a)).isEqualTo(current)
+    assertThat(legacy.readText()).isEqualTo("old")
   }
 
   @Test
   fun invalidSubscriptionValuesDoNotOverflow() {
-    val status =
-      checkNotNull(
-        subscriptionInfo("upload=5; total=-2; expire=${Long.MAX_VALUE}", Long.MAX_VALUE.toString()),
-      )
-    check(
-      status.subUpload == 5L &&
-        status.subTotal == 0L &&
-        status.subExpire == 0L &&
-        status.subUpdateInterval == 0L,
-    )
-    check(subscriptionInfo(null, null) == null)
+    val info =
+      subscriptionInfo("upload=5; total=-2; expire=${Long.MAX_VALUE}", Long.MAX_VALUE.toString())
+    assertThat(info).isNotNull().given { status ->
+      assertThat(status.subUpload).isEqualTo(5L)
+      assertThat(status.subTotal).isEqualTo(0L)
+      assertThat(status.subExpire).isEqualTo(0L)
+      assertThat(status.subUpdateInterval).isEqualTo(0L)
+    }
+    assertThat(subscriptionInfo(null, null)).isNull()
   }
 }

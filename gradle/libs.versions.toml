@@ -70,8 +70,8 @@ gradle-dependencies-sorter = "com.squareup:sort:0.21.0"
 ktfmt = "org.jetbrains.kotlinx:ktfmt:0.65.1"
 
 [bundles]
-test = ["junit", "kotlin-coroutine-test"]
-androidTest = ["androidx-test-runner", "junit"]
+test = ["assertk", "junit", "kotlin-coroutine-test"]
+androidTest = ["androidx-test-runner", "assertk", "junit"]
 ktor-client = ["ktor-client-core", "ktor-client-cio"]
 
 [plugins]

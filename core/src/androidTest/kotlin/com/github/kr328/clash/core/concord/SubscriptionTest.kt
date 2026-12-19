@@ -2,6 +2,19 @@ package com.github.kr328.clash.core.concord
 
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.each
+import assertk.assertions.endsWith
+import assertk.assertions.hasMessage
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
+import assertk.assertions.isFalse
+import assertk.assertions.isFile
+import assertk.assertions.isNull
+import assertk.assertions.isPositive
+import assertk.assertions.isTrue
+import assertk.assertions.startsWith
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
 import com.github.kr328.clash.core.model.Provider
@@ -36,12 +49,12 @@ class SubscriptionTest {
     val file = dir.resolve("config.yaml")
     source.writeText(TEST_PROFILE.replace("Local", "Updated"))
     subscription.fetch(dir, url, false)
-    check(file.readText() == TEST_PROFILE)
+    assertThat(file.readText()).isEqualTo(TEST_PROFILE)
     subscription.fetch(dir, url, true)
-    check(file.readText() == source.readText())
+    assertThat(file.readText()).isEqualTo(source.readText())
     source.writeText("")
-    check(runCatching { subscription.fetch(dir, url, true) }.isFailure)
-    check(file.length() > 0)
+    assertThat(runCatching { subscription.fetch(dir, url, true) }).isFailure()
+    assertThat(file.length()).isPositive()
   }
 
   @Test
@@ -103,22 +116,20 @@ class SubscriptionTest {
                 }
               }
               requested.await()
-              check(!loading.isCompleted && runtime.activeProfile == null)
+              assertThat(loading.isCompleted).isFalse()
+              assertThat(runtime.activeProfile).isNull()
               ServerSocket(port).close()
               respond.complete(Unit)
               fixture.join()
               val result = loading.await()
               if (fail) {
-                check(result.exceptionOrNull()?.message == "Concord could not load a provider") {
-                  result
-                }
-                check(runtime.activeProfile == null)
+                assertThat(result).isFailure().hasMessage("Concord could not load a provider")
+                assertThat(runtime.activeProfile).isNull()
                 ServerSocket(port).close()
               } else {
                 result.getOrThrow()
-                check(
-                  runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name == "Ready",
-                )
+                assertThat(runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name)
+                  .isEqualTo("Ready")
                 Socket("127.0.0.1", port).close()
               }
             }
@@ -168,8 +179,9 @@ class SubscriptionTest {
         val blank = ConfigurationOverride()
         runtime.run {
           runtime.load(dir, blank, blank, emptyMap())
-          check(client.providers().single { it.name == "Blocked" }.updatedAt > 0)
-          check(runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name == "Loop")
+          assertThat(client.providers().single { it.name == "Blocked" }.updatedAt).isPositive()
+          assertThat(runtime.proxies.group("Pick", ProxySort.Default).proxies.single().name)
+            .isEqualTo("Loop")
         }
       }
     }
@@ -211,9 +223,9 @@ class SubscriptionTest {
         runtime.run {
           runtime.load(dir, blank, blank, mapOf("Pick" to "Saved"))
           val providers = client.providers()
-          check(providers.map { it.name }.toSet() == setOf("Nodes", "Sites"))
-          check(providers.all { it.updatedAt > 0 })
-          check(runtime.proxies.group("Pick", ProxySort.Default).now == "Saved")
+          assertThat(providers.map { it.name }.toSet()).isEqualTo(setOf("Nodes", "Sites"))
+          assertThat(providers.map { it.updatedAt }).each { it.isPositive() }
+          assertThat(runtime.proxies.group("Pick", ProxySort.Default).now).isEqualTo("Saved")
         }
       }
     }
@@ -246,11 +258,13 @@ class SubscriptionTest {
         val blank = ConfigurationOverride()
         runtime.run {
           val failed = runCatching { runtime.load(dir, blank, blank, emptyMap()) }
-          check(failed.isFailure && runtime.activeProfile == null)
+          assertThat(failed).isFailure()
+          assertThat(runtime.activeProfile).isNull()
           providers.resolve("sites.yaml").writeText("payload: ['example.org']\n")
           runtime.load(dir, blank, blank, emptyMap())
           val rules = client.providers().single { it.type == Provider.Type.Rule }
-          check(rules.name == "Sites" && rules.updatedAt > 0)
+          assertThat(rules.name).isEqualTo("Sites")
+          assertThat(rules.updatedAt).isPositive()
         }
       }
     }
@@ -273,16 +287,15 @@ class SubscriptionTest {
               server.accept().use { socket ->
                 socket.soTimeout = 5000
                 val input = socket.getInputStream().bufferedReader()
-                check(input.readLine().startsWith("GET $path "))
+                assertThat(input.readLine()).startsWith("GET $path ")
                 val headers = generateSequence {
                   input.readLine()
                 }
                   .takeWhile { it.isNotEmpty() }
                   .toList()
-                check(
-                  headers.single { it.startsWith("User-Agent:", true) }.endsWith("custom-agent"),
-                )
-                check(headers.any { it.equals("X-Test: provider", true) })
+                assertThat(headers.single { it.startsWith("User-Agent:", true) })
+                  .endsWith("custom-agent")
+                assertThat(headers.any { it.equals("X-Test: provider", true) }).isTrue()
                 val out = socket.getOutputStream()
                 if (path == "/start") {
                   out.write(
@@ -304,7 +317,7 @@ class SubscriptionTest {
           ProviderFile("Nodes", file, "http://127.0.0.1:${server.localPort}/start", headers)
         Subscription(context) {}.providers(listOf(entry))
         fixture.join()
-        check(file.readText() == content)
+        assertThat(file.readText()).isEqualTo(content)
       }
     }
   }
@@ -349,13 +362,13 @@ class SubscriptionTest {
             download.cancelAndJoin()
             close.complete(Unit)
           } else {
-            val error = runCatching { subscription.fetch(dir, url, true) }.exceptionOrNull()
-            checkNotNull(error) { mode }
-            if (mode == "error") check(error.message == "HTTP 403 from 127.0.0.1") { error }
+            val result = runCatching { subscription.fetch(dir, url, true) }
+            val failure = assertThat(result, mode).isFailure()
+            if (mode == "error") failure.hasMessage("HTTP 403 from 127.0.0.1")
           }
           fixture.join()
-          check(profile.readText() == TEST_PROFILE)
-          check(dir.listFiles()?.toList() == listOf(profile))
+          assertThat(profile.readText()).isEqualTo(TEST_PROFILE)
+          assertThat(dir.listFiles()?.toList()).isEqualTo(listOf(profile))
         }
       }
     }
@@ -382,7 +395,8 @@ class SubscriptionTest {
                 }
                   .takeWhile { it.isNotEmpty() }
                   .toList()
-                if (index < 2) check(lines.any { it.startsWith("User-Agent: Tabby/", true) })
+                if (index < 2)
+                  assertThat(lines.any { it.startsWith("User-Agent: Tabby/", true) }).isTrue()
                 val body =
                   if (index == 0)
                     """
@@ -413,38 +427,33 @@ class SubscriptionTest {
           client.init(context)
           val blank = ConfigurationOverride()
           client.prepareProfile(dir, blank, blank, emptyMap(), sub)
-          check(dir.resolve("providers/nodes.yaml").isFile)
+          assertThat(dir.resolve("providers/nodes.yaml")).isFile()
           val engine = ConcordRuntime(client, null)
           engine.run {
             engine.load(dir, blank, blank, emptyMap())
             val info = client.providers().single { it.name == "Nodes" }
-            check(info.type == Provider.Type.Proxy && info.vehicleType == Provider.VehicleType.HTTP)
+            assertThat(info.type).isEqualTo(Provider.Type.Proxy)
+            assertThat(info.vehicleType).isEqualTo(Provider.VehicleType.HTTP)
             fun node() = engine.proxies.group("Pick", ProxySort.Default).proxies.single().name
-            check(info.updatedAt > 0)
-            check(node() == "Loop1")
+            assertThat(info.updatedAt).isPositive()
+            assertThat(node()).isEqualTo("Loop1")
             engine.updateProvider(info.type, info.name)
             fixture.join()
-            check(node() == "Loop2")
+            assertThat(node()).isEqualTo("Loop2")
           }
         }
-        check(
-          status.map { it.action } ==
-            listOf(
-              FetchStatus.Action.FetchConfiguration,
-              FetchStatus.Action.SubscriptionInfo,
-              FetchStatus.Action.FetchProviders,
-              FetchStatus.Action.Verifying,
-            ),
-        )
-        check(
-          status[1].let {
-            it.subTotal == 99L &&
-              it.subUpload == 5L &&
-              it.subDownload == 11L &&
-              it.subExpire == 1234000L &&
-              it.subUpdateInterval == 21600000L
-          },
-        )
+        assertThat(status.map { it.action })
+          .containsExactly(
+            FetchStatus.Action.FetchConfiguration,
+            FetchStatus.Action.SubscriptionInfo,
+            FetchStatus.Action.FetchProviders,
+            FetchStatus.Action.Verifying,
+          )
+        assertThat(status[1].subTotal).isEqualTo(99L)
+        assertThat(status[1].subUpload).isEqualTo(5L)
+        assertThat(status[1].subDownload).isEqualTo(11L)
+        assertThat(status[1].subExpire).isEqualTo(1234000L)
+        assertThat(status[1].subUpdateInterval).isEqualTo(21600000L)
       }
     }
   }

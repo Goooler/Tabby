@@ -7,6 +7,11 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
+import assertk.assertThat
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNull
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.service.data.Imported
@@ -40,7 +45,8 @@ class VpnIntegrationTest {
     val proxy = checkNotNull(args.getString("proxyPort")).toInt()
     val store = ServiceStore(context)
     val dao = ImportedDao()
-    check(store.activeProfile == null && dao.queryAllUUIDs().isEmpty())
+    assertThat(store.activeProfile).isNull()
+    assertThat(dao.queryAllUUIDs()).isEmpty()
     val uuid = Uuid.random()
     val dir = context.importedDir.resolve(uuid.toString()).apply { mkdirs() }
     val config = dir.resolve("config.yaml")
@@ -79,7 +85,7 @@ class VpnIntegrationTest {
         while (true) {
           val actual = probe()
           if (actual == expected) break
-          check(actual.isEmpty()) { "Expected $expected, got $actual" }
+          assertThat(actual, "unexpected route while waiting for $expected").isEmpty()
           delay(100)
         }
       }
@@ -96,10 +102,9 @@ class VpnIntegrationTest {
       val connectivity = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
       val firstVpn = checkNotNull(connectivity.activeNetwork)
       val caps = connectivity.getNetworkCapabilities(firstVpn)
-      check(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
-        "Blocked status published before VPN routing"
-      }
-      check(probe().isEmpty()) { "Traffic escaped while blocked" }
+      assertThat(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN), "VPN routing when blocked")
+        .isEqualTo(true)
+      assertThat(probe(), "traffic while blocked").isEmpty()
       config.writeText(valid)
       context.sendOverrideChanged()
       withTimeout(15000) { broadcasts.profileLoadedFlow.first { it } }
@@ -115,7 +120,7 @@ class VpnIntegrationTest {
           }
           .pid
       val oldPid = workerPid()
-      check(oldPid != Process.myPid())
+      assertThat(oldPid).isNotEqualTo(Process.myPid())
       Process.killProcess(oldPid)
       withTimeout(30000) {
         while (true) {
@@ -132,11 +137,11 @@ class VpnIntegrationTest {
         }
         broadcasts.profileLoadedFlow.first { it }
       }
-      check(workerPid() != oldPid)
+      assertThat(workerPid()).isNotEqualTo(oldPid)
       expectExit("PROXY")
       config.writeText(invalid)
       context.sendOverrideChanged()
-      repeat(3) { check(probe() == "PROXY") { "Lost the last valid route during reload" } }
+      repeat(3) { assertThat(probe(), "last valid route during reload").isEqualTo("PROXY") }
       command("STOP")
       withTimeout(15000) { broadcasts.clashRunningFlow.first { !it } }
       expectExit("DIRECT")

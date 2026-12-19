@@ -32,5 +32,6 @@ dependencies {
   implementation(pluginMarker(libs.plugins.kotlin.multiplatform))
   implementation(pluginMarker(libs.plugins.spotless))
 
+  testImplementation(libs.assertk)
   testImplementation(libs.junit)
 }

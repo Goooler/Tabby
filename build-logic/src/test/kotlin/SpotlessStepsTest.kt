@@ -1,6 +1,10 @@
+import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.containsExactly
+import assertk.assertions.each
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import java.io.File
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpotlessStepsTest {
@@ -22,17 +26,17 @@ class SpotlessStepsTest {
     val step = forbidStarImports()
     for (file in listOf(File("Sample.kt"), script)) {
       val lints = step.lint(source, file).orEmpty()
-      assertEquals(listOf(5, 7), lints.map { it.lineStart })
-      assertTrue(lints.all { it.shortCode == "star-import" })
-      assertTrue(lints.first().detail.contains("example.one.*"))
-      assertEquals(source, step.format(source, file))
+      assertThat(lints.map { it.lineStart }).containsExactly(5, 7)
+      assertThat(lints.map { it.shortCode }).each { it.isEqualTo("star-import") }
+      assertThat(lints.first().detail).contains("example.one.*")
+      assertThat(step.format(source, file)).isEqualTo(source)
     }
   }
 
   @Test
   fun ignoresCommentsAndRawStringsWithoutImports() {
     val source = "// import ignored.*\nval example = \"\"\"\nimport ignored.*\n\"\"\""
-    assertTrue(forbidStarImports().lint(source, script).orEmpty().isEmpty())
+    assertThat(forbidStarImports().lint(source, script).orEmpty()).isEmpty()
   }
 
   @Test
@@ -58,8 +62,8 @@ class SpotlessStepsTest {
         |}
         """
           .trimMargin()
-      assertEquals(expected, step.format(source, script))
-      assertEquals(expected, step.format(expected, script))
+      assertThat(step.format(source, script)).isEqualTo(expected)
+      assertThat(step.format(expected, script)).isEqualTo(expected)
     }
   }
 
@@ -84,6 +88,6 @@ class SpotlessStepsTest {
       |}
       """
         .trimMargin()
-    assertEquals(expected, sortDependencies().format(source, script))
+    assertThat(sortDependencies().format(source, script)).isEqualTo(expected)
   }
 }

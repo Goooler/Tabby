@@ -1,5 +1,9 @@
 package com.github.kr328.clash.core.concord
 
+import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.isEqualTo
+import assertk.assertions.isNotNull
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.json.Json
@@ -65,8 +69,8 @@ internal class CheckedTransport(private val delegate: ConcordTransport, schema: 
     }
 
   fun assertComplete() {
-    check(
-      verified ==
+    assertThat(verified)
+      .isEqualTo(
         setOf(
           "core.hello",
           "core.init",
@@ -76,7 +80,7 @@ internal class CheckedTransport(private val delegate: ConcordTransport, schema: 
           "core.setPressure",
           "core.releaseMemory",
         ),
-    )
+      )
   }
 
   private fun validate(schema: JsonObject, value: JsonElement) {
@@ -93,7 +97,7 @@ internal class CheckedTransport(private val delegate: ConcordTransport, schema: 
         }
       return validate(choice.jsonObject, value)
     }
-    schema["enum"]?.let { check(value in it.jsonArray) }
+    schema["enum"]?.let { assertThat(it.jsonArray).contains(value) }
     val type = schema.getValue("type")
     val actual =
       when {
@@ -105,16 +109,18 @@ internal class CheckedTransport(private val delegate: ConcordTransport, schema: 
         value.jsonPrimitive.longOrNull != null -> "integer"
         else -> "number"
       }
-    check(JsonPrimitive(actual) in (if (type is JsonArray) type else listOf(type))) {
-      "$value expected $type"
-    }
+    assertThat(if (type is JsonArray) type else listOf(type), "allowed types for $value")
+      .contains(JsonPrimitive(actual))
     if (value is JsonObject) {
-      schema["required"]?.jsonArray?.forEach { check(it.jsonPrimitive.content in value) }
+      schema["required"]?.jsonArray?.forEach {
+        assertThat(value.keys).contains(it.jsonPrimitive.content)
+      }
       value.forEach { (key, child) ->
-        validate(
-          checkNotNull(schema["properties"]?.jsonObject?.get(key)) { "Unexpected $key" }.jsonObject,
-          child,
-        )
+        assertThat(schema["properties"]?.jsonObject?.get(key), "schema for $key")
+          .isNotNull()
+          .given {
+            validate(it.jsonObject, child)
+          }
       }
     }
     if (value is JsonArray) value.forEach { validate(schema.getValue("items").jsonObject, it) }

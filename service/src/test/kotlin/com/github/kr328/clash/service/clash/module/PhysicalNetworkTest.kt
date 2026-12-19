@@ -1,12 +1,15 @@
 package com.github.kr328.clash.service.clash.module
 
+import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,7 +31,7 @@ class PhysicalNetworkTest {
     link.available(1)
     link.properties(1, wifi + wifi)
     advanceTimeBy(201)
-    assertEquals(listOf(wifi to false), requests)
+    assertThat(requests).containsExactly(wifi to false)
     requests.clear()
   }
 
@@ -40,8 +43,8 @@ class PhysicalNetworkTest {
     advanceTimeBy(250)
     link.properties(1, mobile)
     advanceTimeBy(250)
-    assertEquals(listOf(mobile to false), requests)
-    assertEquals(listOf(1), underlying)
+    assertThat(requests).containsExactly(mobile to false)
+    assertThat(underlying).containsExactly(1)
   }
 
   @Test
@@ -52,28 +55,28 @@ class PhysicalNetworkTest {
     link.properties(1, mobile)
     link.lost(1)
     advanceTimeBy(199)
-    assertEquals(emptyList<Any>(), requests)
+    assertThat(requests).isEmpty()
     advanceTimeBy(2)
-    assertEquals(listOf(wifi to true), requests)
-    assertEquals(listOf(1, 2), underlying)
+    assertThat(requests).containsExactly(wifi to true)
+    assertThat(underlying).containsExactly(1, 2)
   }
 
   @Test
   fun delayedPropertiesUseTheNewLinksDnsOnlyOnce() = runTest {
     start()
     lookup = { network ->
-      check(network == 2)
+      assertThat(network).isEqualTo(2)
       mobile + mobile
     }
     link.available(2)
     advanceTimeBy(250)
-    assertEquals(listOf(mobile to true), requests)
+    assertThat(requests).containsExactly(mobile to true)
     lookup = { error("Explicit properties must win") }
     link.properties(2, mobile)
     advanceTimeBy(250)
     link.properties(2, emptyList())
     advanceTimeBy(250)
-    assertEquals(listOf(mobile to true, emptyList<String>() to false), requests)
+    assertThat(requests).containsExactly(mobile to true, emptyList<String>() to false)
   }
 
   @Test
@@ -81,11 +84,11 @@ class PhysicalNetworkTest {
     start()
     link.available(2)
     advanceTimeBy(250)
-    assertEquals(listOf(1, 2), underlying)
-    check(requests.isEmpty())
+    assertThat(underlying).containsExactly(1, 2)
+    assertThat(requests).isEmpty()
     link.properties(2, mobile)
     advanceTimeBy(250)
-    assertEquals(listOf(mobile to true), requests)
+    assertThat(requests).containsExactly(mobile to true)
   }
 
   @Test
@@ -98,7 +101,7 @@ class PhysicalNetworkTest {
     }
     link.available(2)
     advanceTimeBy(500)
-    assertEquals(listOf(wifi to true), requests)
+    assertThat(requests).containsExactly(wifi to true)
   }
 
   @Test
@@ -112,8 +115,8 @@ class PhysicalNetworkTest {
     link.available(1)
     link.properties(1, wifi)
     advanceTimeBy(300)
-    assertEquals(0, requests.size)
-    assertEquals(listOf(1), underlying)
+    assertThat(requests).isEmpty()
+    assertThat(underlying).containsExactly(1)
   }
 
   @Test
@@ -130,8 +133,8 @@ class PhysicalNetworkTest {
     link.properties(2, mobile)
     advanceTimeBy(250)
     val clear = emptyList<String>() to false
-    assertEquals(listOf(clear, wifi to false, clear, mobile to true), requests)
-    assertEquals(listOf(1, null, 1, null, 2), underlying)
+    assertThat(requests).containsExactly(clear, wifi to false, clear, mobile to true)
+    assertThat(underlying).containsExactly(1, null, 1, null, 2)
   }
 
   @Test
@@ -142,10 +145,10 @@ class PhysicalNetworkTest {
     link.available(2)
     link.properties(2, mobile)
     advanceTimeBy(1100)
-    assertEquals(listOf(mobile to true), requests)
+    assertThat(requests).containsExactly(mobile to true)
     reject = false
     advanceTimeBy(1200)
-    assertEquals(listOf(mobile to true, mobile to true), requests)
+    assertThat(requests).containsExactly(mobile to true, mobile to true)
   }
 
   @Test
@@ -159,8 +162,8 @@ class PhysicalNetworkTest {
     link.available(1)
     link.properties(1, wifi)
     advanceTimeBy(1500)
-    assertEquals(listOf(mobile to true), requests)
-    assertEquals(listOf(1, 2, 1), underlying)
+    assertThat(requests).containsExactly(mobile to true)
+    assertThat(underlying).containsExactly(1, 2, 1)
   }
 
   @Test
@@ -175,6 +178,6 @@ class PhysicalNetworkTest {
     advanceTimeBy(250)
     ack.complete(true)
     advanceTimeBy(300)
-    assertEquals(listOf(mobile to true, wifi to true), requests)
+    assertThat(requests).containsExactly(mobile to true, wifi to true)
   }
 }
