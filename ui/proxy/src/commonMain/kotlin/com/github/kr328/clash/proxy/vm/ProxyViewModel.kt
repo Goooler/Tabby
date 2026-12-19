@@ -3,13 +3,9 @@ package com.github.kr328.clash.proxy.vm
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.kr328.clash.core.ProxyCore
-import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.ProxySort
-import com.github.kr328.clash.core.model.TunnelState
-import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.store.UiStore
-import com.github.kr328.clash.glue.util.withCore
+import com.github.kr328.clash.core.model.RoutingMode
+import kotlin.jvm.JvmInline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,9 +18,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
+internal class ProxyViewModel(private val repository: ProxyRepository) : ViewModel() {
   private var fetchInitialStateJob: Job? = null
-  @Volatile private var initialized = false
+  private var initialized = false
   // Allow up to 10 concurrent group queries to avoid overwhelming the service
   private val reloadLock = Semaphore(10)
 
@@ -40,23 +36,16 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
   init {
     uiState.update {
       it.copy(
-        proxyLine = uiStore.proxyLine,
-        excludeNotSelectable = uiStore.proxyExcludeNotSelectable,
-        proxySort = uiStore.proxySort,
+        proxyLine = repository.proxyLine,
+        excludeNotSelectable = repository.proxyExcludeNotSelectable,
+        proxySort = repository.proxySort,
       )
     }
 
     viewModelScope.launch {
-      Remote.broadcasts.event.collect { event ->
-        when (event) {
-          ProfileLoaded -> {
-            if (!initialized) return@collect
-            val newNames = withCore { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
-            if (newNames != uiState.value.groupNames) {
-              this@ProxyViewModel.eventState.tryEmit(EventState.ReLaunch)
-            }
-          }
-          else -> Unit
+      repository.profileLoaded.collect {
+        if (initialized && repository.groupNames() != uiState.value.groupNames) {
+          eventState.tryEmit(EventState.ReLaunch)
         }
       }
     }
@@ -68,14 +57,14 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
   }
 
   private suspend fun fetchInitialState() {
-    val mode = withCore { queryOverride(ProxyCore.OverrideSlot.Session).mode }
-    val names = withCore { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
+    val mode = repository.mode()
+    val names = repository.groupNames()
     val preservedGroups =
       with(uiState.value) { groups.takeIf { groupNames == names && groups.size == names.size } }
 
     selectedProxies.value = List(names.size) { SelectedProxy("?") }
 
-    val initialPage = names.indexOf(uiStore.proxyLastGroup).coerceAtLeast(0)
+    val initialPage = names.indexOf(repository.proxyLastGroup).coerceAtLeast(0)
     val currentPage = initialPage.coerceAtMost((names.size - 1).coerceAtLeast(0))
 
     uiState.update {
@@ -93,19 +82,19 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
   }
 
   fun onPageChanged(index: Int) {
-    val names = uiState.value.groupNames
+    val name = uiState.value.groupNames.getOrNull(index) ?: return
     uiState.update { it.copy(currentPage = index) }
-    names.getOrNull(index)?.let { uiStore.proxyLastGroup = it }
+    repository.proxyLastGroup = name
   }
 
   fun onExcludeNotSelectableChanged(enabled: Boolean) {
-    uiStore.proxyExcludeNotSelectable = enabled
+    repository.proxyExcludeNotSelectable = enabled
     uiState.update { it.copy(excludeNotSelectable = enabled) }
     eventState.tryEmit(EventState.ReLaunch)
   }
 
   fun onProxyLineChanged(line: Int) {
-    uiStore.proxyLine = line
+    repository.proxyLine = line
     uiState.update { it.copy(proxyLine = line) }
     // Increment refresh version on groups
     uiState.update { current ->
@@ -115,19 +104,16 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
   }
 
   fun onProxySortChanged(sort: ProxySort) {
-    uiStore.proxySort = sort
+    repository.proxySort = sort
     uiState.update { it.copy(proxySort = sort) }
     reloadAll()
   }
 
-  fun onOverrideModeSelected(mode: TunnelState.Mode?) {
+  fun onOverrideModeSelected(mode: RoutingMode?) {
     uiState.update { it.copy(overrideMode = mode) }
     eventState.tryEmit(EventState.ShowModeSwitchTips)
     viewModelScope.launch {
-      withCore {
-        val o = queryOverride(ProxyCore.OverrideSlot.Session)
-        patchOverride(ProxyCore.OverrideSlot.Session, o.copy(mode = mode))
-      }
+      repository.setMode(mode)
     }
   }
 
@@ -138,8 +124,8 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     updateGroupState(index) { it.copy(urlTesting = true) }
 
     viewModelScope.launch {
-      withCore { healthCheck(names[index]) }
-      reload(index)
+      repository.healthCheck(names[index])
+      if (uiState.value.groupNames === names) reload(index)
     }
   }
 
@@ -148,7 +134,9 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     if (index !in names.indices) return
 
     viewModelScope.launch {
-      if (!withCore { patchSelector(names[index], name) }) {
+      val accepted = repository.select(names[index], name)
+      if (uiState.value.groupNames !== names) return@launch
+      if (!accepted) {
         reload(index)
         return@launch
       }
@@ -170,14 +158,16 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
 
     viewModelScope.launch {
       try {
-        withCore { healthCheckProxy(names[index], name) }
-        reload(index)
+        repository.healthCheck(names[index], name)
+        if (uiState.value.groupNames === names) reload(index)
       } finally {
-        updateGroupState(index) {
-          it.copy(
-            delayTestingKeys = it.delayTestingKeys - name,
-            refreshVersion = it.refreshVersion + 1,
-          )
+        if (uiState.value.groupNames === names) {
+          updateGroupState(index) {
+            it.copy(
+              delayTestingKeys = it.delayTestingKeys - name,
+              refreshVersion = it.refreshVersion + 1,
+            )
+          }
         }
       }
     }
@@ -193,12 +183,15 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
       val names = uiState.value.groupNames
       if (index !in names.indices) return@launch
 
-      val sort = uiStore.proxySort
+      val sort = repository.proxySort
+      val selection = selectedProxies.value[index]
+      val group = reloadLock.withPermit { repository.group(names[index], sort) }
 
-      val group = reloadLock.withPermit { withCore { queryProxyGroup(names[index], sort) } }
-
+      if (uiState.value.groupNames !== names || repository.proxySort != sort) return@launch
       selectedProxies.update { list ->
-        list.toMutableList().apply { set(index, SelectedProxy(group.now)) }
+        // A selection made while the query was in flight takes precedence over its snapshot.
+        if (list[index] != selection) list
+        else list.toMutableList().apply { set(index, SelectedProxy(group.now)) }
       }
 
       val sources =
@@ -212,9 +205,10 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
           }
         }
 
+      if (uiState.value.groupNames !== names || repository.proxySort != sort) return@launch
       updateGroupState(index) {
         it.copy(
-          selectable = group.type == Proxy.Type.Selector,
+          selectable = group.selectable,
           urlTesting = false,
           sources = sources,
           delayTestingKeys =
@@ -244,7 +238,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     val proxyLine: Int = 0,
     val excludeNotSelectable: Boolean = false,
     val proxySort: ProxySort = ProxySort.Default,
-    val overrideMode: TunnelState.Mode? = null,
+    val overrideMode: RoutingMode? = null,
     val initialPage: Int = 0,
   ) {
     data class ProxyGroupUiState(
@@ -280,9 +274,9 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
         val subtitle =
           if (proxy.isGroup) {
             if (linkNow == null) {
-              proxy.type.name
+              proxy.type
             } else {
-              "%s(%s)".format(proxy.type.name, linkNow.name.ifEmpty { "*" })
+              "${proxy.type}(${linkNow.name.ifEmpty { "*" }})"
             }
           } else {
             proxy.subtitle

@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,9 +71,8 @@ import com.github.kr328.clash.common.name
 import com.github.kr328.clash.common.proxy
 import com.github.kr328.clash.common.rule_mode
 import com.github.kr328.clash.common.sort
-import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.ProxySort
-import com.github.kr328.clash.core.model.TunnelState
+import com.github.kr328.clash.core.model.RoutingMode
 import com.github.kr328.clash.proxy.Res
 import com.github.kr328.clash.proxy.delay
 import com.github.kr328.clash.proxy.delay_test
@@ -97,8 +95,6 @@ import com.github.kr328.clash.ui.icon.BaselineCircleCenter
 import com.github.kr328.clash.ui.icon.BaselineFlashOn
 import com.github.kr328.clash.ui.icon.BaselineMoreVert
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.TabbyPreviews
-import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -150,7 +146,7 @@ internal fun ProxyScreen(
 }
 
 @Composable
-private fun ProxyContent(
+internal fun ProxyContent(
   snackbarHostState: SnackbarHostState,
   uiState: ProxyViewModel.UiState,
   selectedProxies: List<SelectedProxy>,
@@ -159,7 +155,7 @@ private fun ProxyContent(
   onExcludeNotSelectableChanged: (Boolean) -> Unit,
   onProxyLineChanged: (Int) -> Unit,
   onProxySortChanged: (ProxySort) -> Unit,
-  onOverrideModeSelected: (TunnelState.Mode?) -> Unit,
+  onOverrideModeSelected: (RoutingMode?) -> Unit,
   onProxySelected: (Int, String) -> Unit,
   onProxyDelayTest: (Int, String) -> Unit,
   modifier: Modifier = Modifier,
@@ -492,15 +488,15 @@ private fun ProxyItemCard(
 }
 
 @Composable
-private fun ColumnScope.ProxyMenuSheetContent(
-  overrideMode: TunnelState.Mode?,
+internal fun ColumnScope.ProxyMenuSheetContent(
+  overrideMode: RoutingMode?,
   excludeNotSelectable: Boolean,
   proxyLine: Int,
   proxySort: ProxySort,
   onExcludeNotSelectableChanged: (Boolean) -> Unit,
   onProxyLineChanged: (Int) -> Unit,
   onProxySortChanged: (ProxySort) -> Unit,
-  onOverrideModeSelected: (TunnelState.Mode?) -> Unit,
+  onOverrideModeSelected: (RoutingMode?) -> Unit,
 ) {
   ProxyMenuSection(title = stringResource(CommonRes.string.filter)) {
     ProxyMenuCheckboxRow(
@@ -518,18 +514,18 @@ private fun ColumnScope.ProxyMenuSheetContent(
     )
     ProxyMenuRadioRow(
       title = stringResource(CommonRes.string.direct_mode),
-      selected = overrideMode == TunnelState.Mode.Direct,
-      onClick = { onOverrideModeSelected(TunnelState.Mode.Direct) },
+      selected = overrideMode == RoutingMode.Direct,
+      onClick = { onOverrideModeSelected(RoutingMode.Direct) },
     )
     ProxyMenuRadioRow(
       title = stringResource(CommonRes.string.global_mode),
-      selected = overrideMode == TunnelState.Mode.Global,
-      onClick = { onOverrideModeSelected(TunnelState.Mode.Global) },
+      selected = overrideMode == RoutingMode.Global,
+      onClick = { onOverrideModeSelected(RoutingMode.Global) },
     )
     ProxyMenuRadioRow(
       title = stringResource(CommonRes.string.rule_mode),
-      selected = overrideMode == TunnelState.Mode.Rule,
-      onClick = { onOverrideModeSelected(TunnelState.Mode.Rule) },
+      selected = overrideMode == RoutingMode.Rule,
+      onClick = { onOverrideModeSelected(RoutingMode.Rule) },
     )
   }
 
@@ -622,85 +618,3 @@ private fun columnsForProxyLine(proxyLine: Int): Int =
     2 -> 2
     else -> 3
   }
-
-@PreviewWrapper(TabbyThemeWrapper::class)
-@TabbyPreviews
-@Composable
-private fun ProxyMenuSheetContentPreview() {
-  Column {
-    ProxyMenuSheetContent(
-      overrideMode = TunnelState.Mode.Rule,
-      excludeNotSelectable = true,
-      proxyLine = 2,
-      proxySort = ProxySort.Delay,
-      onExcludeNotSelectableChanged = {},
-      onProxyLineChanged = {},
-      onProxySortChanged = {},
-      onOverrideModeSelected = {},
-    )
-  }
-}
-
-@PreviewWrapper(TabbyThemeWrapper::class)
-@TabbyPreviews
-@Composable
-private fun ProxyContentPreview() {
-  val groups = remember {
-    listOf(
-      ProxyViewModel.UiState.ProxyGroupUiState(
-        selectable = true,
-        sources =
-          listOf(
-            ProxyViewModel.UiState.ProxyItemSource(
-              proxy =
-                Proxy(
-                  name = "auto",
-                  title = "Auto",
-                  subtitle = "",
-                  type = Proxy.Type.URLTest,
-                  delay = 48,
-                  isGroup = true,
-                ),
-              linkIndex = 1,
-            ),
-            ProxyViewModel.UiState.ProxyItemSource(
-              proxy =
-                Proxy(
-                  name = "hk-01",
-                  title = "Hong Kong 01",
-                  subtitle = "BGP | 1.2x",
-                  type = Proxy.Type("Shadowsocks"),
-                  delay = 62,
-                  isGroup = false,
-                ),
-              linkIndex = -1,
-            ),
-          ),
-      ),
-    )
-  }
-
-  ProxyContent(
-    snackbarHostState = SnackbarHostState(),
-    selectedProxies = listOf(SelectedProxy("auto"), SelectedProxy("hk-01")),
-    uiState =
-      ProxyViewModel.UiState(
-        groupNames = listOf("Auto"),
-        groups = groups,
-        currentPage = 0,
-        proxyLine = 2,
-        excludeNotSelectable = false,
-        proxySort = ProxySort.Delay,
-        overrideMode = TunnelState.Mode.Rule,
-        initialPage = 0,
-      ),
-    onPageChanged = {},
-    onUrlTest = {},
-    onExcludeNotSelectableChanged = {},
-    onProxyLineChanged = {},
-    onProxySortChanged = {},
-    onOverrideModeSelected = {},
-    onProxySelected = { _, _ -> },
-    onProxyDelayTest = { _, _ -> },
-  )
-}
