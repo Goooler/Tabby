@@ -1,4 +1,5 @@
 [versions]
+concord = "android-v0.1.0+3"
 agp = "9.5.3"
 coroutines = "1.11.0"
 kotlin = "2.5.0"
@@ -69,6 +70,5 @@ kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref =
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 jb-compose = { id = "org.jetbrains.compose", version.ref = "cmp" }
 ksp = "com.google.devtools.ksp:2.3.15"
-golang = "io.github.goooler.golang:0.3.0"
 download = "de.undercouch.download:5.7.0"
 spotless = "com.diffplug.spotless:8.12.0"

@@ -20,7 +20,6 @@ plugins {
   alias(libs.plugins.kotlin.serialization) apply false
   alias(libs.plugins.jb.compose) apply false
   alias(libs.plugins.ksp) apply false
-  alias(libs.plugins.golang) apply false
   alias(libs.plugins.spotless) apply false
 }
 
@@ -34,11 +33,7 @@ allprojects {
             minorApiLevel = 2
           }
       }
-      defaultConfig.apply {
-        minSdk = 28
-        // TODO: https://github.com/Goooler/golang-gradle-plugin/pull/76
-        externalNativeBuild.cmake.abiFilters += listOf("arm64-v8a", "x86_64")
-      }
+      defaultConfig.minSdk = 28
       ndkVersion = "29.0.14206865"
       compileOptions.apply {
         sourceCompatibility(libs.versions.jvmTarget.get())

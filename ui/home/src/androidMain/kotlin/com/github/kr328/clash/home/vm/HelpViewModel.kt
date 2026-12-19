@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.di.AppInfoProvider
-import com.github.kr328.clash.core.bridge.Bridge
+import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.glue.util.TABBY_RELEASES_LATEST
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.already_up_to_date
@@ -72,7 +72,7 @@ internal class HelpViewModel(
       val (appVersion, coreVersion) =
         withContext(Dispatchers.IO) {
           val pkgInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-          "${pkgInfo.versionName} - ${appInfoProvider.buildCommit}" to Bridge.nativeCoreVersion()
+          "${pkgInfo.versionName} - ${appInfoProvider.buildCommit}" to Clash.coreVersion
         }
 
       uiState.update { it.copy(appVersion = appVersion, coreVersion = coreVersion) }

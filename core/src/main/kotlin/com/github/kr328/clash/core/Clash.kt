@@ -1,80 +1,52 @@
 package com.github.kr328.clash.core
 
-import co.touchlab.kermit.Logger
-import com.github.kr328.clash.core.bridge.Bridge
-import com.github.kr328.clash.core.bridge.ClashException
-import com.github.kr328.clash.core.bridge.FetchCallback
-import com.github.kr328.clash.core.bridge.LogcatInterface
-import com.github.kr328.clash.core.bridge.TunInterface
 import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
 import com.github.kr328.clash.core.model.LogMessage
 import com.github.kr328.clash.core.model.Provider
-import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.ProxyGroup
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
-import com.github.kr328.clash.core.util.parseInetSocketAddress
 import java.io.File
 import java.net.InetSocketAddress
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonPrimitive
 
+// Keep the service API buildable while the Concord JNI and RPC bindings are pending (#488).
 object Clash {
+  val coreVersion = BuildConfig.CONCORD_VERSION
+
+  val unavailableReason: String?
+    get() = "Concord runtime is unavailable in this packaging build"
+
+  private fun unavailable(): Nothing = throw UnsupportedOperationException(unavailableReason)
+
   enum class OverrideSlot {
     Persist,
     Session,
   }
 
-  fun reset() {
-    Bridge.nativeReset()
-  }
+  fun reset(): Unit = unavailable()
 
-  fun forceGc() {
-    Bridge.nativeForceGc()
-  }
+  fun forceGc() {}
 
-  fun suspendCore(suspended: Boolean) {
-    Bridge.nativeSuspend(suspended)
-  }
+  fun suspendCore(suspended: Boolean): Unit = unavailable()
 
-  fun queryTunnelState(): TunnelState {
-    return json.decodeFromString(Bridge.nativeQueryTunnelState())
-  }
+  fun queryTunnelState(): TunnelState = unavailable()
 
-  fun queryTrafficNow(): Traffic {
-    return Traffic(Bridge.nativeQueryTrafficNow())
-  }
+  fun queryTrafficNow(): Traffic = Traffic(0)
 
-  fun queryTrafficTotal(): Traffic {
-    return Traffic(Bridge.nativeQueryTrafficTotal())
-  }
+  fun queryTrafficTotal(): Traffic = Traffic(0)
 
-  fun notifyDnsChanged(dns: List<String>) {
-    Bridge.nativeNotifyDnsChanged(dns.toSet().joinToString(separator = ","))
-  }
+  fun notifyDnsChanged(dns: List<String>): Unit = unavailable()
 
-  fun notifyTimeZoneChanged(name: String, offset: Int) {
-    Bridge.nativeNotifyTimeZoneChanged(name, offset)
-  }
+  fun notifyTimeZoneChanged(name: String, offset: Int): Unit = unavailable()
 
-  fun notifyInstalledAppsChanged(uids: List<Pair<Int, String>>) {
-    val uidList = uids.joinToString(separator = ",") { "${it.first}:${it.second}" }
-
-    Bridge.nativeNotifyInstalledAppChanged(uidList)
-  }
+  fun notifyInstalledAppsChanged(uids: List<Pair<Int, String>>): Unit = unavailable()
 
   fun startTun(
     fd: Int,
@@ -84,73 +56,26 @@ object Clash {
     dns: String,
     markSocket: (Int) -> Boolean,
     querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int,
-  ) {
-    Bridge.nativeStartTun(
-      fd,
-      stack,
-      gateway,
-      portal,
-      dns,
-      object : TunInterface {
-        override fun markSocket(fd: Int) {
-          val _ = markSocket(fd)
-        }
+  ): Unit = unavailable()
 
-        override fun querySocketUid(protocol: Int, source: String, target: String): Int {
-          return querySocketUid(
-            protocol,
-            parseInetSocketAddress(source),
-            parseInetSocketAddress(target),
-          )
-        }
-      },
-    )
-  }
+  fun stopTun(): Unit = unavailable()
 
-  fun stopTun() {
-    Bridge.nativeStopTun()
-  }
+  fun startHttp(listenAt: String): String? = unavailable()
 
-  fun startHttp(listenAt: String): String? {
-    return Bridge.nativeStartHttp(listenAt)
-  }
+  fun stopHttp(): Unit = unavailable()
 
-  fun stopHttp() {
-    Bridge.nativeStopHttp()
-  }
+  fun queryGroupNames(excludeNotSelectable: Boolean): List<String> = emptyList()
 
-  fun queryGroupNames(excludeNotSelectable: Boolean): List<String> {
-    val names = json.decodeFromString<JsonArray>(Bridge.nativeQueryGroupNames(excludeNotSelectable))
+  fun queryGroup(name: String, sort: ProxySort): ProxyGroup = unavailable()
 
-    return names.map {
-      require(it.jsonPrimitive.isString)
+  fun healthCheck(name: String): CompletableDeferred<Unit> = unavailable()
 
-      it.jsonPrimitive.content
-    }
-  }
+  fun healthCheckProxy(groupName: String, proxyName: String): CompletableDeferred<Unit> =
+    unavailable()
 
-  fun queryGroup(name: String, sort: ProxySort): ProxyGroup {
-    return Bridge.nativeQueryGroup(name, sort.name)?.let { json.decodeFromString(it) }
-      ?: ProxyGroup(Proxy.Type.Unknown, emptyList(), "")
-  }
+  fun healthCheckAll(): Unit = unavailable()
 
-  fun healthCheck(name: String): CompletableDeferred<Unit> {
-    return CompletableDeferred<Unit>().apply { Bridge.nativeHealthCheck(this, name) }
-  }
-
-  fun healthCheckProxy(groupName: String, proxyName: String): CompletableDeferred<Unit> {
-    return CompletableDeferred<Unit>().apply {
-      Bridge.nativeHealthCheckProxy(this, groupName, proxyName)
-    }
-  }
-
-  fun healthCheckAll() {
-    Bridge.nativeHealthCheckAll()
-  }
-
-  fun patchSelector(selector: String, name: String): Boolean {
-    return Bridge.nativePatchSelector(selector, name)
-  }
+  fun patchSelector(selector: String, name: String): Boolean = unavailable()
 
   suspend fun fetchAndValid(
     path: File,
@@ -158,133 +83,31 @@ object Clash {
     force: Boolean,
     ageSecretKey: String? = null,
     reportStatus: (FetchStatus) -> Unit,
-  ) {
-    ageSecretKeyLock.withLock {
-      try {
-        setAgeSecretKey(ageSecretKey)
-        CompletableDeferred<Unit>()
-          .apply {
-            Bridge.nativeFetchAndValid(
-              object : FetchCallback {
-                override fun report(statusJson: String) {
-                  reportStatus(json.decodeFromString(statusJson))
-                }
+  ): Unit = unavailable()
 
-                override fun complete(error: String?) {
-                  if (error != null) completeExceptionally(ClashException(error))
-                  else complete(Unit)
-                }
-              },
-              path.absolutePath,
-              url,
-              force,
-            )
-          }
-          .await()
-      } finally {
-        setAgeSecretKey(null)
-      }
-    }
-  }
+  suspend fun load(path: File, ageSecretKey: String? = null): Unit = unavailable()
 
-  suspend fun load(path: File, ageSecretKey: String? = null) {
-    ageSecretKeyLock.withLock {
-      try {
-        setAgeSecretKey(ageSecretKey)
-        CompletableDeferred<Unit>().apply { Bridge.nativeLoad(this, path.absolutePath) }.await()
-      } finally {
-        setAgeSecretKey(null)
-      }
-    }
-  }
+  fun queryProviders(): List<Provider> = emptyList()
 
-  fun queryProviders(): List<Provider> {
-    val providers = json.decodeFromString<JsonArray>(Bridge.nativeQueryProviders())
+  fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> = unavailable()
 
-    return List(providers.size) { json.decodeFromJsonElement<Provider>(providers[it]) }
-  }
+  fun queryOverride(slot: OverrideSlot): ConfigurationOverride = ConfigurationOverride()
 
-  fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> {
-    return CompletableDeferred<Unit>().apply {
-      Bridge.nativeUpdateProvider(this, type.toString(), name)
-    }
-  }
+  fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride): Unit = unavailable()
 
-  fun queryOverride(slot: OverrideSlot): ConfigurationOverride {
-    return try {
-      json.decodeFromString(Bridge.nativeReadOverride(slot.ordinal))
-    } catch (e: Exception) {
-      Logger.e("Read override failed: ${e.message}", e)
-      ConfigurationOverride()
-    }
-  }
+  fun clearOverride(slot: OverrideSlot): Unit = unavailable()
 
-  fun patchOverride(slot: OverrideSlot, configuration: ConfigurationOverride) {
-    Bridge.nativeWriteOverride(slot.ordinal, json.encodeToString(configuration))
-  }
+  fun queryConfiguration(): UiConfiguration = UiConfiguration()
 
-  fun clearOverride(slot: OverrideSlot) {
-    Bridge.nativeClearOverride(slot.ordinal)
-  }
+  fun subscribeLogcat(): ReceiveChannel<LogMessage> = Channel<LogMessage>().apply { cancel() }
 
-  fun queryConfiguration(): UiConfiguration {
-    return json.decodeFromString(Bridge.nativeQueryConfiguration())
-  }
+  fun genX25519KeyPair(): AgeKeyPair = unavailable()
 
-  fun subscribeLogcat(): ReceiveChannel<LogMessage> {
-    return Channel<LogMessage>(32).apply {
-      Bridge.nativeSubscribeLogcat(
-        object : LogcatInterface {
-          override fun received(jsonPayload: String) {
-            trySend(json.decodeFromString(jsonPayload))
-          }
-        },
-      )
-    }
-  }
+  fun genHybridKeyPair(): AgeKeyPair = unavailable()
 
-  private fun setAgeSecretKey(key: String?) {
-    Bridge.nativeSetAgeSecretKey(key)
-  }
+  fun verifySecretKeys(vararg secretKeys: String): Boolean = secretKeys.isEmpty()
 
-  fun genX25519KeyPair(): AgeKeyPair {
-    val payload =
-      Bridge.nativeGenX25519KeyPair()
-        ?: throw ClashException("Failed to generate Age X25519 key pair")
-    return json.decodeFromString(payload)
-  }
+  fun toPublicKeys(vararg secretKeys: String): List<String> = unavailable()
 
-  fun genHybridKeyPair(): AgeKeyPair {
-    val payload =
-      Bridge.nativeGenHybridKeyPair()
-        ?: throw ClashException("Failed to generate Age MLKEM768-X25519 key pair")
-    return json.decodeFromString(payload)
-  }
-
-  fun verifySecretKeys(vararg secretKeys: String): Boolean {
-    if (secretKeys.isEmpty()) return true
-    return secretKeys.all { key ->
-      key.isNotBlank() && Bridge.nativeVerifySecretKeys(key)
-    }
-  }
-
-  fun toPublicKeys(vararg secretKeys: String): List<String> {
-    if (secretKeys.isEmpty()) return emptyList()
-    return secretKeys.flatMap { key ->
-      Bridge.nativeToPublicKeys(key)
-        ?.let { json.decodeFromString(ListSerializer(String.serializer()), it) }
-        .orEmpty()
-    }
-  }
-
-  fun verifyPublicKeys(vararg publicKeys: String): Boolean {
-    if (publicKeys.isEmpty()) return true
-    return publicKeys.all { key ->
-      key.isNotBlank() && Bridge.nativeVerifyPublicKeys(key)
-    }
-  }
+  fun verifyPublicKeys(vararg publicKeys: String): Boolean = publicKeys.isEmpty()
 }
-
-private val ageSecretKeyLock = Mutex()
-
-private val json = Json { ignoreUnknownKeys = true }
