@@ -171,7 +171,7 @@ class TunService : VpnService() {
   companion object {
     private const val TUN_MTU = 9000
     private const val TUN_SUBNET_PREFIX = 30
-    private const val TUN_GATEWAY = "172.19.0.1"
+    internal const val TUN_GATEWAY = "172.19.0.1"
     private const val TUN_SUBNET_PREFIX6 = 126
     private const val TUN_GATEWAY6 = "fdfe:dcba:9876::1"
     private const val TUN_PORTAL = "172.19.0.2"

@@ -365,6 +365,14 @@ setting off, replacement left the VPN off. In a separate boot with malformed
 YAML, the direct canary was reachable before registration. After registration
 the notification said “VPN traffic blocked” and all six probes timed out.
 
+A repeat of the malformed-profile test caught one DIRECT response **after**
+the blocked broadcast. Android had returned the TUN descriptor but had not
+yet moved the default route. Tabby now waits for the VPN transport and its
+tunnel address on the default network before reporting the block. A reload
+or stop cancels that wait. Ten consecutive API 37 integration runs checked
+the active transport immediately on the broadcast and got no direct response
+from the shell UID. This does not close the window before VPN registration.
+
 Run the probe from a separate UID every 45 ms after the previous response,
 then interrupt the background process during the 12-second trace.
 

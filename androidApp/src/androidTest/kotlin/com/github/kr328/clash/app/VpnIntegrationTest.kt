@@ -1,5 +1,7 @@
 package com.github.kr328.clash.app
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
@@ -89,6 +91,11 @@ class VpnIntegrationTest {
       expectExit("DIRECT")
       command("START")
       withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
+      val connectivity = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
+      val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+      check(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+        "Blocked status published before VPN routing"
+      }
       check(probe().isEmpty()) { "Traffic escaped while blocked" }
       config.writeText(valid)
       context.sendOverrideChanged()

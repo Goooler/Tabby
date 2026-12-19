@@ -2,12 +2,18 @@ package com.github.kr328.clash.service.clash.module
 
 import android.app.Service
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
+import androidx.core.content.getSystemService
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.getSerializableCompat
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.StatusProvider
+import com.github.kr328.clash.service.TunService
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
@@ -15,9 +21,15 @@ import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendBroadcastSelf
 import com.github.kr328.clash.service.util.sendProfileLoaded
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
@@ -26,19 +38,64 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
   private val store = ServiceStore(service)
 
-  override suspend fun run() {
+  override suspend fun run() = coroutineScope { watchProfiles() }
+
+  // establish() can return before Android has switched the default route to the VPN.
+  private suspend fun awaitVpn(): Boolean {
+    val connectivity = service.getSystemService<ConnectivityManager>()!!
+    val ready = CompletableDeferred<Unit>()
+    val callback =
+      object : ConnectivityManager.NetworkCallback() {
+        private var vpn: Network? = null
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+          vpn = network.takeIf { capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+          if (
+            network == vpn &&
+              properties.linkAddresses.any { it.address.hostAddress == TunService.TUN_GATEWAY }
+          ) {
+            ready.complete(Unit)
+          }
+        }
+      }
+    try {
+      connectivity.registerDefaultNetworkCallback(callback)
+    } catch (e: RuntimeException) {
+      Logger.w("Cannot confirm VPN routing", e)
+      return false
+    }
+    try {
+      ready.await()
+      return true
+    } finally {
+      try {
+        connectivity.unregisterNetworkCallback(callback)
+      } catch (e: RuntimeException) {
+        Logger.w("Cannot unregister VPN callback", e)
+      }
+    }
+  }
+
+  private suspend fun CoroutineScope.watchProfiles() {
     val broadcasts = receiveBroadcast {
       addAction(Intents.ACTION_PROFILE_CHANGED)
       addAction(Intents.ACTION_OVERRIDE_CHANGED)
     }
 
     var loaded: Uuid? = null
+    var pendingBlock: Job? = null
 
     suspend fun blockTraffic() {
-      withContext(Dispatchers.Main.immediate) {
-        StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
-        service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
-      }
+      pendingBlock?.cancelAndJoin()
+      pendingBlock =
+        launch(Dispatchers.Main.immediate) {
+          if (!awaitVpn()) return@launch
+          StatusProvider.profile.value = StatusProvider.Profile(blocked = true)
+          service.sendBroadcastSelf(Intent(Intents.ACTION_PROFILE_BLOCKED))
+        }
     }
 
     var initial = true
@@ -72,6 +129,7 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
         val selections =
           SelectionDao().querySelections(active.uuid).associate { it.proxy to it.selected }
         require(active.ageSecretKey.isNullOrBlank()) { "Encrypted profiles are unsupported" }
+        pendingBlock?.cancelAndJoin()
         Clash.load(
           service.importedDir.resolve(active.uuid.toString()),
           selections,
