@@ -265,7 +265,11 @@ command.
 Each module applies one convention plugin from [build-logic](build-logic/src/main/kotlin).
 Use `tabby.android.application` for the app, `tabby.android.library` for Android
 libraries and `tabby.android.multiplatform` for KMP libraries with Compose.
-All three apply `tabby.base` for Kotlin compiler options and Spotless.
+All three apply `tabby.base` for Kotlin compiler options and `tabby.spotless`
+for module formatting. The root project applies `tabby.spotless` directly so
+`./gradlew --non-interactive :spotlessCheck` checks the root Gradle scripts
+and all Kotlin sources and Gradle scripts in `build-logic`.
+
 Keep module-specific plugins, dependencies and build tasks in the module's
 `build.gradle.kts`.
 
