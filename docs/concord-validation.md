@@ -357,12 +357,39 @@ listener and a new start returned to B. With malformed YAML the VPN stayed
 registered and the canary timed out. Repair restored B on the same proxy
 endpoint. A later invalid reload retained B.
 
+## Phase 6.2 — Restart and process loss
+
+On API 37 ARM64, enabling the same `RestartReceiver` component as the app's
+auto-restart setting restored B after package replacement and boot. With the
+setting off, replacement left the VPN off. In a separate boot with malformed
+YAML, the direct canary was reachable before registration. After registration
+the notification said “VPN traffic blocked” and all six probes timed out.
+
+Run the probe from a separate UID every 45 ms after the previous response,
+then interrupt the background process during the 12-second trace.
+
+| Guest and interruption | Before interruption | After interruption |
+| --- | --- | --- |
+| API 37, `am crash` | 21 B | 82 DIRECT |
+| API 36, SIGKILL | 21 B | 24 DIRECT |
+| API 37, `am crash`, always-on and lockdown | 21 B | 231 connection failures, zero DIRECT |
+
+Android restarted the bound IPC service in the SIGKILL case but left the VPN
+service without a process. None of the three runs recovered forwarding within
+the trace. Explicit restart restored B. Enable **Always-on VPN** and **Block
+connections without VPN** in Android Settings and confirm both flags in
+`dumpsys vpn_management`. Writing secure settings alone did not activate them
+on this image. With both enabled a reboot also restored B.
+
+Keep unexpected process loss open. A service restart may reduce downtime but
+cannot block traffic while Android has no tunnel and lockdown is off.
+
 ## Before merging
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before
   removing the workaround. Verify delayed service destruction on affected hardware.
-- Test boot and unexpected service death separately. Android can
-  route outside the VPN before establishment and after teardown without lockdown.
+- Investigate [recovery after process loss](#phase-62--restart-and-process-loss),
+  including termination during initialization and stale UI or tile state.
 - Repeat on physical hardware with external exits, real subscriptions, long-lived
   flows and metered power measurements. Include a 16 KiB device and a sustained
   run to check background work and memory growth.
