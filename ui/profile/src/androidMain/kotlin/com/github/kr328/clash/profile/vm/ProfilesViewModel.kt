@@ -10,6 +10,7 @@ import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.util.withProfile
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.active_unsaved_tips
+import com.github.kr328.clash.profile.encrypted_profile_unsupported
 import com.github.kr328.clash.profile.toast_profile_updated_complete
 import com.github.kr328.clash.profile.toast_profile_updated_failed
 import kotlin.time.Duration.Companion.minutes
@@ -73,7 +74,11 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
 
   fun onActivate(profile: Profile) {
     viewModelScope.launch {
-      if (profile.imported) {
+      if (profile.encrypted) {
+        eventState.tryEmit(
+          EventState.ShowMessage(getString(Res.string.encrypted_profile_unsupported)),
+        )
+      } else if (profile.imported) {
         withProfile { setActive(profile) }
       } else {
         eventState.tryEmit(
@@ -94,7 +99,7 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
       try {
         withProfile {
           queryAll().forEach { profile ->
-            if (profile.imported && profile.type != File) {
+            if (!profile.encrypted && profile.imported && profile.type != File) {
               update(profile.uuid)
             }
           }
@@ -129,7 +134,9 @@ internal class ProfilesViewModel(private val application: Application) : ViewMod
     fetchJob = viewModelScope.launch {
       val profiles = withProfile { queryAll() }
       val hasUpdatableProfile =
-        withContext(Dispatchers.Default) { profiles.any { it.imported && it.type != File } }
+        withContext(Dispatchers.Default) {
+          profiles.any { !it.encrypted && it.imported && it.type != File }
+        }
 
       uiState.update { it.copy(profiles = profiles, hasUpdatableProfile = hasUpdatableProfile) }
     }

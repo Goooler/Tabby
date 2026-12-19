@@ -2,9 +2,6 @@
 
   <string name="accept_http_content">Chỉ chấp nhận http(s)</string>
   <string name="active_unsaved_tips">Hồ sơ cần được lưu trước khi kích hoạt</string>
-  <string name="age_secret_key">Khóa bí mật Age</string>
-  <string name="age_secret_key_error">Định dạng không hợp lệ. Khóa phải bắt đầu bằng AGE-SECRET-KEY-</string>
-  <string name="age_secret_key_hint">AGE-SECRET-KEY-… (tùy chọn)</string>
   <string name="at_least_15_minutes">Ít nhất 15 phút hoặc để trống</string>
   <string name="auto_update">Thời gian tự động cập nhật</string>
   <string name="auto_update_minutes">Tự động cập nhật (Phút)</string>
@@ -15,6 +12,7 @@
   <string name="duplicate">Tạo bản sao</string>
   <string name="edit">Sửa</string>
   <string name="empty_name">Tên trống</string>
+  <string name="encrypted_profile_unsupported">Chưa hỗ trợ hồ sơ mã hóa. Hãy nhập một bản sao chưa mã hóa.</string>
   <string name="exit_without_save">Thoát mà không lưu</string>
   <string name="exit_without_save_warning">Tất cả thay đổi sẽ *MẤT*</string>
   <string name="file_name">Tên tệp</string>

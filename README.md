@@ -11,6 +11,9 @@ subscription updates, proxy selection and latency tests. A failed validation lea
 current profile running. If the core rejects a reload during activation, Tabby pauses
 forwarding until a valid profile loads.
 
+Existing age-encrypted profiles remain stored but cannot be activated or updated.
+Import an unencrypted copy to use one on this branch.
+
 Use `trunk` for daily use. Device routing tests are still pending. Age encryption, the
 Android system HTTP proxy and TUN stack selection are not available on this branch.
 

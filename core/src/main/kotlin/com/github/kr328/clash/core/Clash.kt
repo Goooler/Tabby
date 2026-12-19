@@ -16,7 +16,6 @@ import com.github.kr328.clash.core.concord.prepareProfile
 import com.github.kr328.clash.core.concord.providers
 import com.github.kr328.clash.core.concord.strings
 import com.github.kr328.clash.core.concord.text
-import com.github.kr328.clash.core.model.AgeKeyPair
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
 import com.github.kr328.clash.core.model.LogMessage
@@ -143,13 +142,9 @@ object Clash {
     path: File,
     url: String,
     force: Boolean,
-    ageSecretKey: String? = null,
     reportStatus: (FetchStatus) -> Unit,
   ) =
     withContext(Dispatchers.IO) {
-      require(ageSecretKey.isNullOrBlank()) {
-        "Encrypted profiles are not yet supported by Tabby with Concord"
-      }
       val subscription = Subscription(application, reportStatus)
       subscription.fetch(path, url, force)
       ConcordClient().use { client ->
@@ -164,10 +159,7 @@ object Clash {
       }
     }
 
-  suspend fun load(path: File, ageSecretKey: String?, selections: Map<String, String>) {
-    require(ageSecretKey.isNullOrBlank()) {
-      "Encrypted profiles are not yet supported by Tabby with Concord"
-    }
+  suspend fun load(path: File, selections: Map<String, String>) {
     checkNotNull(runtime)
       .load(
         path,
@@ -252,17 +244,4 @@ object Clash {
         }
     }
   }
-
-  private fun unavailable(): Nothing =
-    throw UnsupportedOperationException("Age key management is not supported by Concord")
-
-  fun genX25519KeyPair(): AgeKeyPair = unavailable()
-
-  fun genHybridKeyPair(): AgeKeyPair = unavailable()
-
-  fun verifySecretKeys(vararg secretKeys: String): Boolean = secretKeys.isEmpty()
-
-  fun toPublicKeys(vararg secretKeys: String): List<String> = unavailable()
-
-  fun verifyPublicKeys(vararg publicKeys: String): Boolean = publicKeys.isEmpty()
 }

@@ -53,9 +53,9 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
         val selections =
           SelectionDao().querySelections(active.uuid).associate { it.proxy to it.selected }
+        require(active.ageSecretKey.isNullOrBlank()) { "Encrypted profiles are unsupported" }
         Clash.load(
           service.importedDir.resolve(active.uuid.toString()),
-          active.ageSecretKey?.takeIf { it.isNotBlank() },
           selections,
         )
         loaded = current

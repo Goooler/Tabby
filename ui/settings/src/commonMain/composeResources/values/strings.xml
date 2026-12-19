@@ -3,15 +3,6 @@
   <string name="access_control_mode">Access Control Mode</string>
   <string name="access_control_packages">Access Control Packages</string>
   <string name="access_control_packages_summary">Configure access permission for apps</string>
-  <string name="age_key_category">Age Key</string>
-  <string name="age_key_copy">Copy</string>
-  <string name="age_key_generate">Generate</string>
-  <string name="age_key_generate_summary">Tap to generate</string>
-  <string name="age_key_to_public">From Secret</string>
-  <string name="age_public_key">Age Public Key</string>
-  <string name="age_public_key_error">Invalid age public key</string>
-  <string name="age_secret_key">Age Secret Key</string>
-  <string name="age_secret_key_error">Invalid age secret key</string>
   <string name="allow_all_apps">Allow all apps</string>
   <string name="allow_bypass">Allow Bypass</string>
   <string name="allow_bypass_summary">Allows all apps to bypass this VPN connection</string>

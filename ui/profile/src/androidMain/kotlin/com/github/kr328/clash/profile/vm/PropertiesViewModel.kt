@@ -67,7 +67,6 @@ internal class PropertiesViewModel(
               profile.name,
               profile.source,
               profile.interval,
-              profile.ageSecretKey,
             )
           }
         }
@@ -123,16 +122,6 @@ internal class PropertiesViewModel(
     }
   }
 
-  fun onAgeSecretKeyChanged(key: String?) {
-    uiState.update { current ->
-      val profile = current.profile?.copy(ageSecretKey = key) ?: return@update current
-      current.copy(
-        profile = profile,
-        hasUnsavedChanges = hasUnsavedChanges(profile, current.originalProfile),
-      )
-    }
-  }
-
   fun onBrowseFiles() {
     val uuid = rootUuid ?: return
     eventState.tryEmit(EventState.BrowseFiles(uuid))
@@ -165,7 +154,6 @@ internal class PropertiesViewModel(
               profile.name,
               profile.source,
               profile.interval,
-              profile.ageSecretKey,
             )
             coroutineScope { commit(profile.uuid) { launch { updateStatus(it) } } }
           }
@@ -251,8 +239,7 @@ internal class PropertiesViewModel(
     if (original == null) return false
     return profile.name != original.name ||
       profile.source != original.source ||
-      profile.interval != original.interval ||
-      profile.ageSecretKey != original.ageSecretKey
+      profile.interval != original.interval
   }
 
   data class UiState(
