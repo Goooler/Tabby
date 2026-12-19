@@ -347,6 +347,16 @@ rule-set rejection, IPv6, system proxy and DNS passed offline on Concord.
 The original mihomo probe sent the rule-set target to B on its first run,
 so this run only establishes rejection on the upgraded build.
 
+## Phase 6.3 — 16 KiB runtime
+
+The Android 16 ARM64 emulator (`BE2A.250530.026.F3`) reported 16384 from
+`adb shell getconf PAGE_SIZE`. All 15 JNI tests at the time passed. The ARM64
+Release APK installed, forwarded through B, applied A and REJECT rules and
+passed IPv6, system HTTP proxy and both DNS probes. Stop closed the mixed
+listener and a new start returned to B. With malformed YAML the VPN stayed
+registered and the canary timed out. Repair restored B on the same proxy
+endpoint. A later invalid reload retained B.
+
 ## Before merging
 
 - Retest the original cancel-before-stop reproducer with an upstream fix before
