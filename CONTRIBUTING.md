@@ -6,7 +6,8 @@ Thank you for contributing to this project.
 
 **Tabby** is an Android proxy client written in Kotlin and Jetpack Compose.
 The `concord` branch tracks the [Concord migration](https://github.com/Goooler/Tabby/issues/488).
-Phase 1 connects JNI and JSON-RPC. Use `trunk` for a working VPN.
+Phase 2 connects profile management and both Android services to the embedded core.
+Use `trunk` for daily use while device testing is in progress.
 The mihomo comparison build uses Tabby `e922ff8e` and submodule revision `0455d0d2`.
 
 - **Application ID**: `io.github.goooler.tabby`
@@ -97,13 +98,27 @@ with the matching release asset. Review the release's `concord.h` and `api.json`
 Build both ABI splits and the universal APK. Check the packaged libraries against the manifests
 and run `zipalign -c -P 16 4 <apk>` on each APK. The fork checks ELF alignment before publishing.
 
-### Bridge tests
+### Profiles and runtime
+
+Concord uses the app's private `filesDir` as its home. Geo databases live at that root.
+The staging directory and each imported profile keep their own `providers/` directory.
+Existing persistent overrides stay in `clash/override.json`. Session overrides take
+precedence and are cleared when the service exits.
+
+Tabby builds and validates the merged profile before switching. The embedded core can
+install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
+before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
+closes connections and applies an idle REJECT profile to retire DNS, providers and the
+controller.
+
+### Bridge and runtime tests
 
 Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
-disconnects, credit and resubscription. Run `./gradlew --non-interactive :core:connectedDebugAndroidTest`
-on an ARM64 or x86_64 device to check the JNI session against the pinned schema. The test uses
-a socket pair for `tun.start` and verifies descriptor closure after both normal shutdown and
-a lost session. It does not change device routes or require VPN permission.
+disconnects, credit, resubscription and profile overlays. Run
+`./gradlew --non-interactive :core:connectedDebugAndroidTest` on an ARM64 or x86_64 device
+to exercise JNI against the pinned release. The tests use local fixtures for subscriptions,
+provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
+TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
 
 ## Build Commands
 

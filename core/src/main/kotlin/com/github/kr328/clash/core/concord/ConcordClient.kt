@@ -1,6 +1,7 @@
 package com.github.kr328.clash.core.concord
 
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
@@ -56,6 +57,11 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
   private val disconnected = CompletableDeferred<IOException>()
   private var failure: IOException? = null
   private var maxMessage = Long.MAX_VALUE
+  lateinit var clientVersion: String
+    private set
+
+  lateinit var home: File
+    private set
 
   init {
     CoroutineScope(Dispatchers.Default).launch {
@@ -89,19 +95,21 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
         )
         .jsonObject
     check(hello.getValue("protocol").jsonPrimitive.int == 1) { "Unsupported Concord protocol" }
+    clientVersion = version
     maxMessage = hello.getValue("limits").jsonObject.getValue("maxMessage").jsonPrimitive.long
     return hello
   }
 
-  suspend fun initialize(home: String, sdkInt: Int, version: String): JsonObject {
+  suspend fun initialize(home: File, sdkInt: Int, version: String): JsonObject {
     val hello = hello(version)
     call(
       "core.init",
       buildJsonObject {
-        put("home", home)
+        put("home", home.absolutePath)
         put("sdkInt", sdkInt)
       },
     )
+    this.home = home
     return hello
   }
 

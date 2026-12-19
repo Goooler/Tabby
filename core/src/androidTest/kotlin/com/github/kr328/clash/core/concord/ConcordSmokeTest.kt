@@ -6,6 +6,8 @@ import android.system.Os
 import android.system.OsConstants
 import android.system.StructPollfd
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.ConfigurationOverride
 import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.take
@@ -35,6 +37,7 @@ class ConcordSmokeTest {
       check(
         host.resolvePackage(context.applicationInfo.uid)?.decodeToString() == context.packageName,
       )
+      host.close()
       val schema = context.assets.open("api.json").bufferedReader().use { it.readText() }
       val checked = CheckedTransport(NativeTransport(), schema)
       ConcordClient(checked).use { client ->
@@ -73,7 +76,27 @@ class ConcordSmokeTest {
     peer.use {
       device.use {
         val failure = runCatching {
-          withTun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2"), { device }, block)
+          val spec = Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
+          ConcordVpn(spec, init(context)).use { tun ->
+            if (disconnect) {
+              val dir = context.filesDir.resolve("imported/socket").apply { mkdirs() }
+              dir.resolve("config.yaml").writeText(TEST_PROFILE)
+              val runtime = ConcordRuntime(this, tun)
+              runtime.run {
+                repeat(2) {
+                  runtime.load(dir, ConfigurationOverride(), ConfigurationOverride(), emptyMap())
+                }
+                block()
+              }
+            } else {
+              tun.start(this)
+              try {
+                block()
+              } finally {
+                call("tun.stop")
+              }
+            }
+          }
         }
           .exceptionOrNull()
         if (disconnect) check(failure is IOException) { "Expected disconnect, got $failure" }

@@ -148,7 +148,10 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     if (index !in names.indices) return
 
     viewModelScope.launch {
-      withClash { patchSelector(names[index], name) }
+      if (!withClash { patchSelector(names[index], name) }) {
+        reload(index)
+        return@launch
+      }
       selectedProxies.update { list ->
         list.toMutableList().apply { set(index, SelectedProxy(name)) }
       }

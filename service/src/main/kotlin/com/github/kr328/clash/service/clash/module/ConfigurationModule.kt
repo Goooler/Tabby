@@ -13,6 +13,8 @@ import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendProfileLoaded
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
 
 class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadException>(service) {
@@ -46,32 +48,31 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
         if (current == loaded && changed != null && changed != loaded) continue
 
-        loaded = current
-
         val active =
           ImportedDao().queryByUUID(current) ?: throw NullPointerException("No profile selected")
 
+        val selections =
+          SelectionDao().querySelections(active.uuid).associate { it.proxy to it.selected }
         Clash.load(
           service.importedDir.resolve(active.uuid.toString()),
           active.ageSecretKey?.takeIf { it.isNotBlank() },
+          selections,
         )
-
-        val remove =
-          SelectionDao()
-            .querySelections(active.uuid)
-            .filterNot { Clash.patchSelector(it.proxy, it.selected) }
-            .map { it.proxy }
-
-        SelectionDao().removeSelections(active.uuid, remove)
-
+        loaded = current
         StatusProvider.currentProfile = active.name
 
         service.sendProfileLoaded(current)
 
         Logger.d("Profile ${active.name} loaded")
       } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
         Logger.e("Load profile failed: ${e.message}", e)
-        return enqueueEvent(LoadException(e.message ?: "Unknown"))
+        if (loaded == null || !ImportedDao().exists(loaded)) {
+          return enqueueEvent(LoadException(e.message ?: "Unknown"))
+        }
+        // A validation failure leaves the last working profile untouched. A failed commit
+        // leaves the VPN established without a reader until a valid configuration arrives.
+        if (!Clash.isForwarding) StatusProvider.currentProfile = null
       }
     }
   }

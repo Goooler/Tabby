@@ -26,6 +26,7 @@ dependencies {
   implementation(libs.kotlin.coroutine.android)
   implementation(libs.kotlin.serialization.json)
   implementation(libs.bytesize)
+  implementation(libs.okhttp)
 
   testImplementation(libs.junit)
   androidTestImplementation(libs.androidx.test.runner)

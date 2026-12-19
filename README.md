@@ -5,8 +5,14 @@
   <br>
 </h1>
 
-The `concord` branch includes the Android JNI bridge and JSON-RPC client for [#488](https://github.com/Goooler/Tabby/issues/488).
-VPN and proxy startup remain disabled until Tabby can validate and apply profiles.
+The experimental `concord` branch runs Tabby's proxy and VPN services with
+[Concord](https://github.com/Goooler/Tabby/issues/488). It supports unencrypted profiles,
+subscription updates, proxy selection and latency tests. A failed validation leaves the
+current profile running. If the core rejects a reload during activation, Tabby pauses
+forwarding until a valid profile loads.
+
+Use `trunk` for daily use. Device routing tests are still pending. Age encryption, the
+Android system HTTP proxy and TUN stack selection are not available on this branch.
 
 ## Download from the stable branch
 
