@@ -15,4 +15,6 @@
   <string name="running">Đang chạy</string>
   <string name="update_failure">Cập nhật thất bại</string>
   <string name="update_successfully">Cập nhật thành công</string>
+  <string name="vpn_profile_failed">Không tải được hồ sơ. Hãy chọn hồ sơ khác.</string>
+  <string name="vpn_traffic_blocked">Đã chặn lưu lượng VPN</string>
 </resources>

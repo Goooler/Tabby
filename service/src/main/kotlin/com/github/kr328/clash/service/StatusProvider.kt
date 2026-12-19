@@ -6,12 +6,18 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import com.github.kr328.clash.common.util.application
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class StatusProvider : ContentProvider() {
   override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
     return when (method) {
       METHOD_CURRENT_PROFILE -> {
-        if (serviceRunning) Bundle().apply { putString("name", currentProfile) } else null
+        if (!serviceRunning) return null
+        val state = profile.value
+        Bundle().apply {
+          putString("name", state.name)
+          putBoolean("blocked", state.blocked)
+        }
       }
       else -> super.call(method, arg, extras)
     }
@@ -52,11 +58,14 @@ class StatusProvider : ContentProvider() {
     return true
   }
 
+  data class Profile(val name: String? = null, val blocked: Boolean = false)
+
   companion object {
     const val METHOD_CURRENT_PROFILE = "currentProfile"
 
     private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
+    @Volatile
     var serviceRunning: Boolean = false
       set(value) {
         field = value
@@ -72,6 +81,6 @@ class StatusProvider : ContentProvider() {
         }
       }
 
-    var currentProfile: String? = null
+    val profile = MutableStateFlow(Profile())
   }
 }

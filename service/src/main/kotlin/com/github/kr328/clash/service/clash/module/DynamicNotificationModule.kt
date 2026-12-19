@@ -10,7 +10,6 @@ import androidx.core.content.getSystemService
 import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.compat.getColorCompat
 import com.github.kr328.clash.common.compat.pendingIntentFlags
-import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.mainIntent
 import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.core.Clash
@@ -21,6 +20,7 @@ import com.github.kr328.clash.service.StatusProvider
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.selects.select
 
 class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
@@ -31,7 +31,6 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
       .setColor(service.getColorCompat(CommonR.color.color_tabby_light))
       .setOnlyAlertOnce(true)
       .setShowWhen(false)
-      .setContentTitle("Not Selected")
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .setContentIntent(
         PendingIntent.getActivity(
@@ -46,7 +45,14 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
 
   private val notificationManager = NotificationManagerCompat.from(service)
 
-  private fun update() {
+  private fun update(state: StatusProvider.Profile) {
+    if (state.blocked) {
+      builder.showBlocked(service)
+      notifyStatus()
+      return
+    }
+    val name = state.name ?: return
+    builder.setContentTitle(name)
     val now = Clash.queryTrafficNow()
     val total = Clash.queryTrafficTotal()
 
@@ -55,16 +61,17 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
     val uploaded = total.trafficUpload()
     val downloaded = total.trafficDownload()
 
-    val notification =
-      builder
-        .setContentText(
-          service.getString(R.string.tabby_notification_content, "$uploading/s", "$downloading/s"),
-        )
-        .setSubText(service.getString(R.string.tabby_notification_content, uploaded, downloaded))
-        .build()
+    builder
+      .setContentText(
+        service.getString(R.string.tabby_notification_content, "$uploading/s", "$downloading/s"),
+      )
+      .setSubText(service.getString(R.string.tabby_notification_content, uploaded, downloaded))
+    notifyStatus()
+  }
 
+  private fun notifyStatus() {
     @Suppress("MissingPermission") // We don't care whether the permission is granted.
-    notificationManager.notify(R.id.nf_tabby_status, notification)
+    notificationManager.notify(R.id.nf_tabby_status, builder.build())
   }
 
   override suspend fun run() = coroutineScope {
@@ -76,8 +83,7 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
         addAction(Intent.ACTION_SCREEN_OFF)
       }
 
-    val profileLoaded =
-      receiveBroadcast(capacity = Channel.CONFLATED) { addAction(Intents.ACTION_PROFILE_LOADED) }
+    val profiles = StatusProvider.profile.produceIn(this)
 
     val ticker = ticker(1.seconds)
 
@@ -89,11 +95,12 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
             Intent.ACTION_SCREEN_OFF -> shouldUpdate = false
           }
         }
-        profileLoaded.onReceive {
-          builder.setContentTitle(StatusProvider.currentProfile ?: "Not selected")
-        }
+        profiles.onReceive { update(it) }
         if (shouldUpdate) {
-          ticker.onReceive { update() }
+          ticker.onReceive {
+            val state = StatusProvider.profile.value
+            if (!state.blocked) update(state)
+          }
         }
       }
     }

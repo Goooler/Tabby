@@ -15,4 +15,6 @@
   <string name="running">연결됨</string>
   <string name="update_failure">업데이트 실패</string>
   <string name="update_successfully">업데이트 성공</string>
+  <string name="vpn_profile_failed">프로필을 불러오지 못했습니다. 다른 프로필을 선택하세요.</string>
+  <string name="vpn_traffic_blocked">VPN 트래픽 차단됨</string>
 </resources>

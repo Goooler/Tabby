@@ -75,6 +75,53 @@ class ConcordSmokeTest {
   }
 
   @Test
+  fun invalidFirstProfileRetainsVpnUntilRecovery() = runBlocking {
+    withTimeout(30000) {
+      val dir = context.filesDir.resolve("imported/blocked").apply { mkdirs() }
+      val file = dir.resolve("config.yaml")
+      file.writeText("proxies: [")
+      val port = ServerSocket(0).use { it.localPort }
+      val (device, peer) = ParcelFileDescriptor.createSocketPair()
+      peer.use {
+        var established = false
+        val spec =
+          Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) {
+            check(!established) { "Recovery replaced the VPN" }
+            established = true
+            device
+          }
+        ConcordClient().use { client ->
+          ConcordVpn(spec, client.init(context)).use { tun ->
+            val runtime = ConcordRuntime(client, tun)
+            runtime.run {
+              check(established) { "VPN must capture traffic before profile validation" }
+              suspend fun load() =
+                runtime.load(
+                  dir,
+                  ConfigurationOverride(mixedPort = port),
+                  ConfigurationOverride(),
+                  emptyMap(),
+                )
+              repeat(2) {
+                check(runCatching { load() }.isFailure)
+                check(runtime.activeProfile == null)
+                check(device.fileDescriptor.valid())
+                ServerSocket(port).close()
+              }
+              file.writeText(TEST_PROFILE)
+              load()
+              check(runtime.activeProfile == dir.name)
+              Socket("127.0.0.1", port).close()
+            }
+          }
+        }
+        check(!device.fileDescriptor.valid())
+        ServerSocket(port).close()
+      }
+    }
+  }
+
+  @Test
   fun systemProxyDoesNotBypassGlobalAuthentication() = runBlocking {
     withTimeout(30000) {
       val dir = context.filesDir.resolve("imported/proxy").apply { mkdirs() }
