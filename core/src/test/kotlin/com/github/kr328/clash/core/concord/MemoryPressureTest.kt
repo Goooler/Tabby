@@ -5,6 +5,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -29,7 +30,7 @@ class MemoryPressureTest {
     repeat(10) { memory.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) }
     runCurrent()
     assertThat(reports).containsExactly(2)
-    advanceTimeBy(1001)
+    advanceTimeBy(1001.milliseconds)
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
     runCurrent()
     memory.lowMemory()
@@ -57,7 +58,7 @@ class MemoryPressureTest {
     memory.lowMemory()
     runCurrent()
     assertThat(reports).containsExactly(1, 2, 3)
-    advanceTimeBy(1001)
+    advanceTimeBy(1001.milliseconds)
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_MODERATE)
     runCurrent()
     memory.trim(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
@@ -86,7 +87,7 @@ class MemoryPressureTest {
     runCurrent()
     assertThat(reports).containsExactly(1, 3)
     worker.cancelAndJoin()
-    advanceTimeBy(1500)
+    advanceTimeBy(1500.milliseconds)
     memory.lowMemory()
     val next = MemoryPressure()
     backgroundScope.launch { next.collect { reports += it } }

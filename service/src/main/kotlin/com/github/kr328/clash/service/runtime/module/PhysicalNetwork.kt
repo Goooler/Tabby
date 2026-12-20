@@ -1,5 +1,7 @@
 package com.github.kr328.clash.service.runtime.module
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
@@ -32,7 +34,7 @@ internal class PhysicalNetwork<N : Any>(private val lookup: (N) -> List<String>?
     var underlyingNetwork: N? = null
     var lastConnected: N? = null
     var lastDns = emptyList<String>()
-    selected.debounce(200).collect { link ->
+    selected.debounce(200.milliseconds).collect { link ->
       if (link != selected.value) return@collect
       val network = link.network
       if (underlyingNetwork != network) {
@@ -49,7 +51,7 @@ internal class PhysicalNetwork<N : Any>(private val lookup: (N) -> List<String>?
       if (reset || lastDns != dns) {
         // Do not cancel an in-flight reset. A newer callback can supersede a pending retry.
         while (!publish(dns, reset)) {
-          if (withTimeoutOrNull(1000) { selected.first { it != link } } != null) return@collect
+          if (withTimeoutOrNull(1.seconds) { selected.first { it != link } } != null) return@collect
         }
         lastDns = dns
       }

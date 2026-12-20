@@ -24,6 +24,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.zip.GZIPOutputStream
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -59,7 +61,7 @@ class SubscriptionTest {
 
   @Test
   fun providerStartupKeepsListenersClosedUntilReady() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/pending")
       dir.deleteRecursively()
@@ -141,7 +143,7 @@ class SubscriptionTest {
 
   @Test
   fun inlineProxyAndBinaryRuleProviderLoadTogether() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/inline")
       val providers = dir.resolve("providers").apply { mkdirs() }
@@ -189,7 +191,7 @@ class SubscriptionTest {
 
   @Test
   fun offlineUpgradeReusesImplicitMihomoCaches() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/upgrade")
       dir.deleteRecursively()
@@ -233,7 +235,7 @@ class SubscriptionTest {
 
   @Test
   fun missingRuleProviderBlocksUntilRepaired() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/rule")
       dir.deleteRecursively()
@@ -272,7 +274,7 @@ class SubscriptionTest {
 
   @Test
   fun redirectedProviderPreservesHeadersAndStreamsGzip() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val file = context.cacheDir.resolve("gzip-provider.yaml")
       file.delete()
@@ -324,7 +326,7 @@ class SubscriptionTest {
 
   @Test
   fun failedAndCancelledDownloadsKeepTheLastProfile() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.cacheDir.resolve("interrupted").apply { mkdirs() }
       val profile = dir.resolve("config.yaml").apply { writeText(TEST_PROFILE) }
@@ -357,7 +359,7 @@ class SubscriptionTest {
             val download = launch { subscription.fetch(dir, url, true) }
             sent.await()
             while (dir.listFiles().orEmpty().none { it.extension == "tmp" && it.length() > 0 }) {
-              delay(10)
+              delay(10.milliseconds)
             }
             download.cancelAndJoin()
             close.complete(Unit)
@@ -376,7 +378,7 @@ class SubscriptionTest {
 
   @Test
   fun httpAndProviders() = runBlocking {
-    withTimeout(20000) {
+    withTimeout(20.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/subscription")
       dir.deleteRecursively()

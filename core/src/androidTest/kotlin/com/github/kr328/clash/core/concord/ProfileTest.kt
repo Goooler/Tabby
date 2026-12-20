@@ -20,6 +20,8 @@ import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,7 +47,7 @@ class ProfileTest {
 
   @Test
   fun commonProtocolsAndGroupStrategiesSurviveProfileCommit() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       val uuid = "00000000-0000-4000-8000-000000000001"
       val nodes =
         linkedMapOf(
@@ -98,7 +100,7 @@ class ProfileTest {
 
   @Test
   fun restartAndRejectInvalidReload() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       val port = ServerSocket(0).use { it.localPort }
       val file = dir.resolve("config.yaml")
       repeat(2) {
@@ -169,7 +171,7 @@ class ProfileTest {
 
   @Test
   fun savedNestedSelectionForwardsThroughVMess() = runBlocking {
-    withTimeout(20000) {
+    withTimeout(20.seconds) {
       val loopback = InetAddress.getByName("127.0.0.1")
       val uuid = "00000000-0000-4000-8000-000000000001"
       ServerSocket(0, 1, loopback).use { origin ->
@@ -214,7 +216,7 @@ class ProfileTest {
 
   @Test
   fun measureAndSwitchLiveConnection() = runBlocking {
-    withTimeout(20000) {
+    withTimeout(20.seconds) {
       val loopback = InetAddress.getByName("127.0.0.1")
       val port = ServerSocket(0).use { it.localPort }
       ServerSocket(0, 4, loopback).use { origin ->
@@ -239,7 +241,7 @@ class ProfileTest {
                     socket.soTimeout = 5000
                     val reader = socket.getInputStream().bufferedReader()
                     while (!reader.readLine().isNullOrEmpty()) {}
-                    delay(15)
+                    delay(15.milliseconds)
                     socket
                       .getOutputStream()
                       .write(
@@ -272,7 +274,7 @@ class ProfileTest {
 
   @Test
   fun rejectedCommitStopsForwardingUntilRecovery() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       dir.resolve("config.yaml").writeText(TEST_PROFILE)
       val port = ServerSocket(0).use { it.localPort }
       val native = NativeTransport()

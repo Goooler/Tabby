@@ -10,6 +10,7 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isTrue
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -54,7 +55,7 @@ class ConcordClientTest {
 
   @Test
   fun helloKeepsServerVersionSeparateFromAppVersionAndBuild() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
         val request = async { client.hello("3.3.1") }
@@ -74,7 +75,7 @@ class ConcordClientTest {
 
   @Test
   fun uncorrelatedErrorsLeavePendingRequestsAndSessionIntact() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
         val request = async { client.call("config.general") }
@@ -113,7 +114,7 @@ class ConcordClientTest {
 
   @Test
   fun tunFaultsSurviveBatchesAndStreamResync() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
         val updates = async { client.watch("engine.state").take(3).toList() }
@@ -136,7 +137,7 @@ class ConcordClientTest {
 
   @Test
   fun deferOnlyTheFinalWatchCancellationUntilShutdownCompletes() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       for (pending in listOf(true, false)) {
         val wire = Transport()
         ConcordClient(wire).use { client ->
@@ -166,7 +167,7 @@ class ConcordClientTest {
 
   @Test
   fun outOfOrderRepliesAndErrors() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
         val first = async { runCatching { client.call("first") }.exceptionOrNull() }
@@ -190,7 +191,7 @@ class ConcordClientTest {
   @Test
   fun cancellationDiscardsLateReplyAndDisconnectFailsPendingCalls() =
     runBlocking<Unit> {
-      withTimeout(5000) {
+      withTimeout(5.seconds) {
         val wire = Transport()
         ConcordClient(wire).use { client ->
           val call = async { client.call("cancelled") }
@@ -209,7 +210,7 @@ class ConcordClientTest {
 
   @Test
   fun eventsUseSubForCreditAndRequestIdForCancellationAndResubscribeOnGaps() = runBlocking {
-    withTimeout(5000) {
+    withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
         val updates = async { client.watch("connection.watch").take(4).toList() }

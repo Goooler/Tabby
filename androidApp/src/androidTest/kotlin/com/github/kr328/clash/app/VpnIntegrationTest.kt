@@ -22,6 +22,8 @@ import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendOverrideChanged
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -84,12 +86,12 @@ class VpnIntegrationTest {
     }
 
     suspend fun expectExit(expected: String) {
-      withTimeout(10000) {
+      withTimeout(10.seconds) {
         while (true) {
           val actual = probe()
           if (actual == expected) break
           assertThat(actual, "unexpected route while waiting for $expected").isEmpty()
-          delay(100)
+          delay(100.milliseconds)
         }
       }
     }
@@ -103,7 +105,7 @@ class VpnIntegrationTest {
       assertThat(version).isNotEmpty()
       expectExit("DIRECT")
       command("START_CORE")
-      withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
+      withTimeout(15.seconds) { broadcasts.trafficBlockedFlow.first { it } }
       val connectivity = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
       val firstVpn = checkNotNull(connectivity.activeNetwork)
       val caps = connectivity.getNetworkCapabilities(firstVpn)
@@ -112,7 +114,7 @@ class VpnIntegrationTest {
       assertThat(probe(), "traffic while blocked").isEmpty()
       config.writeText(valid)
       context.sendOverrideChanged()
-      withTimeout(15000) { broadcasts.profileLoadedFlow.first { it } }
+      withTimeout(15.seconds) { broadcasts.profileLoadedFlow.first { it } }
       expectExit("PROXY")
 
       // Kill only this app's worker. No new start command or IPC query should be
@@ -127,7 +129,7 @@ class VpnIntegrationTest {
       val oldPid = workerPid()
       assertThat(oldPid).isNotEqualTo(Process.myPid())
       Process.killProcess(oldPid)
-      withTimeout(30000) {
+      withTimeout(30.seconds) {
         while (true) {
           val network = connectivity.activeNetwork
           if (
@@ -138,7 +140,7 @@ class VpnIntegrationTest {
                 ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
           )
             break
-          delay(100)
+          delay(100.milliseconds)
         }
         broadcasts.profileLoadedFlow.first { it }
       }
@@ -149,7 +151,7 @@ class VpnIntegrationTest {
       context.sendOverrideChanged()
       repeat(3) { assertThat(probe(), "last valid route during reload").isEqualTo("PROXY") }
       command("STOP_CORE")
-      withTimeout(15000) { broadcasts.coreRunningFlow.first { !it } }
+      withTimeout(15.seconds) { broadcasts.coreRunningFlow.first { !it } }
       expectExit("DIRECT")
     } finally {
       if (broadcasts.coreRunning) command("STOP_CORE")
@@ -162,7 +164,7 @@ class VpnIntegrationTest {
   private suspend fun readCoreVersion(): String {
     Remote.service.bind()
     try {
-      return withTimeout(10000) { withCore { queryCoreVersion() } }
+      return withTimeout(10.seconds) { withCore { queryCoreVersion() } }
     } finally {
       Remote.service.unbind()
     }

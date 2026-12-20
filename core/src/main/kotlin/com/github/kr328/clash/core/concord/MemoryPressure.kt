@@ -6,6 +6,7 @@ import android.os.Build
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.util.application
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -62,7 +63,7 @@ internal class MemoryPressure(private val isLowMemory: () -> Boolean = ::systemL
       }
       // Coalesce duplicates during the RPC and for one second after it.
       // Escalation interrupts the wait and survives a concurrent reset.
-      withTimeoutOrNull(1000) { pending.first { it > level } }
+      withTimeoutOrNull(1.seconds) { pending.first { it > level } }
       pending.compareAndSet(level, 0)
     }
   }

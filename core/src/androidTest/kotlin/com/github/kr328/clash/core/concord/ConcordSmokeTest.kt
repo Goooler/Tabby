@@ -30,6 +30,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -63,7 +64,7 @@ class ConcordSmokeTest {
 
   @Test
   fun nativeSession() = runBlocking {
-    withTimeout(30_000) {
+    withTimeout(30.seconds) {
       val host = PlatformHost(vpn)
       assertThat(host.protect(42)).isFalse()
       assertThat(host.resolvePackage(context.applicationInfo.uid)?.decodeToString())
@@ -93,7 +94,7 @@ class ConcordSmokeTest {
 
   @Test
   fun proxySubscriptionOutlivesShutdownOnReturnAndCancellation() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val dir = context.filesDir.resolve("imported/shutdown").apply { mkdirs() }
       dir.resolve("config.yaml").writeText(TEST_PROFILE)
       for (cancel in listOf(false, true)) {
@@ -138,7 +139,7 @@ class ConcordSmokeTest {
 
   @Test
   fun disconnectWhileTunIsActive() = runBlocking {
-    withTimeout(15_000) {
+    withTimeout(15.seconds) {
       ConcordClient().use { client ->
         client.withSocketPair(disconnect = true) {
           client.close()
@@ -150,7 +151,7 @@ class ConcordSmokeTest {
 
   @Test
   fun invalidFirstProfileRetainsVpnUntilRecovery() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       val dir = context.filesDir.resolve("imported/blocked").apply { mkdirs() }
       val file = dir.resolve("config.yaml")
       file.writeText("proxies: [")
@@ -197,7 +198,7 @@ class ConcordSmokeTest {
 
   @Test
   fun tunFaultBlocksUntilReloadAndIgnoresRetiredReaders() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       val dir = context.filesDir.resolve("imported/fault").apply { mkdirs() }
       dir.resolve("config.yaml").writeText(TEST_PROFILE)
       val port = ServerSocket(0).use { it.localPort }
@@ -257,7 +258,7 @@ class ConcordSmokeTest {
 
   @Test
   fun systemProxyDoesNotBypassGlobalAuthentication() = runBlocking {
-    withTimeout(30000) {
+    withTimeout(30.seconds) {
       val dir = context.filesDir.resolve("imported/proxy").apply { mkdirs() }
       dir.resolve("config.yaml").writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,DIRECT"))
       val loopback = InetAddress.getByName("127.0.0.1")
@@ -344,7 +345,7 @@ class ConcordSmokeTest {
 
   @Test
   fun quarantinedNodesAndIgnoredOptionsSurviveMultipleParcelSlices() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val dir = context.filesDir.resolve("imported/warnings").apply { mkdirs() }
       val file = dir.resolve("config.yaml")
       // Two full 25-warning Binder replies and a partial final reply.

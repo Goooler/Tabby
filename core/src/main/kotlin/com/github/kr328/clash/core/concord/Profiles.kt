@@ -7,6 +7,7 @@ import com.github.kr328.clash.core.model.Provider
 import java.io.File
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -43,7 +44,7 @@ internal val Context.appVersion: String
 internal suspend fun ConcordClient.init(context: Context): JsonObject {
   // Imported profiles and the staging directory both contain provider caches confined by Concord.
   val home = context.filesDir
-  return withTimeout(15000) { initialize(home, Build.VERSION.SDK_INT, context.appVersion) }
+  return withTimeout(15.seconds) { initialize(home, Build.VERSION.SDK_INT, context.appVersion) }
 }
 
 internal data class ProviderFile(
