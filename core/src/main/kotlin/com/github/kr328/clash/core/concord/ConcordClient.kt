@@ -69,6 +69,9 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
   lateinit var clientVersion: String
     private set
 
+  lateinit var serverVersion: String
+    private set
+
   lateinit var home: File
     private set
 
@@ -105,6 +108,7 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
         .jsonObject
     check(hello.getValue("protocol").jsonPrimitive.int == 1) { "Unsupported Concord protocol" }
     clientVersion = version
+    serverVersion = hello.obj("server").text("version").orEmpty()
     maxMessage = hello.getValue("limits").jsonObject.getValue("maxMessage").jsonPrimitive.long
     return hello
   }

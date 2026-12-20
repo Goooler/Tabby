@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
 import com.github.kr328.clash.core.database.Imported
@@ -17,6 +18,7 @@ import com.github.kr328.clash.core.database.ImportedDao
 import com.github.kr328.clash.core.database.initializeDatabase
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.glue.remote.Remote
+import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendOverrideChanged
@@ -97,6 +99,8 @@ class VpnIntegrationTest {
     store.bypassPrivateNetwork = false
     store.activeProfile = uuid
     try {
+      val version = readCoreVersion()
+      assertThat(version).isNotEmpty()
       expectExit("DIRECT")
       command("START_CORE")
       withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
@@ -139,6 +143,7 @@ class VpnIntegrationTest {
         broadcasts.profileLoadedFlow.first { it }
       }
       assertThat(workerPid()).isNotEqualTo(oldPid)
+      assertThat(readCoreVersion()).isEqualTo(version)
       expectExit("PROXY")
       config.writeText(invalid)
       context.sendOverrideChanged()
@@ -151,6 +156,15 @@ class VpnIntegrationTest {
       store.activeProfile = null
       dao.remove(uuid)
       dir.deleteRecursively()
+    }
+  }
+
+  private suspend fun readCoreVersion(): String {
+    Remote.service.bind()
+    try {
+      return withTimeout(10000) { withCore { queryCoreVersion() } }
+    } finally {
+      Remote.service.unbind()
     }
   }
 }

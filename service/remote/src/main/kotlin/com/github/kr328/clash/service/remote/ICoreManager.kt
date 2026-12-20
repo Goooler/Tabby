@@ -13,6 +13,8 @@ import com.github.kr328.kaidl.BinderInterface
 
 @BinderInterface
 interface ICoreManager {
+  suspend fun queryCoreVersion(): String
+
   fun queryTunnelState(): TunnelState
 
   fun queryTrafficTotal(): Traffic

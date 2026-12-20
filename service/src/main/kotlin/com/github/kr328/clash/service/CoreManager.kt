@@ -30,6 +30,8 @@ class CoreManager(private val context: Context) :
   private val store = ServiceStore(context)
   private var logReceiver: Job? = null
 
+  override suspend fun queryCoreVersion(): String = ProxyCore.queryCoreVersion()
+
   override fun queryTunnelState(): TunnelState {
     return ProxyCore.queryTunnelState()
   }
