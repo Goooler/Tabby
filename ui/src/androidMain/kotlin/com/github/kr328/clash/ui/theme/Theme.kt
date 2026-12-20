@@ -6,10 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 import androidx.compose.ui.unit.Dp
@@ -82,7 +79,7 @@ data class TabbyDimens(
   val dialogContentSpacing: Dp,
 )
 
-private val DefaultTabbyDimens =
+val tabbyDimens =
   TabbyDimens(
     dialogPadding = 20.dp,
     itemMinHeight = 75.dp,
@@ -93,13 +90,6 @@ private val DefaultTabbyDimens =
     settingsItemEndPadding = 20.dp,
     dialogContentSpacing = 12.dp,
   )
-
-private val LocalTabbyColors = staticCompositionLocalOf { LightTabbyColorTokens }
-private val LocalTabbyDimens = staticCompositionLocalOf { DefaultTabbyDimens }
-private val LocalTabbyTypography = staticCompositionLocalOf { DefaultTabbyTextStyles }
-
-val tabbyDimens: TabbyDimens
-  @Composable @ReadOnlyComposable get() = LocalTabbyDimens.current
 
 @Composable
 fun TabbyTheme(
@@ -113,15 +103,7 @@ fun TabbyTheme(
   content: @Composable () -> Unit,
 ) {
   val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-  val tabbyColors = if (darkTheme) DarkTabbyColorTokens else LightTabbyColorTokens
-
-  CompositionLocalProvider(
-    LocalTabbyColors provides tabbyColors,
-    LocalTabbyDimens provides DefaultTabbyDimens,
-    LocalTabbyTypography provides DefaultTabbyTextStyles,
-  ) {
-    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
-  }
+  MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
 }
 
 class TabbyThemeWrapper : PreviewWrapperProvider {
@@ -133,4 +115,4 @@ class TabbyThemeWrapper : PreviewWrapperProvider {
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-annotation class PreviewTabby
+annotation class TabbyPreviews

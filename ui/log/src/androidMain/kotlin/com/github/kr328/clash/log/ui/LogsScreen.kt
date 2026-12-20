@@ -48,7 +48,7 @@ import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineAdb
 import com.github.kr328.clash.ui.icon.BaselineClearAll
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import java.util.Date
@@ -57,10 +57,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun LogsScreen(
-  modifier: Modifier = Modifier,
-  viewModel: LogsViewModel = koinViewModel(),
   onStartLogcat: () -> Unit,
   onOpenFile: (LogFile) -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: LogsViewModel = koinViewModel(),
 ) {
   var showDeleteAllDialog by remember { mutableStateOf(false) }
   if (showDeleteAllDialog) {
@@ -99,11 +99,11 @@ internal fun LogsScreen(
 
 @Composable
 private fun LogsContent(
-  modifier: Modifier = Modifier,
   logs: List<LogFile>,
   onDeleteAllConfirm: () -> Unit,
   onStartLogcat: () -> Unit,
   onOpenFile: (LogFile) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   TabbyScaffold(
     modifier = modifier,
@@ -198,7 +198,7 @@ private fun LogsActionItem(
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun LogsScreenPreview() {
   LogsContent(

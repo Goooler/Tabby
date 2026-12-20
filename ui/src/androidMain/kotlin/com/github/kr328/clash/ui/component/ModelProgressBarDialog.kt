@@ -21,13 +21,14 @@ fun ModelProgressBarDialog(
   text: String?,
   progress: Int,
   max: Int,
+  modifier: Modifier = Modifier,
 ) {
   if (!visible) return
 
   val dimens = tabbyDimens
 
   Dialog(onDismissRequest = {}) {
-    Surface(shape = MaterialTheme.shapes.large) {
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.large) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(dimens.dialogPadding),
         verticalArrangement = Arrangement.spacedBy(dimens.dialogContentSpacing),

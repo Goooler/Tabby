@@ -1,5 +1,4 @@
 <resources>
-  <string name="external_control_activity">Điều khiển bên ngoài</string>
   <string name="external_control_already_started">Dịch vụ Tabby đang chạy</string>
   <string name="external_control_already_stopped">Dịch vụ Tabby đã dừng rồi</string>
   <string name="external_control_started">Dịch vụ Tabby đã bắt đầu</string>

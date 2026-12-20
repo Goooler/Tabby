@@ -52,7 +52,7 @@ import com.github.kr328.clash.ui.icon.BaselineDelete
 import com.github.kr328.clash.ui.icon.BaselineSave
 import com.github.kr328.clash.ui.icon.BaselineStop
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import java.util.Date
@@ -63,11 +63,11 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun LogcatScreen(
   fileName: String?,
-  modifier: Modifier = Modifier,
-  viewModel: LogcatViewModel = koinViewModel<LogcatViewModel>(),
   onOpenLogs: () -> Unit,
   onInvalidFile: () -> Unit,
   onClose: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: LogcatViewModel = koinViewModel<LogcatViewModel>(),
 ) {
   val clipboard = LocalClipboard.current
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,6 +112,7 @@ internal fun LogcatScreen(
       }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.resumePolling()
     onStopOrDispose {
@@ -235,7 +236,7 @@ private val LazyListState.isBottom: Boolean
   }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun LogcatContentPreview() {
   LogcatContent(

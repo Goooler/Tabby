@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.github.kr328.clash.common.Res as CommonRes
@@ -22,6 +23,7 @@ import com.github.kr328.clash.ui.icon.TabbyIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
+@NonRestartableComposable
 fun TabbyScaffold(
   title: String,
   modifier: Modifier = Modifier,

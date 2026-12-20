@@ -74,7 +74,7 @@ import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
 import com.github.kr328.clash.ui.nav.rememberNavBackStackBuilder
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -97,6 +97,7 @@ internal fun CoreSettingsScreen(
   viewModel: CoreSettingsViewModel = koinViewModel<CoreSettingsViewModel>(),
   onResetCompleted: () -> Unit,
 ) {
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     onStopOrDispose {
       viewModel.persist()
@@ -149,6 +150,7 @@ internal fun CoreSettingsScreen(
               viewModel.importGeoFile(uri, type)
             }
 
+          @Suppress("ComposeViewModelForwarding") // Exposes only CoreSettingsActions.
           CoreSettingsContent(
             configuration = configuration,
             actions = viewModel,
@@ -224,7 +226,6 @@ private fun CoreSettingsContent(
   configuration: ConfigurationOverride,
   actions: CoreSettingsActions,
   snackbarHostState: SnackbarHostState,
-  modifier: Modifier = Modifier,
   showResetConfirmDialog: Boolean,
   onShowResetConfirmDialogChange: (Boolean) -> Unit,
   onResetConfirmed: () -> Unit,
@@ -233,6 +234,7 @@ private fun CoreSettingsContent(
   onImportCountry: () -> Unit,
   onImportASN: () -> Unit,
   onOpenEditableTextList: (StringResource, List<String>?, (List<String>?) -> Unit) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   TabbyScaffold(
@@ -565,7 +567,7 @@ interface CoreSettingsActions {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun CoreSettingsContentPreview() {
   CoreSettingsContent(

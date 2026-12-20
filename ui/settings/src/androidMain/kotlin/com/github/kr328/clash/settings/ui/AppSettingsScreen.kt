@@ -36,7 +36,7 @@ import com.github.kr328.clash.ui.icon.BaselineHide
 import com.github.kr328.clash.ui.icon.BaselineRestore
 import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.listPreference
@@ -149,7 +149,7 @@ private val DarkMode.summaryRes: StringResource
     }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AppSettingsScreenPreview() {
   AppSettingsContent(
@@ -171,7 +171,7 @@ private fun AppSettingsScreenPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AppSettingsScreenRunningPreview() {
   AppSettingsContent(

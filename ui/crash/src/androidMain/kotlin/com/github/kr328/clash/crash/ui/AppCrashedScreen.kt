@@ -17,7 +17,7 @@ import com.github.kr328.clash.crash.Res
 import com.github.kr328.clash.crash.application_crashed
 import com.github.kr328.clash.crash.vm.AppCrashedViewModel
 import com.github.kr328.clash.ui.component.TabbyScaffold
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -33,7 +33,7 @@ internal fun AppCrashedScreen(
 }
 
 @Composable
-private fun AppCrashedContent(modifier: Modifier = Modifier, logs: String) {
+private fun AppCrashedContent(logs: String, modifier: Modifier = Modifier) {
   TabbyScaffold(modifier = modifier, title = stringResource(Res.string.application_crashed)) {
     innerPadding ->
     SelectionContainer {
@@ -55,7 +55,7 @@ private fun AppCrashedContent(modifier: Modifier = Modifier, logs: String) {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AppCrashedScreenPreview() {
   AppCrashedContent(

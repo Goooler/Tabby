@@ -32,7 +32,7 @@ import com.github.kr328.clash.ui.icon.BaselineExtension
 import com.github.kr328.clash.ui.icon.BaselineSettings
 import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import org.jetbrains.compose.resources.StringResource
@@ -40,11 +40,11 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SettingsScreen(
-  modifier: Modifier = Modifier,
   onOpenAppSettings: () -> Unit,
   onOpenNetworkSettings: () -> Unit,
   onOpenOverrideSettings: () -> Unit,
   onOpenCoreSettings: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   TabbyScaffold(title = stringResource(CommonRes.string.settings), modifier = modifier) {
     innerPadding ->
@@ -111,7 +111,7 @@ private fun SettingsEntryItem(
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun SettingsScreenPreview() {
   SettingsScreen(

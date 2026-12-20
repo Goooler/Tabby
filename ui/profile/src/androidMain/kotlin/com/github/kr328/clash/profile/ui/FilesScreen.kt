@@ -81,7 +81,7 @@ import com.github.kr328.clash.ui.icon.OutlineArticle
 import com.github.kr328.clash.ui.icon.OutlineDelete
 import com.github.kr328.clash.ui.icon.OutlineFolder
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
@@ -145,6 +145,7 @@ internal fun FilesScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.resume()
     onStopOrDispose {}
@@ -166,7 +167,6 @@ internal fun FilesScreen(
 
 @Composable
 private fun FilesContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   uiState: FilesViewModel.UiState,
   onBack: () -> Unit,
@@ -176,6 +176,7 @@ private fun FilesContent(
   onExport: (ConfigFile) -> Unit,
   onRename: (ConfigFile, String) -> Unit,
   onDelete: (ConfigFile) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   var menuConfigFile by remember { mutableStateOf<ConfigFile?>(null) }
   var renameConfigFile by remember { mutableStateOf<ConfigFile?>(null) }
@@ -297,12 +298,12 @@ private fun FilesContent(
 @Composable
 private fun TextInputDialog(
   title: String,
+  onDismiss: () -> Unit,
+  onConfirm: (String) -> Unit,
   initialValue: String? = null,
   hint: String? = null,
   error: String? = null,
   validator: Validator = { true },
-  onDismiss: () -> Unit,
-  onConfirm: (String) -> Unit,
 ) {
   val initialText = initialValue.orEmpty()
 
@@ -439,7 +440,7 @@ private fun FilesMenuAction(
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun FilesContentPreview() {
   FilesContent(

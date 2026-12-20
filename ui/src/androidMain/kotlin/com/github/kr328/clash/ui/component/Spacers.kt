@@ -1,4 +1,4 @@
-@file:Suppress("NOTHING_TO_INLINE", "ModifierParameter", "unused")
+@file:Suppress("NOTHING_TO_INLINE", "ModifierParameter", "ComposeParameterOrder", "unused")
 
 package com.github.kr328.clash.ui.component
 

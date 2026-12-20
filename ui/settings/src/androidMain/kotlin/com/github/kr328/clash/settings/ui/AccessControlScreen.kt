@@ -76,7 +76,7 @@ import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineMoreVert
 import com.github.kr328.clash.ui.icon.BaselineSearch
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import kotlin.time.Duration.Companion.milliseconds
@@ -97,12 +97,14 @@ internal fun AccessControlScreen(
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     onStopOrDispose {
       viewModel.persist()
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // Exposes only AccessControlActions.
   AccessControlContent(
     apps = uiState.apps,
     selected = uiState.selected,
@@ -460,7 +462,7 @@ interface AccessControlActions {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AccessControlContentPreview() {
   AccessControlContent(
@@ -490,7 +492,7 @@ private fun AccessControlContentPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AccessControlMenuSheetPreview() {
   Surface {
@@ -513,7 +515,7 @@ private fun AccessControlMenuSheetPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun AccessControlSearchSheetPreview() {
   Surface {

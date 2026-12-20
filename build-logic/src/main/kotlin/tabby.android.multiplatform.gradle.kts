@@ -1,7 +1,7 @@
 plugins {
   id("tabby.android.kmp")
-  id("org.jetbrains.kotlin.plugin.compose")
-  id("org.jetbrains.compose")
+  id("com.android.lint")
+  id("tabby.compose")
 }
 
 kotlin {

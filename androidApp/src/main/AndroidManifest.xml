@@ -27,6 +27,7 @@
   <application
     android:name=".MainApplication"
     android:allowBackup="true"
+    android:dataExtractionRules="@xml/data_extraction_rules"
     android:fullBackupContent="@xml/full_backup_content"
     android:icon="@mipmap/ic_launcher"
     android:label="@string/tabby"
@@ -34,7 +35,8 @@
     android:networkSecurityConfig="@xml/network_security_config"
     android:supportsRtl="true"
     android:theme="@style/BootstrapTheme"
-    tools:ignore="GoogleAppIndexingWarning,MissingTvBanner">
+    tools:ignore="GoogleAppIndexingWarning,MissingTvBanner"
+    tools:targetApi="33">
 
     <activity
       android:name=".MainActivity"

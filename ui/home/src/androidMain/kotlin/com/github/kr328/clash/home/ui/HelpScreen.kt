@@ -53,7 +53,7 @@ import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.BaselineUpdate
 import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.coroutines.launch
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
@@ -210,7 +210,7 @@ private fun HelpContent(
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun HelpContentPreview() {
   HelpContent(uiState = HelpViewModel.UiState(), onOpenLink = {}, onCheckForUpdates = {})

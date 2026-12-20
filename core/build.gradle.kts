@@ -67,6 +67,7 @@ android {
   buildFeatures.buildConfig = true
   defaultConfig {
     buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
+    @Suppress("ChromeOsAbiSupport") // tabby.abis includes x86_64 by default.
     ndk.abiFilters += concordPlatforms.keys
     externalNativeBuild.cmake.arguments += "-DANDROID_STL=none"
   }

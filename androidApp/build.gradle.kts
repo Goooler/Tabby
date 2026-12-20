@@ -61,6 +61,7 @@ android {
       isEnable = true
       isUniversalApk = true
       reset()
+      @Suppress("ChromeOsAbiSupport") // tabby.abis includes x86_64 by default.
       include(*supportedAbis.toTypedArray())
     }
   }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.kr328.clash.common.compat.preferredLocale
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 private const val DATE_DATE_ONLY = "yyyy-MM-dd"
 private const val DATE_TIME_ONLY = "HH:mm:ss.SSS"
@@ -25,6 +26,7 @@ fun Date.format(
 }
 
 fun Long.toDateStr(): String {
-  val simpleDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss")
+  val simpleDateFormat =
+    SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault(Locale.Category.FORMAT))
   return simpleDateFormat.format(Date(this))
 }

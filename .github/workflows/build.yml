@@ -39,7 +39,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive lintDebug
+      - run: ./gradlew --non-interactive lint
 
   unit-test:
     runs-on: ubuntu-latest

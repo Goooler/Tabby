@@ -74,7 +74,7 @@ import com.github.kr328.clash.ui.icon.BaselineSync
 import com.github.kr328.clash.ui.icon.BaselineUpdate
 import com.github.kr328.clash.ui.icon.OutlineDelete
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import kotlin.time.Duration.Companion.minutes
@@ -85,10 +85,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun ProfilesScreen(
-  modifier: Modifier = Modifier,
-  viewModel: ProfilesViewModel = koinViewModel<ProfilesViewModel>(),
   onOpenCreate: () -> Unit,
   onOpenEdit: (Uuid) -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: ProfilesViewModel = koinViewModel<ProfilesViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -118,6 +118,7 @@ internal fun ProfilesScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.resume()
     onStopOrDispose { viewModel.pause() }
@@ -142,7 +143,6 @@ internal fun ProfilesScreen(
 
 @Composable
 private fun ProfilesContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   profiles: List<Profile>,
   allUpdating: Boolean,
@@ -155,6 +155,7 @@ private fun ProfilesContent(
   onEdit: (Profile) -> Unit,
   onDuplicate: (Profile) -> Unit,
   onDelete: (Profile) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   var menuProfile by remember { mutableStateOf<Profile?>(null) }
 
@@ -384,7 +385,7 @@ private fun Profile.Type.text(): String {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun ProfilesContentPreview() {
   ProfilesContent(

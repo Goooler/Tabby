@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.CompileSdkSpec
+import com.android.build.api.dsl.Lint
 import org.gradle.accessors.dm.LibrariesForLibs
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -17,10 +18,18 @@ internal fun CompileSdkSpec.configureCompileSdk() {
   version = release(37) { minorApiLevel = 2 }
 }
 
+internal fun Lint.configureLint() {
+  warningsAsErrors = true
+  disable += "NewerVersionAvailable"
+  disable += "GradleDependency"
+  disable += "AndroidGradlePluginVersion"
+}
+
 internal fun Project.configureAndroid() {
   extensions.configure<CommonExtension> {
     namespace = androidNamespace
     compileSdk { configureCompileSdk() }
+    lint.configureLint()
     defaultConfig.apply {
       minSdk = MIN_SDK
       testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
