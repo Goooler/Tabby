@@ -97,11 +97,11 @@ the RPC schema. No local Go or Rust toolchain is required.
 Gradle runs `:core:prepareConcord` before CMake configuration, JNI library
 merging and device test asset merging. Kotlin compilation and host tests
 can run without preparing the native artifacts. To verify the downloads
-separately, run `./gradlew --non-interactive :core:prepareConcord`.
+separately, run `./gradlew :core:prepareConcord`.
 
 `tabby.abis` in `gradle.properties` selects the Concord archives, NDK targets
 and APK splits. For a local x86_64 emulator build, run
-`./gradlew --non-interactive -Ptabby.abis=x86_64 androidApp:assembleDebug`.
+`./gradlew -Ptabby.abis=x86_64 androidApp:assembleDebug`.
 The universal APK also contains only the selected ABIs. Use the default
 ABI list for releases. The packaging check independently requires both
 `arm64-v8a` and `x86_64`.
@@ -201,7 +201,7 @@ an active session and can defer repeated crashes.
 Network changes follow the best non-VPN Internet connection selected by Android.
 Coalesce callbacks for 200 ms. Only a change between two known physical networks
 should request a full Concord reset. Retry failed updates while the selection holds.
-Run `./gradlew --non-interactive :service:testDebugUnitTest` to replay handovers,
+Run `./gradlew :service:testDebugUnitTest` to replay handovers,
 rapid restarts, revocation and late cleanup.
 
 Each successful VPN profile commit owns an `engine.state` subscription. A reported
@@ -218,18 +218,18 @@ during normal operation because it resets outbound sessions in this release.
 
 ### Bridge and runtime tests
 
-Run `./gradlew --non-interactive :core:testDebugUnitTest` for request correlation, cancellation,
+Run `./gradlew :core:testDebugUnitTest` for request correlation, cancellation,
 disconnects, credit, resubscription and profile overlays. Run
-`./gradlew --non-interactive :core:connectedDebugAndroidTest` on an ARM64 or x86_64 device
+`./gradlew :core:connectedDebugAndroidTest` on an ARM64 or x86_64 device
 to exercise JNI against the pinned release. The tests use local fixtures for subscriptions,
 provider updates, selectors, latency, failed reloads and restarts. A socket pair exercises
 TUN descriptor transfer and cleanup without changing device routes or requesting VPN permission.
-Run `./gradlew --non-interactive :ui:home:testAndroidHostTest` for the dashboard state tests.
+Run `./gradlew :ui:home:testAndroidHostTest` for the dashboard state tests.
 
 ### VPN integration test
 
 Use a dedicated API 31+ emulator with neither Tabby nor its test package
-installed. Build with `./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest`
+installed. Build with `./gradlew androidApp:assembleDebug androidApp:assembleDebugAndroidTest`
 and run `python3 .github/test_concord_vpn.py emulator-5554` with its serial.
 The script grants VPN consent on this guest and removes both installs on exit.
 It probes from the shell UID. A loopback fixture distinguishes direct requests
@@ -243,16 +243,16 @@ command.
 
 ```bash
 # Check and fix code style (required before every commit)
-./gradlew --non-interactive spotlessApply
+./gradlew spotlessApply
 
 # Build a debug APK (required before every commit)
-./gradlew --non-interactive androidApp:assembleDebug
+./gradlew androidApp:assembleDebug
 
 # Build a release APK (don't have to run this in general developments)
-./gradlew --non-interactive androidApp:assembleRelease
+./gradlew androidApp:assembleRelease
 
 # Run all checks
-./gradlew --non-interactive check
+./gradlew check
 ```
 
 > **Note**: The first build downloads three geo database files from
@@ -268,7 +268,7 @@ libraries, `tabby.android.kmp` for the model and database libraries, and
 `tabby.android.multiplatform` for KMP libraries with Compose.
 All four apply `tabby.base` for Kotlin compiler options and `tabby.spotless`
 for module formatting. The root project applies `tabby.spotless` directly so
-`./gradlew --non-interactive :spotlessCheck` checks the root Gradle scripts
+`./gradlew :spotlessCheck` checks the root Gradle scripts
 and all Kotlin sources and Gradle scripts in `build-logic`.
 
 Keep module-specific plugins, dependencies and build tasks in the module's
@@ -276,7 +276,7 @@ Keep module-specific plugins, dependencies and build tasks in the module's
 
 ## Code Style & Conventions
 
-- **Formatter**: ktfmt (Google style). Run `./gradlew --non-interactive spotlessApply` to fix.
+- **Formatter**: ktfmt (Google style). Run `./gradlew spotlessApply` to fix.
   All Kotlin files in `src/**/*.kt` and `*.gradle.kts` are covered.
 - **Warnings as errors**: `allWarningsAsErrors = true` for all Kotlin
   compilations. Fix every warning before merging.
@@ -373,7 +373,7 @@ Only pushes to `trunk` publish the nightly pre-release.
 - Branch from `trunk`.
 - Keep changes focused and small.
 - Include a clear description of what changed and why.
-- Run `./gradlew --non-interactive spotlessApply` and `./gradlew --non-interactive androidApp:assembleDebug` locally
+- Run `./gradlew spotlessApply` and `./gradlew androidApp:assembleDebug` locally
   before opening a PR.
 - Link related issues when applicable.
 - Update docs when behavior or developer workflow changes.

@@ -17,7 +17,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive spotlessCheck --no-daemon
+      - run: ./gradlew --non-interactive spotlessCheck
 
   build-logic:
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive :build-logic:build --no-daemon
+      - run: ./gradlew --non-interactive :build-logic:build
 
   lint:
     runs-on: ubuntu-latest
@@ -39,7 +39,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive lintDebug --no-daemon
+      - run: ./gradlew --non-interactive lintDebug
 
   unit-test:
     runs-on: ubuntu-latest
@@ -89,7 +89,7 @@ jobs:
           distribution: zulu
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew --non-interactive androidApp:assembleRelease --no-daemon
+      - run: ./gradlew --non-interactive androidApp:assembleRelease
       - run: python3 .github/check_concord_apks.py
       - name: Delete release if exist then create release
         if: github.repository_owner == 'Goooler' && github.event_name == 'push' && github.ref == 'refs/heads/trunk'

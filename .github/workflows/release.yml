@@ -19,7 +19,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
         run: |
-          ./gradlew --non-interactive androidApp:assembleRelease --no-daemon
+          ./gradlew --non-interactive androidApp:assembleRelease
       - run: python3 .github/check_concord_apks.py
       - name: Create release
         if: github.repository_owner == 'Goooler'
