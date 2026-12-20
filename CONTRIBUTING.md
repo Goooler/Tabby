@@ -274,8 +274,8 @@ and all Kotlin sources and Gradle scripts in `build-logic`.
 Both `tabby.android.application` and `tabby.android.multiplatform` apply
 `tabby.compose` for the Compose plugins and
 [Compose Lints](https://github.com/slackhq/compose-lints).
-Run `./gradlew --non-interactive lintDebug lintAndroidMain` to check both the
-app and libraries. The KMP task checks `commonMain` and `androidMain` in
+Run `./gradlew --non-interactive lint` to check the Android Debug variant
+and the Compose KMP sources. This includes `commonMain` and `androidMain` in
 `:common`, `:ui` and its feature modules.
 
 Keep module-specific plugins, dependencies and build tasks in the module's
@@ -364,7 +364,7 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 |----------------|------------------------------|------------------------------------------|
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `build-logic`  | `:build-logic:build`         | Build, validate and test convention plugins |
-| `lint`         | `lintDebug lintAndroidMain`  | Check Android Debug and Compose KMP sources |
+| `lint`         | `lint`                       | Check Android Debug and Compose KMP sources |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
 | `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
