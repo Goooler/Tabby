@@ -52,6 +52,8 @@ import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -197,6 +199,9 @@ private fun Provider.text(): String {
 @TabbyPreviews
 @Composable
 private fun ProvidersContentPreview() {
+  val now = System.currentTimeMillis()
+  val tenMinutesAgo = now - 10.minutes.inWholeMilliseconds
+  val oneHourAgo = now - 1.hours.inWholeMilliseconds
   ProvidersContent(
     snackbarHostState = SnackbarHostState(),
     providers =
@@ -207,9 +212,9 @@ private fun ProvidersContentPreview() {
               name = "Proxy Provider",
               type = Proxy,
               vehicleType = HTTP,
-              updatedAt = System.currentTimeMillis() - 10 * 60 * 1000,
+              updatedAt = tenMinutesAgo,
             ),
-          updatedAt = System.currentTimeMillis() - 10 * 60 * 1000,
+          updatedAt = tenMinutesAgo,
           updating = false,
         ),
         ProviderItemState(
@@ -218,13 +223,13 @@ private fun ProvidersContentPreview() {
               name = "Inline Rules",
               type = Rule,
               vehicleType = Inline,
-              updatedAt = System.currentTimeMillis() - 60 * 60 * 1000,
+              updatedAt = oneHourAgo,
             ),
-          updatedAt = System.currentTimeMillis() - 60 * 60 * 1000,
+          updatedAt = oneHourAgo,
           updating = false,
         ),
       ),
-    currentTime = System.currentTimeMillis(),
+    currentTime = now,
     onUpdateAll = {},
     onUpdate = { _, _ -> },
   )

@@ -6,6 +6,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -13,6 +14,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+
+private val slideSpec = tween<IntOffset>(durationMillis = 300)
 
 @Composable
 fun <T : Any> TabbyNavDisplay(
@@ -38,16 +41,16 @@ fun <T : Any> TabbyNavDisplay(
         rememberViewModelStoreNavEntryDecorator(),
       ),
     transitionSpec = {
-      slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300)) togetherWith
-        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
+      slideInHorizontally(initialOffsetX = { it }, animationSpec = slideSpec) togetherWith
+        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = slideSpec)
     },
     popTransitionSpec = {
-      slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300)) togetherWith
-        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
+      slideInHorizontally(initialOffsetX = { -it }, animationSpec = slideSpec) togetherWith
+        slideOutHorizontally(targetOffsetX = { it }, animationSpec = slideSpec)
     },
     predictivePopTransitionSpec = {
-      slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300)) togetherWith
-        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
+      slideInHorizontally(initialOffsetX = { -it }, animationSpec = slideSpec) togetherWith
+        slideOutHorizontally(targetOffsetX = { it }, animationSpec = slideSpec)
     },
     entryProvider = entryProvider,
   )

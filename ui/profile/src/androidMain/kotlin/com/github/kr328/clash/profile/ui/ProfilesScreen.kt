@@ -77,6 +77,7 @@ import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import me.saket.bytesize.binaryBytes
@@ -388,6 +389,7 @@ private fun Profile.Type.text(): String {
 @TabbyPreviews
 @Composable
 private fun ProfilesContentPreview() {
+  val now = System.currentTimeMillis()
   ProfilesContent(
     snackbarHostState = SnackbarHostState(),
     profiles =
@@ -402,8 +404,8 @@ private fun ProfilesContentPreview() {
           upload = 512L * 1024 * 1024,
           download = 1024L * 1024 * 1024,
           total = 5L * 1024 * 1024 * 1024,
-          expire = System.currentTimeMillis() + 3 * 24 * 60 * 60 * 1000,
-          updatedAt = System.currentTimeMillis() - 30.minutes.inWholeMilliseconds,
+          expire = now + 3.days.inWholeMilliseconds,
+          updatedAt = now - 30.minutes.inWholeMilliseconds,
           imported = true,
           pending = false,
         ),
@@ -418,14 +420,14 @@ private fun ProfilesContentPreview() {
           download = 0,
           total = 0,
           expire = 0,
-          updatedAt = System.currentTimeMillis() - 5.minutes.inWholeMilliseconds,
+          updatedAt = now - 5.minutes.inWholeMilliseconds,
           imported = false,
           pending = true,
         ),
       ),
     allUpdating = false,
     hasUpdatableProfile = true,
-    currentTime = System.currentTimeMillis(),
+    currentTime = now,
     onUpdateAll = {},
     onCreate = {},
     onActivate = {},

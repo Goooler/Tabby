@@ -312,12 +312,13 @@ class ConcordSmokeTest {
                   repeat(2) {
                     load()
                     ServerSocket(0, 4, loopback).use { origin ->
-                      origin.soTimeout = 3000
+                      val socketTimeoutMillis = 3.seconds.inWholeMilliseconds.toInt()
+                      origin.soTimeout = socketTimeoutMillis
                       val address = "127.0.0.1:${origin.localPort}"
                       fun status(endpoint: InetSocketAddress) =
                         Socket().use { socket ->
-                          socket.connect(endpoint, 3000)
-                          socket.soTimeout = 3000
+                          socket.connect(endpoint, socketTimeoutMillis)
+                          socket.soTimeout = socketTimeoutMillis
                           socket
                             .getOutputStream()
                             .write(
@@ -424,7 +425,7 @@ class ConcordSmokeTest {
           fd = peer.fileDescriptor
           events = OsConstants.POLLIN.toShort()
         }
-      assertThat(Os.poll(arrayOf(poll), 2000)).isEqualTo(1)
+      assertThat(Os.poll(arrayOf(poll), 2.seconds.inWholeMilliseconds.toInt())).isEqualTo(1)
       assertThat(poll.revents.toInt() and OsConstants.POLLHUP, "TUN descriptor hangup")
         .isNotEqualTo(0)
     }

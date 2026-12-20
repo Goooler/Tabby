@@ -3,6 +3,7 @@ package com.github.kr328.clash.core.model
 import android.os.Parcel
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.parcelize.parcelableCreator
 import org.junit.Test
@@ -17,7 +18,7 @@ class ProfileParcelTest {
         type = Profile.Type.Url,
         source = "https://example.com/profile",
         active = false,
-        interval = 900_000,
+        interval = 15.minutes.inWholeMilliseconds,
         upload = 1,
         download = 2,
         total = 5_000_000_000,

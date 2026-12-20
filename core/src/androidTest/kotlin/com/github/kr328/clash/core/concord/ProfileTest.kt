@@ -42,6 +42,7 @@ rules:
 """
 
 class ProfileTest {
+  private val socketTimeoutMillis = 5.seconds.inWholeMilliseconds.toInt()
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
   private val dir = context.filesDir.resolve("imported/test").apply { mkdirs() }
 
@@ -151,7 +152,7 @@ class ProfileTest {
   private inline fun ServerSocket.checkTunnel(mixedPort: Int, verify: (Socket) -> Unit = {}) {
     val address = "127.0.0.1:$localPort"
     Socket(inetAddress, mixedPort).use { tunnel ->
-      tunnel.soTimeout = 5000
+      tunnel.soTimeout = socketTimeoutMillis
       tunnel
         .getOutputStream()
         .write("CONNECT $address HTTP/1.1\r\nHost: $address\r\n\r\n".encodeToByteArray())
@@ -160,7 +161,7 @@ class ProfileTest {
       while (!response.readLine().isNullOrEmpty()) {}
       tunnel.getOutputStream().write(42)
       accept().use { target ->
-        target.soTimeout = 5000
+        target.soTimeout = socketTimeoutMillis
         assertThat(target.getInputStream().read()).isEqualTo(42)
         target.getOutputStream().write(43)
         assertThat(response.read()).isEqualTo(43)
@@ -175,7 +176,7 @@ class ProfileTest {
       val loopback = InetAddress.getByName("127.0.0.1")
       val uuid = "00000000-0000-4000-8000-000000000001"
       ServerSocket(0, 1, loopback).use { origin ->
-        origin.soTimeout = 5000
+        origin.soTimeout = socketTimeoutMillis
         val (mixed, inbound) =
           ServerSocket(0, 1, loopback).use { first ->
             ServerSocket(0, 1, loopback).use { second -> first.localPort to second.localPort }
@@ -220,7 +221,7 @@ class ProfileTest {
       val loopback = InetAddress.getByName("127.0.0.1")
       val port = ServerSocket(0).use { it.localPort }
       ServerSocket(0, 4, loopback).use { origin ->
-        origin.soTimeout = 5000
+        origin.soTimeout = socketTimeoutMillis
         val address = "127.0.0.1:${origin.localPort}"
         dir
           .resolve("config.yaml")
@@ -238,7 +239,7 @@ class ProfileTest {
               launch(Dispatchers.IO) {
                 repeat(2) {
                   origin.accept().use { socket ->
-                    socket.soTimeout = 5000
+                    socket.soTimeout = socketTimeoutMillis
                     val reader = socket.getInputStream().bufferedReader()
                     while (!reader.readLine().isNullOrEmpty()) {}
                     delay(15.milliseconds)
@@ -254,7 +255,7 @@ class ProfileTest {
               runtime.proxies.test("Pick", proxy)
               val first = runtime.proxies.group("Pick", ProxySort.Delay).proxies.first()
               assertThat(first.name).isEqualTo("DIRECT")
-              assertThat(first.delay).isBetween(1, 5000)
+              assertThat(first.delay.milliseconds).isBetween(1.milliseconds, 5.seconds)
             }
             http.join()
             // A second client may validate a subscription while the service is running.
