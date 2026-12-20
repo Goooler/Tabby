@@ -271,8 +271,9 @@ for module formatting. The root project applies `tabby.spotless` directly so
 `./gradlew :spotlessCheck` checks the root Gradle scripts
 and all Kotlin sources and Gradle scripts in `build-logic`.
 
-The application and Compose Multiplatform plugins add
-[Compose Lints](https://github.com/slackhq/compose-lints) to Android lint.
+Both `tabby.android.application` and `tabby.android.multiplatform` apply
+`tabby.compose` for the Compose plugins and
+[Compose Lints](https://github.com/slackhq/compose-lints).
 Run `./gradlew --non-interactive lintDebug lintAndroidMain` to check both the
 app and libraries. The KMP task checks `commonMain` and `androidMain` in
 `:common`, `:ui` and its feature modules.

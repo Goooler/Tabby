@@ -1,8 +1,7 @@
 plugins {
   id("tabby.android.kmp")
   id("com.android.lint")
-  id("org.jetbrains.kotlin.plugin.compose")
-  id("org.jetbrains.compose")
+  id("tabby.compose")
 }
 
 kotlin {
@@ -35,8 +34,6 @@ kotlin {
 dependencies {
   // Keep previews available in the IDE without exporting tooling to consuming apps.
   androidRuntimeClasspath(libs.jetbrains.compose.uiTooling)
-
-  lintChecks(libs.compose.lint.checks)
 }
 
 composeCompiler {
