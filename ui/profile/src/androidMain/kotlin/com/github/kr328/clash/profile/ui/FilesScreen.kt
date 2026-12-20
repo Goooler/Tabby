@@ -83,6 +83,7 @@ import com.github.kr328.clash.ui.icon.OutlineFolder
 import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.delay
@@ -443,14 +444,15 @@ private fun FilesMenuAction(
 @TabbyPreviews
 @Composable
 private fun FilesContentPreview() {
+  val now = System.currentTimeMillis()
   FilesContent(
     snackbarHostState = SnackbarHostState(),
     uiState =
       FilesViewModel.UiState(
         configFiles =
           listOf(
-            ConfigFile("1", "config.yaml", 1024, System.currentTimeMillis() - 60_000, false),
-            ConfigFile("2", "scripts", 0, System.currentTimeMillis() - 3_600_000, true),
+            ConfigFile("1", "config.yaml", 1024, now - 1.minutes.inWholeMilliseconds, false),
+            ConfigFile("2", "scripts", 0, now - 1.hours.inWholeMilliseconds, true),
           ),
         currentInBaseDir = true,
         configurationEditable = false,

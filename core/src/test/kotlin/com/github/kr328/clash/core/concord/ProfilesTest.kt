@@ -170,6 +170,14 @@ class ProfilesTest {
   }
 
   @Test
+  fun subscriptionTimesAreReportedInMilliseconds() {
+    assertThat(subscriptionInfo("expire=1234", "6")).isNotNull().given { status ->
+      assertThat(status.subExpire).isEqualTo(1_234_000L)
+      assertThat(status.subUpdateInterval).isEqualTo(21_600_000L)
+    }
+  }
+
+  @Test
   fun invalidSubscriptionValuesDoNotOverflow() {
     val info =
       subscriptionInfo("upload=5; total=-2; expire=${Long.MAX_VALUE}", Long.MAX_VALUE.toString())

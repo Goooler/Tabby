@@ -31,6 +31,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.net.InetSocketAddress
 import java.util.Date
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -151,18 +152,18 @@ object ProxyCore {
     runtime?.proxies?.group(name, sort) ?: ProxyGroup(Proxy.Type.Unknown, emptyList(), "")
 
   suspend fun healthCheck(name: String) {
-    withTimeout(120000) { runtime?.request { it.proxies.test(name) } }
+    withTimeout(2.minutes) { runtime?.request { it.proxies.test(name) } }
   }
 
   suspend fun healthCheckProxy(groupName: String, proxyName: String) {
-    withTimeout(60000) { runtime?.request { it.proxies.test(groupName, proxyName) } }
+    withTimeout(1.minutes) { runtime?.request { it.proxies.test(groupName, proxyName) } }
   }
 
   // The synchronous IPC methods run on Binder workers. The reply pump runs independently.
   private fun <T> blocking(default: T, action: suspend (ConcordRuntime) -> T): T {
     val current = runtime ?: return default
     return try {
-      runBlocking { withTimeout(10000) { current.request(action) } }
+      runBlocking { withTimeout(10.seconds) { current.request(action) } }
     } catch (e: Exception) {
       Logger.w("Concord request failed", e)
       default
@@ -202,7 +203,7 @@ object ProxyCore {
   fun queryProviders(): List<Provider> = blocking(emptyList()) { it.client.providers() }
 
   suspend fun updateProvider(type: Provider.Type, name: String) {
-    withTimeout(120000) { checkNotNull(runtime).request { it.updateProvider(type, name) } }
+    withTimeout(2.minutes) { checkNotNull(runtime).request { it.updateProvider(type, name) } }
   }
 
   @Synchronized

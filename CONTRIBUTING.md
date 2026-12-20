@@ -292,6 +292,8 @@ Keep module-specific plugins, dependencies and build tasks in the module's
   - `androidx.compose.foundation.ExperimentalFoundationApi`
   - `androidx.compose.material3.ExperimentalMaterial3Api`
 - **Compiler flag**: `-Xcontext-sensitive-resolution`.
+- **Durations** — Prefer `kotlin.time.Duration` when the API supports it.
+  For example, use `withTimeout(5.seconds)` or `delay(100.milliseconds)`.
 - **Tests**: Use AssertK for assertions in unit, instrumentation and build logic tests.
   Use JUnit for test discovery, rules and assumptions.
 - **Imports**: No wildcard imports (star import threshold is `Int.MAX_VALUE`).

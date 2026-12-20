@@ -24,6 +24,9 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.zip.GZIPOutputStream
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -35,6 +38,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Test
 
 class SubscriptionTest {
+  private val socketTimeoutMillis = 5.seconds.inWholeMilliseconds.toInt()
+
   @Test
   fun contentImportAndRefresh() = runBlocking {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -59,14 +64,14 @@ class SubscriptionTest {
 
   @Test
   fun providerStartupKeepsListenersClosedUntilReady() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/pending")
       dir.deleteRecursively()
       dir.mkdirs()
       val port = ServerSocket(0).use { it.localPort }
       ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
-        server.soTimeout = 5000
+        server.soTimeout = socketTimeoutMillis
         dir
           .resolve("config.yaml")
           .writeText(
@@ -141,7 +146,7 @@ class SubscriptionTest {
 
   @Test
   fun inlineProxyAndBinaryRuleProviderLoadTogether() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/inline")
       val providers = dir.resolve("providers").apply { mkdirs() }
@@ -189,7 +194,7 @@ class SubscriptionTest {
 
   @Test
   fun offlineUpgradeReusesImplicitMihomoCaches() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/upgrade")
       dir.deleteRecursively()
@@ -233,7 +238,7 @@ class SubscriptionTest {
 
   @Test
   fun missingRuleProviderBlocksUntilRepaired() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/rule")
       dir.deleteRecursively()
@@ -272,7 +277,7 @@ class SubscriptionTest {
 
   @Test
   fun redirectedProviderPreservesHeadersAndStreamsGzip() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val file = context.cacheDir.resolve("gzip-provider.yaml")
       file.delete()
@@ -280,12 +285,12 @@ class SubscriptionTest {
       val compressed = ByteArrayOutputStream()
       GZIPOutputStream(compressed).use { it.write(content.encodeToByteArray()) }
       ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
-        server.soTimeout = 5000
+        server.soTimeout = socketTimeoutMillis
         val fixture =
           launch(Dispatchers.IO) {
             for (path in listOf("/start", "/nodes")) {
               server.accept().use { socket ->
-                socket.soTimeout = 5000
+                socket.soTimeout = socketTimeoutMillis
                 val input = socket.getInputStream().bufferedReader()
                 assertThat(input.readLine()).startsWith("GET $path ")
                 val headers = generateSequence {
@@ -324,13 +329,13 @@ class SubscriptionTest {
 
   @Test
   fun failedAndCancelledDownloadsKeepTheLastProfile() = runBlocking {
-    withTimeout(15000) {
+    withTimeout(15.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.cacheDir.resolve("interrupted").apply { mkdirs() }
       val profile = dir.resolve("config.yaml").apply { writeText(TEST_PROFILE) }
       val subscription = Subscription(context) {}
       ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
-        server.soTimeout = 5000
+        server.soTimeout = socketTimeoutMillis
         val url = "http://127.0.0.1:${server.localPort}/profile?token=private"
         for (mode in listOf("error", "empty", "truncated", "cancel")) {
           val sent = CompletableDeferred<Unit>()
@@ -338,7 +343,7 @@ class SubscriptionTest {
           val fixture =
             launch(Dispatchers.IO) {
               server.accept().use { socket ->
-                socket.soTimeout = 5000
+                socket.soTimeout = socketTimeoutMillis
                 val input = socket.getInputStream().bufferedReader()
                 while (!input.readLine().isNullOrEmpty()) {}
                 val status = if (mode == "error") "403 Forbidden" else "200 OK"
@@ -357,7 +362,7 @@ class SubscriptionTest {
             val download = launch { subscription.fetch(dir, url, true) }
             sent.await()
             while (dir.listFiles().orEmpty().none { it.extension == "tmp" && it.length() > 0 }) {
-              delay(10)
+              delay(10.milliseconds)
             }
             download.cancelAndJoin()
             close.complete(Unit)
@@ -376,7 +381,7 @@ class SubscriptionTest {
 
   @Test
   fun httpAndProviders() = runBlocking {
-    withTimeout(20000) {
+    withTimeout(20.seconds) {
       val context = InstrumentationRegistry.getInstrumentation().targetContext
       val dir = context.filesDir.resolve("imported/subscription")
       dir.deleteRecursively()
@@ -386,7 +391,7 @@ class SubscriptionTest {
         val origin = "http://127.0.0.1:${server.localPort}"
         val fixture =
           launch(Dispatchers.IO) {
-            server.soTimeout = 10000
+            server.soTimeout = 10.seconds.inWholeMilliseconds.toInt()
             repeat(3) { index ->
               server.accept().use { socket ->
                 val request = socket.getInputStream().bufferedReader()
@@ -452,8 +457,8 @@ class SubscriptionTest {
         assertThat(status[1].subTotal).isEqualTo(99L)
         assertThat(status[1].subUpload).isEqualTo(5L)
         assertThat(status[1].subDownload).isEqualTo(11L)
-        assertThat(status[1].subExpire).isEqualTo(1234000L)
-        assertThat(status[1].subUpdateInterval).isEqualTo(21600000L)
+        assertThat(status[1].subExpire).isEqualTo(1234.seconds.inWholeMilliseconds)
+        assertThat(status[1].subUpdateInterval).isEqualTo(6.hours.inWholeMilliseconds)
       }
     }
   }

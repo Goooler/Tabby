@@ -5,6 +5,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -153,7 +154,7 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
     try {
       send(method, params, id)
       // An uncorrelated error cannot tell us which call, if any, will never get a reply.
-      withTimeoutOrNull(120000) { reply.await() }
+      withTimeoutOrNull(2.minutes) { reply.await() }
         ?: run {
           cancel(id, cancelAfter)
           throw IOException("Concord request timed out: $method")

@@ -18,6 +18,7 @@ import com.github.kr328.clash.service.util.processingDir
 import com.github.kr328.clash.service.util.sendProfileChanged
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -232,7 +233,7 @@ object ProfileProcessor {
       source.isNotEmpty() && scheme != "https" && scheme != "http" && scheme != "content" ->
         throw IllegalArgumentException("Unsupported url $source")
 
-      interval != 0L && interval.milliseconds.inWholeMinutes < 15 ->
+      interval != 0L && interval.milliseconds < 15.minutes ->
         throw IllegalArgumentException("Invalid interval")
     }
   }

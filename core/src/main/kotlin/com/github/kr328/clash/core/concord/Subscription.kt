@@ -6,6 +6,9 @@ import com.github.kr328.clash.core.model.FetchStatus
 import io.ktor.utils.io.jvm.javaio.copyTo
 import java.io.File
 import java.io.OutputStream
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -16,8 +19,10 @@ internal fun subscriptionInfo(usage: String?, interval: String?): FetchStatus? {
       it.substringBefore('=').trim().lowercase() to
         it.substringAfter('=', "").trim().toLongOrNull()?.coerceAtLeast(0)
     }
-  fun millis(value: Long?, unit: Long) =
-    value?.takeIf { it in 1..Long.MAX_VALUE / unit }?.times(unit) ?: 0L
+  fun millis(value: Long?, unit: Duration): Long {
+    val factor = unit.inWholeMilliseconds
+    return value?.takeIf { it in 1..Long.MAX_VALUE / factor }?.times(factor) ?: 0L
+  }
   return FetchStatus(
     FetchStatus.Action.SubscriptionInfo,
     emptyList(),
@@ -26,8 +31,8 @@ internal fun subscriptionInfo(usage: String?, interval: String?): FetchStatus? {
     fields["upload"] ?: 0,
     fields["download"] ?: 0,
     fields["total"] ?: 0,
-    millis(fields["expire"], 1000),
-    millis(interval?.trim()?.toLongOrNull(), 3600000),
+    millis(fields["expire"], 1.seconds),
+    millis(interval?.trim()?.toLongOrNull(), 1.hours),
   )
 }
 

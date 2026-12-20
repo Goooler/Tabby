@@ -7,6 +7,7 @@ import assertk.assertions.isNull
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.util.withProfile
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -16,7 +17,7 @@ class ProfileIpcTest {
   fun querySharedProfileAcrossProcesses() = runBlocking {
     Remote.service.bind()
     try {
-      withTimeout(30_000) {
+      withTimeout(30.seconds) {
         withProfile {
           val uuid = create(Profile.Type.Url, "Fixture", "https://example.com/profile")
           try {

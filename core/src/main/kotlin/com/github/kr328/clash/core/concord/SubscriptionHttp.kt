@@ -16,14 +16,16 @@ import io.ktor.http.Url
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.io.IOException
 
 private val client by lazy {
   HttpClient(CIO) {
     install(HttpTimeout) {
-      requestTimeoutMillis = 60_000
-      connectTimeoutMillis = 10_000
-      socketTimeoutMillis = 10_000
+      requestTimeoutMillis = 1.minutes.inWholeMilliseconds
+      connectTimeoutMillis = 10.seconds.inWholeMilliseconds
+      socketTimeoutMillis = 10.seconds.inWholeMilliseconds
     }
     install(ContentEncoding) { gzip() }
   }

@@ -8,6 +8,8 @@ import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -130,7 +132,7 @@ internal class ConcordRuntime(
         tunMonitor?.cancel()
         activeProfile = null
         try {
-          withTimeout(60000) {
+          withTimeout(1.minutes) {
             if (applied) pause(client)
             applied = true
             val general = client.applyProfile(params)
@@ -147,7 +149,7 @@ internal class ConcordRuntime(
           // Cancellation of the service is handled by run's finally block. Otherwise
           // also retire any controller, DNS and workers left by a partial commit.
           currentCoroutineContext().ensureActive()
-          withTimeout(5000) { retire(client) }
+          withTimeout(5.seconds) { retire(client) }
           proxies.reset()
           throw e
         }
@@ -160,7 +162,7 @@ internal class ConcordRuntime(
       .retryWhen { cause, _ ->
         if (cause !is RpcException) return@retryWhen false
         Logger.w("Retrying the Concord TUN monitor", cause)
-        delay(1000)
+        delay(1.seconds)
         true
       }
       .first { it.hasTunFault() }
@@ -172,7 +174,7 @@ internal class ConcordRuntime(
       Logger.e("Concord reported a TUN fault. Blocking VPN traffic.")
       faults.trySend(Unit)
       try {
-        withTimeout(5000) { retire(client) }
+        withTimeout(5.seconds) { retire(client) }
       } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         Logger.w("Unable to retire the failed TUN", e)
@@ -234,10 +236,10 @@ internal class ConcordRuntime(
 
   private suspend fun shutdown() {
     try {
-      withTimeout(5000) { retire(client, clearNetwork = true) }
+      withTimeout(5.seconds) { retire(client, clearNetwork = true) }
     } catch (e: Exception) {
       Logger.w("Reopening Concord session for cleanup", e)
-      withTimeout(5000) {
+      withTimeout(5.seconds) {
         ConcordClient().use { recovery ->
           recovery.hello(client.clientVersion)
           retire(recovery, clearNetwork = true)
