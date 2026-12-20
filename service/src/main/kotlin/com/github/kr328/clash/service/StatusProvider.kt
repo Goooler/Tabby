@@ -63,20 +63,20 @@ class StatusProvider : ContentProvider() {
   companion object {
     const val METHOD_CURRENT_PROFILE = "currentProfile"
 
-    private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
+    private const val SERVICE_RUNNING_FILE = "service_running.lock"
 
     @Volatile
     var serviceRunning: Boolean = false
       set(value) {
         field = value
 
-        shouldStartClashOnBoot = value
+        shouldStartCoreOnBoot = value
       }
 
-    var shouldStartClashOnBoot: Boolean
-      get() = application.filesDir.resolve(CLASH_SERVICE_RUNNING_FILE).exists()
+    var shouldStartCoreOnBoot: Boolean
+      get() = application.filesDir.resolve(SERVICE_RUNNING_FILE).exists()
       set(value) {
-        application.filesDir.resolve(CLASH_SERVICE_RUNNING_FILE).apply {
+        application.filesDir.resolve(SERVICE_RUNNING_FILE).apply {
           if (value) createNewFile() else delete()
         }
       }

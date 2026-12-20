@@ -7,11 +7,11 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.ConfigurationOverride
-import com.github.kr328.clash.glue.util.clashDir
-import com.github.kr328.clash.glue.util.withClash
-import com.github.kr328.clash.settings.ui.MetaFeatureSettingsActions
+import com.github.kr328.clash.glue.util.coreDir
+import com.github.kr328.clash.glue.util.withCore
+import com.github.kr328.clash.settings.ui.CoreSettingsActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,10 +19,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal class MetaFeatureSettingsViewModel(
+internal class CoreSettingsViewModel(
   private val application: Application,
   private val scope: CoroutineScope,
-) : ViewModel(), MetaFeatureSettingsActions {
+) : ViewModel(), CoreSettingsActions {
   @Volatile private var skipPersist = false
 
   val configuration: StateFlow<ConfigurationOverride>
@@ -33,16 +33,16 @@ internal class MetaFeatureSettingsViewModel(
 
   init {
     viewModelScope.launch {
-      configuration.value = withClash { queryOverride(Clash.OverrideSlot.Persist) }
+      configuration.value = withCore { queryOverride(ProxyCore.OverrideSlot.Persist) }
     }
   }
 
   fun persist() {
     // Intended to use non-viewModel scope as we need the action to be called on disposed.
     scope.launch {
-      withClash {
-        if (skipPersist) clearOverride(Clash.OverrideSlot.Persist)
-        else patchOverride(Clash.OverrideSlot.Persist, configuration.value)
+      withCore {
+        if (skipPersist) clearOverride(ProxyCore.OverrideSlot.Persist)
+        else patchOverride(ProxyCore.OverrideSlot.Persist, configuration.value)
       }
     }
   }
@@ -75,7 +75,7 @@ internal class MetaFeatureSettingsViewModel(
             return@use ImportResult.UnsupportedFormat(validDatabaseExtensions.joinToString("/"))
           }
 
-          val outputFile = application.clashDir.resolve(importType.filename)
+          val outputFile = application.coreDir.resolve(importType.filename)
           outputFile.parentFile?.mkdirs()
           val inputStream = resolver.openInputStream(uri) ?: return@use ImportResult.Failed
           inputStream.use { ins -> outputFile.outputStream().use { outs -> ins.copyTo(outs) } }

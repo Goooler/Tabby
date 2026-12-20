@@ -1,4 +1,4 @@
-package com.github.kr328.clash.service.clash.module
+package com.github.kr328.clash.service.runtime.module
 
 import android.app.PendingIntent
 import android.app.Service
@@ -11,7 +11,7 @@ import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.compat.getColorCompat
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.util.mainIntent
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.core.util.trafficDownload
 import com.github.kr328.clash.core.util.trafficUpload
@@ -106,7 +106,7 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
         .map { it.action == Intent.ACTION_SCREEN_ON }
         .onStart { emit(service.getSystemService<PowerManager>()?.isInteractive ?: true) }
 
-    notificationUpdates(StatusProvider.profile, interactive, Clash.traffic).collect {
+    notificationUpdates(StatusProvider.profile, interactive, ProxyCore.traffic).collect {
       (state, sample) ->
       update(state, sample)
     }

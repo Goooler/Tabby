@@ -17,8 +17,8 @@ import com.github.kr328.clash.common.compat.getInstalledPackagesCompat
 import com.github.kr328.clash.glue.model.AppInfo
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
-import com.github.kr328.clash.glue.util.startClashService
-import com.github.kr328.clash.glue.util.stopClashService
+import com.github.kr328.clash.glue.util.startProxyService
+import com.github.kr328.clash.glue.util.stopProxyService
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.settings.ui.AccessControlActions
 import kotlin.time.Duration.Companion.seconds
@@ -53,7 +53,7 @@ internal class AccessControlViewModel(
         ),
       )
 
-  val clashRunning: StateFlow<Boolean> = Remote.broadcasts.clashRunningFlow
+  val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
 
   init {
     viewModelScope.launch {
@@ -73,21 +73,21 @@ internal class AccessControlViewModel(
       if (changed) {
         serviceStore.accessControlPackages = selected
       }
-      if (clashRunning.value && changed) {
-        application.stopClashService()
+      if (coreRunning.value && changed) {
+        application.stopProxyService()
 
         val stopped =
           withTimeoutOrNull(10.seconds) {
-            clashRunning.first { !it }
+            coreRunning.first { !it }
             true
           } ?: false
 
         if (!stopped) {
           // The stop signal may be lost; continue with a best-effort restart path.
-          application.stopClashService()
+          application.stopProxyService()
         }
 
-        application.startClashService()
+        application.startProxyService()
       }
     }
   }

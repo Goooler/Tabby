@@ -22,7 +22,7 @@ internal class AppSettingsViewModel(
   private val serviceStore = ServiceStore(application)
   private val pm = application.packageManager
 
-  val clashRunning: StateFlow<Boolean> = Remote.broadcasts.clashRunningFlow
+  val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
 
   val uiState: StateFlow<UiState>
     field =

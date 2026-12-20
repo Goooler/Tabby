@@ -104,7 +104,7 @@ internal fun HomeScreen(
   onOpenHelp: () -> Unit,
 ) {
   val trafficBlocked by viewModel.trafficBlocked.collectAsStateWithLifecycle()
-  val clashRunning by viewModel.clashRunning.collectAsStateWithLifecycle()
+  val coreRunning by viewModel.coreRunning.collectAsStateWithLifecycle()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
 
@@ -148,7 +148,7 @@ internal fun HomeScreen(
   HomeContent(
     modifier = modifier,
     snackbarHostState = snackbarHostState,
-    clashRunning = clashRunning,
+    coreRunning = coreRunning,
     trafficBlocked = trafficBlocked,
     forwarded = uiState.forwarded,
     mode = uiState.mode,
@@ -170,7 +170,7 @@ internal fun HomeScreen(
 private fun HomeContent(
   modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
-  clashRunning: Boolean,
+  coreRunning: Boolean,
   trafficBlocked: Boolean = false,
   forwarded: String?,
   mode: String?,
@@ -225,28 +225,28 @@ private fun HomeContent(
           when {
             isTransitioning -> TabbyIcons.BaselineSync
             trafficBlocked -> TabbyIcons.OutlineNotInterested
-            clashRunning -> TabbyIcons.OutlineCheckCircle
+            coreRunning -> TabbyIcons.OutlineCheckCircle
             else -> TabbyIcons.OutlineNotInterested
           },
         text =
           when {
             isTransitioning -> stringResource(CommonRes.string.loading)
             trafficBlocked -> androidStringResource(ServiceR.string.vpn_traffic_blocked)
-            clashRunning -> stringResource(CommonRes.string.running)
+            coreRunning -> stringResource(CommonRes.string.running)
             else -> stringResource(CommonRes.string.stopped)
           },
         subtext =
           when {
             isTransitioning -> null
             trafficBlocked -> androidStringResource(ServiceR.string.vpn_profile_failed)
-            clashRunning && forwarded != null ->
+            coreRunning && forwarded != null ->
               stringResource(Res.string.format_traffic_forwarded, forwarded)
             else -> stringResource(CommonRes.string.tap_to_start)
           },
         backgroundColor =
           when {
             isTransitioning || trafficBlocked -> stoppedColor
-            clashRunning -> MaterialTheme.colorScheme.primary
+            coreRunning -> MaterialTheme.colorScheme.primary
             else -> stoppedColor
           },
         contentColor = TabbyOnPrimary,
@@ -254,7 +254,7 @@ private fun HomeContent(
         enabled = !isTransitioning,
       )
 
-      AnimatedVisibility(visible = clashRunning && !trafficBlocked) {
+      AnimatedVisibility(visible = coreRunning && !trafficBlocked) {
         HomeActionCard(
           modifier = Modifier.padding(vertical = cardMarginVertical),
           icon = TabbyIcons.BaselineApps,
@@ -281,7 +281,7 @@ private fun HomeContent(
         onClick = onOpenProfiles,
       )
 
-      if (clashRunning && configuration.hasWarnings) {
+      if (coreRunning && configuration.hasWarnings) {
         var expanded by remember(configuration, profileName) { mutableStateOf(false) }
         val count = configuration.warnings.size + configuration.ignoredSettings.size
         HomeActionLabel(
@@ -293,7 +293,7 @@ private fun HomeContent(
         if (expanded) ProfileWarningsDialog(configuration) { expanded = false }
       }
 
-      AnimatedVisibility(visible = clashRunning && hasProviders) {
+      AnimatedVisibility(visible = coreRunning && hasProviders) {
         HomeActionLabel(
           modifier = Modifier.padding(vertical = labelMarginVertical),
           icon = TabbyIcons.BaselineSwapVerticalCircle,
@@ -460,7 +460,7 @@ private val actionIconSize = 30.dp
 private fun HomeContentRunningPreview() {
   HomeContent(
     snackbarHostState = SnackbarHostState(),
-    clashRunning = true,
+    coreRunning = true,
     forwarded = "1.23 GB",
     mode = "Rule",
     profileName = "My Profile",
@@ -482,7 +482,7 @@ private fun HomeContentRunningPreview() {
 private fun HomeContentStoppedPreview() {
   HomeContent(
     snackbarHostState = SnackbarHostState(),
-    clashRunning = false,
+    coreRunning = false,
     forwarded = null,
     mode = null,
     profileName = null,

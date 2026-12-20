@@ -3,7 +3,7 @@ package com.github.kr328.clash.service.store
 import android.content.Context
 import com.github.kr328.clash.common.store.Store
 import com.github.kr328.clash.common.store.asStoreProvider
-import com.github.kr328.clash.core.Clash.CongestionController
+import com.github.kr328.clash.core.ProxyCore.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.service.PreferenceProvider
 import kotlin.uuid.Uuid

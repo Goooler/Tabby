@@ -66,8 +66,8 @@ import com.github.kr328.clash.settings.strategy
 import com.github.kr328.clash.settings.strict
 import com.github.kr328.clash.settings.tcp_concurrent
 import com.github.kr328.clash.settings.unified_delay
-import com.github.kr328.clash.settings.vm.MetaFeatureSettingsViewModel
-import com.github.kr328.clash.settings.vm.MetaFeatureSettingsViewModel.ImportType
+import com.github.kr328.clash.settings.vm.CoreSettingsViewModel
+import com.github.kr328.clash.settings.vm.CoreSettingsViewModel.ImportType
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineReplay
 import com.github.kr328.clash.ui.icon.TabbyIcons
@@ -87,14 +87,14 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-private sealed interface MetaFeatureSettingsRoute : NavKey {
-  @Serializable data object Main : MetaFeatureSettingsRoute
+private sealed interface CoreSettingsRoute : NavKey {
+  @Serializable data object Main : CoreSettingsRoute
 }
 
 @Composable
-internal fun MetaFeatureSettingsScreen(
+internal fun CoreSettingsScreen(
   modifier: Modifier = Modifier,
-  viewModel: MetaFeatureSettingsViewModel = koinViewModel<MetaFeatureSettingsViewModel>(),
+  viewModel: CoreSettingsViewModel = koinViewModel<CoreSettingsViewModel>(),
   onResetCompleted: () -> Unit,
 ) {
   LifecycleStartEffect(viewModel) {
@@ -103,7 +103,7 @@ internal fun MetaFeatureSettingsScreen(
     }
   }
 
-  val backStack = rememberNavBackStackBuilder { add(MetaFeatureSettingsRoute.Main) }
+  val backStack = rememberNavBackStackBuilder { add(CoreSettingsRoute.Main) }
   var currentEditableTextListOnApply by remember {
     mutableStateOf<((List<String>?) -> Unit)?>(null)
   }
@@ -112,7 +112,7 @@ internal fun MetaFeatureSettingsScreen(
     backStack = backStack,
     entryProvider =
       entryProvider {
-        entry<MetaFeatureSettingsRoute.Main> {
+        entry<CoreSettingsRoute.Main> {
           val scope = rememberCoroutineScope()
           val configuration by viewModel.configuration.collectAsStateWithLifecycle()
           val importResult by viewModel.importResult.collectAsStateWithLifecycle()
@@ -149,7 +149,7 @@ internal fun MetaFeatureSettingsScreen(
               viewModel.importGeoFile(uri, type)
             }
 
-          MetaFeatureSettingsContent(
+          CoreSettingsContent(
             configuration = configuration,
             actions = viewModel,
             snackbarHostState = snackbarHostState,
@@ -220,9 +220,9 @@ internal fun MetaFeatureSettingsScreen(
 }
 
 @Composable
-private fun MetaFeatureSettingsContent(
+private fun CoreSettingsContent(
   configuration: ConfigurationOverride,
-  actions: MetaFeatureSettingsActions,
+  actions: CoreSettingsActions,
   snackbarHostState: SnackbarHostState,
   modifier: Modifier = Modifier,
   showResetConfirmDialog: Boolean,
@@ -251,9 +251,9 @@ private fun MetaFeatureSettingsContent(
   ) { innerPadding ->
     ProvidePreferenceLocals {
       LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = innerPadding) {
-        metaBasicPreferenceItems(configuration, actions)
-        metaSnifferPreferenceItems(configuration, actions, onOpenEditableTextList)
-        metaGeoFileItems(
+        basicPreferenceItems(configuration, actions)
+        snifferPreferenceItems(configuration, actions, onOpenEditableTextList)
+        geoFileItems(
           onImportGeoIp = onImportGeoIp,
           onImportGeoSite = onImportGeoSite,
           onImportCountry = onImportCountry,
@@ -274,9 +274,9 @@ private fun MetaFeatureSettingsContent(
   }
 }
 
-private fun LazyListScope.metaBasicPreferenceItems(
+private fun LazyListScope.basicPreferenceItems(
   configuration: ConfigurationOverride,
-  actions: MetaFeatureSettingsActions,
+  actions: CoreSettingsActions,
 ) {
   preferenceCategory(key = "cat_general", title = { Text(stringResource(Res.string.general)) })
   listPreference(
@@ -308,9 +308,9 @@ private fun LazyListScope.metaBasicPreferenceItems(
   )
 }
 
-private fun LazyListScope.metaSnifferPreferenceItems(
+private fun LazyListScope.snifferPreferenceItems(
   configuration: ConfigurationOverride,
-  actions: MetaFeatureSettingsActions,
+  actions: CoreSettingsActions,
   onOpenEditableTextList: (StringResource, List<String>?, (List<String>?) -> Unit) -> Unit,
 ) {
   val enabled = configuration.sniffer.enable != false
@@ -486,7 +486,7 @@ private fun LazyListScope.metaSnifferPreferenceItems(
   )
 }
 
-private fun LazyListScope.metaGeoFileItems(
+private fun LazyListScope.geoFileItems(
   onImportGeoIp: () -> Unit,
   onImportGeoSite: () -> Unit,
   onImportCountry: () -> Unit,
@@ -528,7 +528,7 @@ private val ConfigurationOverride.FindProcessMode?.textRes: StringResource
       null -> Res.string.dont_modify
     }
 
-interface MetaFeatureSettingsActions {
+interface CoreSettingsActions {
   fun updateUnifiedDelay(value: Boolean?) = Unit
 
   fun updateTcpConcurrent(value: Boolean?) = Unit
@@ -567,10 +567,10 @@ interface MetaFeatureSettingsActions {
 @PreviewWrapper(TabbyThemeWrapper::class)
 @PreviewTabby
 @Composable
-private fun MetaFeatureSettingsContentPreview() {
-  MetaFeatureSettingsContent(
+private fun CoreSettingsContentPreview() {
+  CoreSettingsContent(
     configuration = ConfigurationOverride(),
-    actions = object : MetaFeatureSettingsActions {},
+    actions = object : CoreSettingsActions {},
     snackbarHostState = SnackbarHostState(),
     showResetConfirmDialog = false,
     onShowResetConfirmDialogChange = {},

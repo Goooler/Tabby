@@ -64,9 +64,7 @@ class VpnIntegrationTest {
     val broadcasts = Remote.broadcasts
     fun command(action: String) {
       val name = context.packageName
-      shell(
-        "am start -W -n $name/${MainActivity::class.java.name} -a $name.intent.action.${action}_CLASH",
-      )
+      shell("am start -W -p $name -a $name.intent.action.$action")
     }
 
     // Probe as the shell UID, outside Tabby's process and its protected sockets.
@@ -100,7 +98,7 @@ class VpnIntegrationTest {
     store.activeProfile = uuid
     try {
       expectExit("DIRECT")
-      command("START")
+      command("START_CORE")
       withTimeout(15000) { broadcasts.trafficBlockedFlow.first { it } }
       val connectivity = checkNotNull(context.getSystemService(ConnectivityManager::class.java))
       val firstVpn = checkNotNull(connectivity.activeNetwork)
@@ -145,11 +143,11 @@ class VpnIntegrationTest {
       config.writeText(invalid)
       context.sendOverrideChanged()
       repeat(3) { assertThat(probe(), "last valid route during reload").isEqualTo("PROXY") }
-      command("STOP")
-      withTimeout(15000) { broadcasts.clashRunningFlow.first { !it } }
+      command("STOP_CORE")
+      withTimeout(15000) { broadcasts.coreRunningFlow.first { !it } }
       expectExit("DIRECT")
     } finally {
-      if (broadcasts.clashRunning) command("STOP")
+      if (broadcasts.coreRunning) command("STOP_CORE")
       store.activeProfile = null
       dao.remove(uuid)
       dir.deleteRecursively()

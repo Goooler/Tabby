@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.kr328.clash.core.Clash.CongestionController
+import com.github.kr328.clash.core.ProxyCore.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.settings.Res
 import com.github.kr328.clash.settings.access_control_mode
@@ -60,11 +60,11 @@ internal fun NetworkSettingsScreen(
   viewModel: NetworkSettingsViewModel = koinViewModel(),
   onStartAccessControlList: () -> Unit,
 ) {
-  val clashRunning by viewModel.clashRunning.collectAsStateWithLifecycle()
+  val coreRunning by viewModel.coreRunning.collectAsStateWithLifecycle()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
   NetworkSettingsContent(
-    clashRunning = clashRunning,
+    coreRunning = coreRunning,
     uiState = uiState,
     onEnableVpnChange = viewModel::updateEnableVpn,
     onBypassPrivateNetworkChange = viewModel::updateBypassPrivateNetwork,
@@ -81,7 +81,7 @@ internal fun NetworkSettingsScreen(
 
 @Composable
 private fun NetworkSettingsContent(
-  clashRunning: Boolean,
+  coreRunning: Boolean,
   uiState: NetworkSettingsViewModel.UiState,
   onEnableVpnChange: (Boolean) -> Unit,
   onBypassPrivateNetworkChange: (Boolean) -> Unit,
@@ -97,8 +97,8 @@ private fun NetworkSettingsContent(
   val snackbarHostState = remember { SnackbarHostState() }
   val barMessage = stringResource(Res.string.options_unavailable)
 
-  LaunchedEffect(clashRunning) {
-    if (clashRunning) {
+  LaunchedEffect(coreRunning) {
+    if (coreRunning) {
       snackbarHostState.showSnackbar(
         message = barMessage,
         withDismissAction = true,
@@ -107,7 +107,7 @@ private fun NetworkSettingsContent(
     }
   }
 
-  val vpnDependenciesEnabled = !clashRunning && uiState.enableVpn
+  val vpnDependenciesEnabled = !coreRunning && uiState.enableVpn
 
   TabbyScaffold(
     title = stringResource(Res.string.network),
@@ -120,7 +120,7 @@ private fun NetworkSettingsContent(
           key = "route_system_traffic",
           value = uiState.enableVpn,
           onValueChange = onEnableVpnChange,
-          enabled = !clashRunning,
+          enabled = !coreRunning,
           icon = { Icon(imageVector = TabbyIcons.BaselineVpnLock, contentDescription = null) },
           title = { Text(stringResource(Res.string.route_system_traffic)) },
           summary = { Text(stringResource(Res.string.routing_via_vpn_service)) },
@@ -215,7 +215,7 @@ private val AccessControlMode.summaryRes: StringResource
 @Composable
 private fun NetworkSettingsScreenPreview() {
   NetworkSettingsContent(
-    clashRunning = false,
+    coreRunning = false,
     uiState =
       NetworkSettingsViewModel.UiState(
         hasSystemProxyOption = true,
@@ -245,7 +245,7 @@ private fun NetworkSettingsScreenPreview() {
 @Composable
 private fun NetworkSettingsScreenRunningPreview() {
   NetworkSettingsContent(
-    clashRunning = true,
+    coreRunning = true,
     uiState =
       NetworkSettingsViewModel.UiState(
         hasSystemProxyOption = true,

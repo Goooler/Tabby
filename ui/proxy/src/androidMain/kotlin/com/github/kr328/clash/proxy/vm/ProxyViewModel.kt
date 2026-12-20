@@ -3,13 +3,13 @@ package com.github.kr328.clash.proxy.vm
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
-import com.github.kr328.clash.glue.util.withClash
+import com.github.kr328.clash.glue.util.withCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,7 +51,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
         when (event) {
           ProfileLoaded -> {
             if (!initialized) return@collect
-            val newNames = withClash { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
+            val newNames = withCore { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
             if (newNames != uiState.value.groupNames) {
               this@ProxyViewModel.eventState.tryEmit(EventState.ReLaunch)
             }
@@ -68,8 +68,8 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
   }
 
   private suspend fun fetchInitialState() {
-    val mode = withClash { queryOverride(Clash.OverrideSlot.Session).mode }
-    val names = withClash { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
+    val mode = withCore { queryOverride(ProxyCore.OverrideSlot.Session).mode }
+    val names = withCore { queryProxyGroupNames(uiStore.proxyExcludeNotSelectable) }
     val preservedGroups =
       with(uiState.value) { groups.takeIf { groupNames == names && groups.size == names.size } }
 
@@ -124,9 +124,9 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     uiState.update { it.copy(overrideMode = mode) }
     eventState.tryEmit(EventState.ShowModeSwitchTips)
     viewModelScope.launch {
-      withClash {
-        val o = queryOverride(Clash.OverrideSlot.Session)
-        patchOverride(Clash.OverrideSlot.Session, o.copy(mode = mode))
+      withCore {
+        val o = queryOverride(ProxyCore.OverrideSlot.Session)
+        patchOverride(ProxyCore.OverrideSlot.Session, o.copy(mode = mode))
       }
     }
   }
@@ -138,7 +138,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     updateGroupState(index) { it.copy(urlTesting = true) }
 
     viewModelScope.launch {
-      withClash { healthCheck(names[index]) }
+      withCore { healthCheck(names[index]) }
       reload(index)
     }
   }
@@ -148,7 +148,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     if (index !in names.indices) return
 
     viewModelScope.launch {
-      if (!withClash { patchSelector(names[index], name) }) {
+      if (!withCore { patchSelector(names[index], name) }) {
         reload(index)
         return@launch
       }
@@ -170,7 +170,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
 
     viewModelScope.launch {
       try {
-        withClash { healthCheckProxy(names[index], name) }
+        withCore { healthCheckProxy(names[index], name) }
         reload(index)
       } finally {
         updateGroupState(index) {
@@ -195,7 +195,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
 
       val sort = uiStore.proxySort
 
-      val group = reloadLock.withPermit { withClash { queryProxyGroup(names[index], sort) } }
+      val group = reloadLock.withPermit { withCore { queryProxyGroup(names[index], sort) } }
 
       selectedProxies.update { list ->
         list.toMutableList().apply { set(index, SelectedProxy(group.now)) }

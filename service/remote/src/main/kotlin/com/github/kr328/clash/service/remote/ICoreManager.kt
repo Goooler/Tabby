@@ -1,6 +1,6 @@
 package com.github.kr328.clash.service.remote
 
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.core.model.ProviderList
@@ -12,7 +12,7 @@ import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.kaidl.BinderInterface
 
 @BinderInterface
-interface IClashManager {
+interface ICoreManager {
   fun queryTunnelState(): TunnelState
 
   fun queryTrafficTotal(): Traffic
@@ -33,11 +33,11 @@ interface IClashManager {
 
   suspend fun updateProvider(type: Provider.Type, name: String)
 
-  fun queryOverride(slot: Clash.OverrideSlot): ConfigurationOverride
+  fun queryOverride(slot: ProxyCore.OverrideSlot): ConfigurationOverride
 
-  fun patchOverride(slot: Clash.OverrideSlot, configuration: ConfigurationOverride)
+  fun patchOverride(slot: ProxyCore.OverrideSlot, configuration: ConfigurationOverride)
 
-  fun clearOverride(slot: Clash.OverrideSlot)
+  fun clearOverride(slot: ProxyCore.OverrideSlot)
 
   fun setLogObserver(observer: ILogObserver?)
 }

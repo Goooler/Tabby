@@ -2,7 +2,7 @@ package com.github.kr328.clash.service
 
 import android.content.Intent
 import android.os.IBinder
-import com.github.kr328.clash.service.remote.IClashManager
+import com.github.kr328.clash.service.remote.ICoreManager
 import com.github.kr328.clash.service.remote.IProfileManager
 import com.github.kr328.clash.service.remote.IRemoteService
 import com.github.kr328.clash.service.remote.wrap
@@ -11,24 +11,24 @@ import com.github.kr328.clash.service.util.cancelAndJoinBlocking
 class RemoteService : BaseService(), IRemoteService {
   private val binder = this.wrap()
 
-  private var clash: ClashManager? = null
+  private var core: CoreManager? = null
   private var profile: ProfileManager? = null
-  private var clashBinder: IClashManager? = null
+  private var coreBinder: ICoreManager? = null
   private var profileBinder: IProfileManager? = null
 
   override fun onCreate() {
     super.onCreate()
 
-    clash = ClashManager(this)
+    core = CoreManager(this)
     profile = ProfileManager(this)
-    clashBinder = clash?.wrap() as IClashManager?
+    coreBinder = core?.wrap() as ICoreManager?
     profileBinder = profile?.wrap() as IProfileManager?
   }
 
   override fun onDestroy() {
     super.onDestroy()
 
-    clash?.cancelAndJoinBlocking()
+    core?.cancelAndJoinBlocking()
     profile?.cancelAndJoinBlocking()
   }
 
@@ -36,8 +36,8 @@ class RemoteService : BaseService(), IRemoteService {
     return binder
   }
 
-  override fun clash(): IClashManager {
-    return clashBinder!!
+  override fun core(): ICoreManager {
+    return coreBinder!!
   }
 
   override fun profile(): IProfileManager {

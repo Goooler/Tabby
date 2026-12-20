@@ -102,7 +102,7 @@ internal class LogcatService :
     if (!binder.isBinderAlive) return stopSelf()
 
     launch(Dispatchers.IO) {
-      val service = binder.unwrap(IRemoteService::class).clash()
+      val service = binder.unwrap(IRemoteService::class).core()
       val channel = Channel<LogMessage>(CACHE_CAPACITY)
 
       try {

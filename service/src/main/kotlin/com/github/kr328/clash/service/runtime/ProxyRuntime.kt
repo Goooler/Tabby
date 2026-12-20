@@ -1,12 +1,12 @@
-package com.github.kr328.clash.service.clash
+package com.github.kr328.clash.service.runtime
 
 import android.app.Service
 import android.os.Build
-import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.service.clash.module.ConfigurationModule
-import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
-import com.github.kr328.clash.service.clash.module.NetworkObserveModule
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
+import com.github.kr328.clash.core.ProxyCore
+import com.github.kr328.clash.service.runtime.module.ConfigurationModule
+import com.github.kr328.clash.service.runtime.module.DynamicNotificationModule
+import com.github.kr328.clash.service.runtime.module.NetworkObserveModule
+import com.github.kr328.clash.service.runtime.module.StaticNotificationModule
 import com.github.kr328.clash.service.store.ServiceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
@@ -15,9 +15,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 
-internal suspend fun runRuntime(service: Service, tun: Clash.Tun?): String? {
+internal suspend fun runRuntime(service: Service, tun: ProxyCore.Tun?): String? {
   var reason: String? = null
-  Clash.withRuntime(tun) {
+  ProxyCore.withRuntime(tun) {
     coroutineScope {
       val config = ConfigurationModule(service, tun != null)
       val network = NetworkObserveModule(service)

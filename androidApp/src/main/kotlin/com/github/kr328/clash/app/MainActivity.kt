@@ -46,8 +46,8 @@ import com.github.kr328.clash.crash.CrashRoute
 import com.github.kr328.clash.crash.crashEntries
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
-import com.github.kr328.clash.glue.util.startClashService
-import com.github.kr328.clash.glue.util.stopClashService
+import com.github.kr328.clash.glue.util.startProxyService
+import com.github.kr328.clash.glue.util.stopProxyService
 import com.github.kr328.clash.glue.util.withProfile
 import com.github.kr328.clash.home.HomeRoute
 import com.github.kr328.clash.home.homeEntries
@@ -154,39 +154,39 @@ class MainActivity : ComponentActivity() {
 
   private fun Intent.handleExternalQuickAction(): Boolean {
     return when (action) {
-      Intents.ACTION_TOGGLE_CLASH -> {
-        if (Remote.broadcasts.clashRunning) stopClash() else startClash()
+      Intents.ACTION_TOGGLE_CORE -> {
+        if (Remote.broadcasts.coreRunning) stopCore() else startCore()
         true
       }
-      Intents.ACTION_START_CLASH -> {
+      Intents.ACTION_START_CORE -> {
         // Status broadcasts can lag behind a preceding stop or start command.
-        startClash()
+        startCore()
         true
       }
-      Intents.ACTION_STOP_CLASH -> {
-        stopClash()
+      Intents.ACTION_STOP_CORE -> {
+        stopCore()
         true
       }
       else -> false
     }
   }
 
-  private fun startClash() {
-    val vpnRequest = startClashService()
+  private fun startCore() {
+    val vpnRequest = startProxyService()
     if (vpnRequest != null) {
       toast(R.string.unable_to_start_vpn)
       return
     }
     toast(
-      if (Remote.broadcasts.clashRunning) R.string.external_control_already_started
+      if (Remote.broadcasts.coreRunning) R.string.external_control_already_started
       else R.string.external_control_started,
     )
   }
 
-  private fun stopClash() {
-    stopClashService()
+  private fun stopCore() {
+    stopProxyService()
     toast(
-      if (Remote.broadcasts.clashRunning) R.string.external_control_stopped
+      if (Remote.broadcasts.coreRunning) R.string.external_control_stopped
       else R.string.external_control_already_stopped,
     )
   }
@@ -231,29 +231,29 @@ class MainActivity : ComponentActivity() {
         Intent.FLAG_ACTIVITY_NO_ANIMATION
 
     val toggle =
-      ShortcutInfoCompat.Builder(this, "toggle_clash")
+      ShortcutInfoCompat.Builder(this, "toggle_core")
         .setShortLabel(getString(R.string.shortcut_toggle_short))
         .setLongLabel(getString(R.string.shortcut_toggle_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_all))
-        .setIntent(mainIntent { action = Intents.ACTION_TOGGLE_CLASH }.addFlags(flags))
+        .setIntent(mainIntent { action = Intents.ACTION_TOGGLE_CORE }.addFlags(flags))
         .setRank(0)
         .build()
 
     val start =
-      ShortcutInfoCompat.Builder(this, "start_clash")
+      ShortcutInfoCompat.Builder(this, "start_core")
         .setShortLabel(getString(R.string.shortcut_start_short))
         .setLongLabel(getString(R.string.shortcut_start_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_on))
-        .setIntent(mainIntent { action = Intents.ACTION_START_CLASH }.addFlags(flags))
+        .setIntent(mainIntent { action = Intents.ACTION_START_CORE }.addFlags(flags))
         .setRank(1)
         .build()
 
     val stop =
-      ShortcutInfoCompat.Builder(this, "stop_clash")
+      ShortcutInfoCompat.Builder(this, "stop_core")
         .setShortLabel(getString(R.string.shortcut_stop_short))
         .setLongLabel(getString(R.string.shortcut_stop_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_off))
-        .setIntent(mainIntent { action = Intents.ACTION_STOP_CLASH }.addFlags(flags))
+        .setIntent(mainIntent { action = Intents.ACTION_STOP_CORE }.addFlags(flags))
         .setRank(2)
         .build()
 

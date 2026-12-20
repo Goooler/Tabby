@@ -7,7 +7,7 @@ import com.github.kr328.clash.app.di.appModule
 import com.github.kr328.clash.core.database.initializeDatabase
 import com.github.kr328.clash.crash.di.crashModule
 import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.util.clashDir
+import com.github.kr328.clash.glue.util.coreDir
 import com.github.kr328.clash.home.di.homeModule
 import com.github.kr328.clash.log.di.logModule
 import com.github.kr328.clash.profile.di.profileModule
@@ -65,10 +65,10 @@ class MainApplication : Application() {
   }
 
   private fun extractGeoFiles() {
-    clashDir.mkdirs()
+    coreDir.mkdirs()
 
     val updateDate = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
-    val geoipFile = File(clashDir, "geoip.metadb")
+    val geoipFile = File(coreDir, "geoip.metadb")
     if (geoipFile.exists() && geoipFile.lastModified() < updateDate) {
       geoipFile.delete()
     }
@@ -76,7 +76,7 @@ class MainApplication : Application() {
       geoipFile.outputStream().use { assets.open("geoip.metadb").copyTo(it) }
     }
 
-    val geositeFile = File(clashDir, "geosite.dat")
+    val geositeFile = File(coreDir, "geosite.dat")
     if (geositeFile.exists() && geositeFile.lastModified() < updateDate) {
       geositeFile.delete()
     }
@@ -84,7 +84,7 @@ class MainApplication : Application() {
       geositeFile.outputStream().use { assets.open("geosite.dat").copyTo(it) }
     }
 
-    val asnFile = File(clashDir, "ASN.mmdb")
+    val asnFile = File(coreDir, "ASN.mmdb")
     if (asnFile.exists() && asnFile.lastModified() < updateDate) {
       asnFile.delete()
     }

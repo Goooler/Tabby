@@ -3,7 +3,7 @@ package com.github.kr328.clash.service
 import android.content.Context
 import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.database.Imported
 import com.github.kr328.clash.core.database.ImportedDao
 import com.github.kr328.clash.core.database.Pending
@@ -157,7 +157,7 @@ object ProfileProcessor {
     var subscriptionInfo: FetchStatus? = null
     var cb = callback
 
-    Clash.fetchAndValid(
+    ProxyCore.fetchAndValid(
       context.processingDir,
       source,
       force,

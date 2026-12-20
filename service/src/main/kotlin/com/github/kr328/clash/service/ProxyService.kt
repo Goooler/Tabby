@@ -4,13 +4,13 @@ import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
-import com.github.kr328.clash.core.Clash
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.runRuntime
-import com.github.kr328.clash.service.util.ClashServiceController
+import com.github.kr328.clash.core.ProxyCore
+import com.github.kr328.clash.service.runtime.module.StaticNotificationModule
+import com.github.kr328.clash.service.runtime.runRuntime
+import com.github.kr328.clash.service.util.ProxyServiceController
 
-open class ClashService : Service() {
-  private val controller = ClashServiceController(this)
+open class ProxyService : Service() {
+  private val controller = ProxyServiceController(this)
 
   internal open suspend fun runCore(revoke: () -> Unit): String? = runRuntime(this, null)
 
@@ -34,12 +34,12 @@ open class ClashService : Service() {
 
   override fun onTrimMemory(level: Int) {
     super.onTrimMemory(level)
-    Clash.onTrimMemory(level)
+    ProxyCore.onTrimMemory(level)
   }
 
   @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
   override fun onLowMemory() {
     super.onLowMemory()
-    Clash.onLowMemory()
+    ProxyCore.onLowMemory()
   }
 }

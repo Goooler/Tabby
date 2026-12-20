@@ -2,11 +2,11 @@ package com.github.kr328.clash.settings.vm
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.LogMessage
 import com.github.kr328.clash.core.model.TunnelState
-import com.github.kr328.clash.glue.util.withClash
+import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.settings.ui.OverrideSettingsActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,16 +23,16 @@ internal class OverrideSettingsViewModel(private val scope: CoroutineScope) :
 
   init {
     viewModelScope.launch {
-      configuration.value = withClash { queryOverride(Clash.OverrideSlot.Persist) }
+      configuration.value = withCore { queryOverride(ProxyCore.OverrideSlot.Persist) }
     }
   }
 
   fun persist() {
     // Intended to use non-viewModel scope as we need the action to be called on disposed.
     scope.launch {
-      withClash {
-        if (skipPersist) clearOverride(Clash.OverrideSlot.Persist)
-        else patchOverride(Clash.OverrideSlot.Persist, configuration.value)
+      withCore {
+        if (skipPersist) clearOverride(ProxyCore.OverrideSlot.Persist)
+        else patchOverride(ProxyCore.OverrideSlot.Persist, configuration.value)
       }
     }
   }

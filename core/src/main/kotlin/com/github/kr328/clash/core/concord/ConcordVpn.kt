@@ -1,7 +1,7 @@
 package com.github.kr328.clash.core.concord
 
 import android.os.ParcelFileDescriptor
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import java.io.Closeable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-internal class ConcordVpn(private val spec: Clash.Tun, hello: JsonObject) : Closeable {
+internal class ConcordVpn(private val spec: ProxyCore.Tun, hello: JsonObject) : Closeable {
   val systemProxy = spec.systemProxy
   private val host: PlatformHost
   private val device: ParcelFileDescriptor

@@ -51,11 +51,11 @@ internal fun AppSettingsScreen(
   modifier: Modifier = Modifier,
   viewModel: AppSettingsViewModel = koinViewModel(),
 ) {
-  val clashRunning by viewModel.clashRunning.collectAsStateWithLifecycle()
+  val coreRunning by viewModel.coreRunning.collectAsStateWithLifecycle()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
   AppSettingsContent(
-    clashRunning = clashRunning,
+    coreRunning = coreRunning,
     uiState = uiState,
     onAutoRestartChange = viewModel::updateAutoRestart,
     onDarkModeChange = viewModel::updateDarkMode,
@@ -68,7 +68,7 @@ internal fun AppSettingsScreen(
 
 @Composable
 private fun AppSettingsContent(
-  clashRunning: Boolean,
+  coreRunning: Boolean,
   uiState: AppSettingsViewModel.UiState,
   onAutoRestartChange: (Boolean) -> Unit,
   onDarkModeChange: (DarkMode) -> Unit,
@@ -130,7 +130,7 @@ private fun AppSettingsContent(
           key = "show_traffic",
           value = uiState.dynamicNotification,
           onValueChange = onDynamicNotificationChange,
-          enabled = !clashRunning,
+          enabled = !coreRunning,
           icon = { Icon(imageVector = TabbyIcons.BaselineDomain, contentDescription = null) },
           title = { Text(stringResource(Res.string.show_traffic)) },
           summary = { Text(stringResource(Res.string.show_traffic_summary)) },
@@ -153,7 +153,7 @@ private val DarkMode.summaryRes: StringResource
 @Composable
 private fun AppSettingsScreenPreview() {
   AppSettingsContent(
-    clashRunning = false,
+    coreRunning = false,
     uiState =
       AppSettingsViewModel.UiState(
         autoRestart = true,
@@ -175,7 +175,7 @@ private fun AppSettingsScreenPreview() {
 @Composable
 private fun AppSettingsScreenRunningPreview() {
   AppSettingsContent(
-    clashRunning = true,
+    coreRunning = true,
     uiState =
       AppSettingsViewModel.UiState(
         autoRestart = true,

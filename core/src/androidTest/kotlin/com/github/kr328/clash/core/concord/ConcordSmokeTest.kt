@@ -22,7 +22,7 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import assertk.assertions.prop
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.UiConfiguration
 import java.io.IOException
@@ -159,7 +159,7 @@ class ConcordSmokeTest {
       peer.use {
         var established = false
         val spec =
-          Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) {
+          ProxyCore.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) {
             assertThat(established, "VPN before recovery").isFalse()
             established = true
             device
@@ -203,7 +203,8 @@ class ConcordSmokeTest {
       val port = ServerSocket(0).use { it.localPort }
       val (device, peer) = ParcelFileDescriptor.createSocketPair()
       peer.use {
-        val spec = Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
+        val spec =
+          ProxyCore.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
         ConcordClient().use { client ->
           ConcordVpn(spec, client.init(context)).use { tun ->
             // Only engine.state is synthetic. Use the native reader and listener for each load.
@@ -269,14 +270,14 @@ class ConcordSmokeTest {
 
           override fun protect(socket: Int) = true
         }
-      for (controller in Clash.CongestionController.entries) {
+      for (controller in ProxyCore.CongestionController.entries) {
         val proxy = ServerSocket(0, 1, host).use { InetSocketAddress(host, it.localPort) }
         val port = ServerSocket(0, 1, loopback).use { it.localPort }
         val (device, peer) = ParcelFileDescriptor.createSocketPair()
         peer.use {
           device.use {
             val spec =
-              Clash.Tun(
+              ProxyCore.Tun(
                 service,
                 1500,
                 listOf("172.19.0.1/30"),
@@ -390,7 +391,8 @@ class ConcordSmokeTest {
     peer.use {
       device.use {
         val failure = runCatching {
-          val spec = Clash.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
+          val spec =
+            ProxyCore.Tun(vpn, 1500, listOf("172.19.0.1/30"), listOf("172.19.0.2")) { device }
           ConcordVpn(spec, init(context)).use { tun ->
             if (disconnect) {
               val dir = context.filesDir.resolve("imported/socket").apply { mkdirs() }

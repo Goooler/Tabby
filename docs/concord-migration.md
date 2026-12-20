@@ -19,8 +19,8 @@ before the work was split into phase PRs.
 
 ## Scope and design decisions
 
-Ship Concord as the only core. Keep the existing [Kotlin facade](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
-and [Binder interface](../service/remote/src/main/kotlin/com/github/kr328/clash/service/remote/IClashManager.kt)
+Ship Concord as the only core. Keep the existing [Kotlin facade](../core/src/main/kotlin/com/github/kr328/clash/core/ProxyCore.kt)
+and [Binder interface](../service/remote/src/main/kotlin/com/github/kr328/clash/service/remote/ICoreManager.kt)
 where practical. Leave unrelated renaming, a runtime core switch and build
 flavors out of this migration. The comparison baseline is Tabby `e922ff8e`
 with mihomo `0455d0d2`. Retain the signed baseline APKs and their hashes for
@@ -221,12 +221,12 @@ devices remains unknown.
    handover published empty DNS and could [trigger fallback](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/dns/src/system.rs#L115-L163).
    Following [Android's callback guidance](https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback#onAvailable%28android.net.Network%29)
    and [FlClash's publication check](https://github.com/concord-net/FlClash/blob/75e06dad8d33cb9967868e1c9e45e313b7fc7b99/android/service/src/main/java/com/follow/clash/service/NetworkObserver.kt#L132-L154),
-   [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/clash/module/PhysicalNetwork.kt)
+   [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/runtime/module/PhysicalNetwork.kt)
    requests a snapshot after debounce if properties are pending. It waits for
    the callback if that fails. Tests cover one reset, superseded snapshots,
    explicit empty DNS and link loss.
 4. **Mode changes** · `486280e1`. Holding a `config.patch` reply for 250 ms
-   blocked concurrent reads for that entire interval. [Clash](../core/src/main/kotlin/com/github/kr328/clash/core/Clash.kt)
+   blocked concurrent reads for that entire interval. [ProxyCore](../core/src/main/kotlin/com/github/kr328/clash/core/ProxyCore.kt)
    now releases its monitor before waiting. The read completed while the
    reply was still withheld. Under the runtime mutex, queued patches check
    that the override is still current and reloads read the latest session.
