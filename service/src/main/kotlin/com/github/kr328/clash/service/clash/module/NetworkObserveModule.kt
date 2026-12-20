@@ -10,7 +10,7 @@ import android.os.Build
 import android.os.Handler
 import androidx.core.content.getSystemService
 import co.touchlab.kermit.Logger
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.service.util.asSocketAddressText
 import java.io.IOException
 
@@ -62,7 +62,7 @@ class NetworkObserveModule(service: Service) : Module<Network?>(service) {
     try {
       physical.observe(underlying = { enqueueEvent(it) }) { servers, reset ->
         try {
-          Clash.notifyDnsChanged(servers, reset)
+          ProxyCore.notifyDnsChanged(servers, reset)
           Logger.d("Network update: resolvers=${servers.size}, reset=$reset")
           true
         } catch (e: IOException) {

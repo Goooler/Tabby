@@ -3,7 +3,7 @@ package com.github.kr328.clash.settings.vm
 import android.app.Application
 import android.os.Build
 import androidx.lifecycle.ViewModel
-import com.github.kr328.clash.core.Clash.CongestionController
+import com.github.kr328.clash.core.ProxyCore.CongestionController
 import com.github.kr328.clash.core.model.AccessControlMode
 import com.github.kr328.clash.glue.remote.Remote
 import com.github.kr328.clash.glue.store.UiStore
@@ -18,7 +18,7 @@ internal class NetworkSettingsViewModel(
 ) : ViewModel() {
   private val serviceStore = ServiceStore(application)
 
-  val clashRunning: StateFlow<Boolean> = Remote.broadcasts.clashRunningFlow
+  val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
 
   val uiState: StateFlow<UiState>
     field =

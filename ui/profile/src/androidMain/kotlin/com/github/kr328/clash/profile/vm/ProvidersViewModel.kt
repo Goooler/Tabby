@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.core.model.Provider
 import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.util.withClash
+import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.profile.Res
 import com.github.kr328.clash.profile.format_update_provider_failure
 import kotlin.time.Duration.Companion.minutes
@@ -64,7 +64,7 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
 
     viewModelScope.launch {
       try {
-        withClash { updateProvider(provider.type, provider.name) }
+        withCore { updateProvider(provider.type, provider.name) }
         updateProviderState(provider) {
           it.copy(updating = false, updatedAt = System.currentTimeMillis())
         }
@@ -108,7 +108,7 @@ internal class ProvidersViewModel(private val application: Application) : ViewMo
   fun fetch() {
     fetchJob?.cancel()
     fetchJob = viewModelScope.launch {
-      val providers = withClash { queryProviders().sorted() }
+      val providers = withCore { queryProviders().sorted() }
       uiState.update { current ->
         val existingMap = current.providers.associateBy { providerKey(it.provider) }
         val newStates = providers.map { provider ->

@@ -12,7 +12,7 @@
 
   <application>
     <service
-      android:name=".ClashService"
+      android:name=".ProxyService"
       android:exported="false"
       android:foregroundServiceType="specialUse"
       android:label="@string/tabby"

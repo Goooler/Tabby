@@ -2,7 +2,7 @@ package com.github.kr328.clash.service.clash
 
 import android.app.Service
 import android.os.Build
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.service.clash.module.ConfigurationModule
 import com.github.kr328.clash.service.clash.module.DynamicNotificationModule
 import com.github.kr328.clash.service.clash.module.NetworkObserveModule
@@ -15,9 +15,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 
-internal suspend fun runRuntime(service: Service, tun: Clash.Tun?): String? {
+internal suspend fun runRuntime(service: Service, tun: ProxyCore.Tun?): String? {
   var reason: String? = null
-  Clash.withRuntime(tun) {
+  ProxyCore.withRuntime(tun) {
     coroutineScope {
       val config = ConfigurationModule(service, tun != null)
       val network = NetworkObserveModule(service)

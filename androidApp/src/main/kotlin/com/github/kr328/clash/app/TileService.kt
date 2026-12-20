@@ -11,8 +11,8 @@ import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.di.AppInfoProvider
 import com.github.kr328.clash.glue.remote.StatusClient
-import com.github.kr328.clash.glue.util.startClashService
-import com.github.kr328.clash.glue.util.stopClashService
+import com.github.kr328.clash.glue.util.startProxyService
+import com.github.kr328.clash.glue.util.stopProxyService
 import com.github.kr328.clash.service.R as ServiceR
 import org.koin.android.ext.android.inject
 
@@ -20,17 +20,17 @@ class TileService : android.service.quicksettings.TileService() {
   private val appInfoProvider: AppInfoProvider by inject()
 
   private var currentProfile = ""
-  private var clashRunning = false
+  private var coreRunning = false
 
   override fun onClick() {
     val tile = qsTile ?: return
 
     when (tile.state) {
       Tile.STATE_INACTIVE -> {
-        startClashService()
+        startProxyService()
       }
       Tile.STATE_ACTIVE -> {
-        stopClashService()
+        stopProxyService()
       }
     }
   }
@@ -41,8 +41,8 @@ class TileService : android.service.quicksettings.TileService() {
     registerReceiverCompat(
       receiver,
       IntentFilter().apply {
-        addAction(Intents.ACTION_CLASH_STARTED)
-        addAction(Intents.ACTION_CLASH_STOPPED)
+        addAction(Intents.ACTION_CORE_STARTED)
+        addAction(Intents.ACTION_CORE_STOPPED)
         addAction(Intents.ACTION_PROFILE_BLOCKED)
         addAction(Intents.ACTION_PROFILE_LOADED)
         addAction(Intents.ACTION_SERVICE_RECREATED)
@@ -56,7 +56,7 @@ class TileService : android.service.quicksettings.TileService() {
 
   private fun refresh() {
     val status = StatusClient(this).status()
-    clashRunning = status != null
+    coreRunning = status != null
     currentProfile =
       if (status?.blocked == true) getString(ServiceR.string.vpn_traffic_blocked)
       else status?.name.orEmpty()
@@ -72,7 +72,7 @@ class TileService : android.service.quicksettings.TileService() {
   private fun updateTile() {
     val tile = qsTile ?: return
 
-    tile.state = if (clashRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    tile.state = if (coreRunning) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
 
     tile.label = currentProfile.ifEmpty { getText(CommonR.string.tabby) }
 
@@ -85,14 +85,14 @@ class TileService : android.service.quicksettings.TileService() {
     object : BroadcastReceiver() {
       override fun onReceive(context: Context?, intent: Intent?) {
         when (intent?.action) {
-          Intents.ACTION_CLASH_STARTED -> {
-            clashRunning = true
+          Intents.ACTION_CORE_STARTED -> {
+            coreRunning = true
 
             currentProfile = ""
           }
-          Intents.ACTION_CLASH_STOPPED,
+          Intents.ACTION_CORE_STOPPED,
           Intents.ACTION_SERVICE_RECREATED -> {
-            clashRunning = false
+            coreRunning = false
 
             currentProfile = ""
           }

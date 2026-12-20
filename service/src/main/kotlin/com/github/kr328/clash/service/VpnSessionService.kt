@@ -9,7 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 
 // Android can unbind a dying VpnService without scheduling its sticky restart.
 // Keep the started foreground service separate from the system VPN binding.
-class VpnSessionService : ClashService() {
+class VpnSessionService : ProxyService() {
   override suspend fun runCore(revoke: () -> Unit): String? {
     val connected = CompletableDeferred<TunService>()
     val connection =

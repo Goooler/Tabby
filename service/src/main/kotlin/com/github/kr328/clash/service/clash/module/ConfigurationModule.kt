@@ -10,7 +10,7 @@ import androidx.core.content.getSystemService
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.util.getSerializableCompat
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.database.ImportedDao
 import com.github.kr328.clash.core.database.SelectionDao
 import com.github.kr328.clash.service.StatusProvider
@@ -104,11 +104,11 @@ class ConfigurationModule(service: Service, private val vpn: Boolean) :
       if (!initial) {
         val intent =
           select<Intent?> {
-            Clash.onTunFault { null }
+            ProxyCore.onTunFault { null }
             broadcasts.onReceive { it }
           }
         if (intent == null) {
-          if (!Clash.isForwarding) {
+          if (!ProxyCore.isForwarding) {
             loaded = null
             blockTraffic()
           }
@@ -130,7 +130,7 @@ class ConfigurationModule(service: Service, private val vpn: Boolean) :
           SelectionDao().querySelections(active.uuid).associate { it.proxy to it.selected }
         require(active.ageSecretKey.isNullOrBlank()) { "Encrypted profiles are unsupported" }
         pendingBlock?.cancelAndJoin()
-        Clash.load(
+        ProxyCore.load(
           service.importedDir.resolve(active.uuid.toString()),
           selections,
         )
@@ -146,12 +146,12 @@ class ConfigurationModule(service: Service, private val vpn: Boolean) :
         Logger.e("Load profile failed: ${e.message}", e)
         // Keep the VPN owner and reload receivers alive even before the first valid
         // profile. Validation errors during forwarding leave the last routes intact.
-        if (vpn && !Clash.isForwarding) {
+        if (vpn && !ProxyCore.isForwarding) {
           loaded = null
           blockTraffic()
         } else if (loaded == null || !ImportedDao().exists(loaded)) {
           return enqueueEvent(LoadException(e.message ?: "Unknown"))
-        } else if (!Clash.isForwarding) {
+        } else if (!ProxyCore.isForwarding) {
           withContext(Dispatchers.Main.immediate) {
             StatusProvider.profile.value = StatusProvider.Profile()
           }

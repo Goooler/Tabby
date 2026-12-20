@@ -6,7 +6,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.github.kr328.clash.settings.ui.AccessControlScreen
 import com.github.kr328.clash.settings.ui.AppSettingsScreen
-import com.github.kr328.clash.settings.ui.MetaFeatureSettingsScreen
+import com.github.kr328.clash.settings.ui.CoreSettingsScreen
 import com.github.kr328.clash.settings.ui.NetworkSettingsScreen
 import com.github.kr328.clash.settings.ui.OverrideSettingsScreen
 import com.github.kr328.clash.settings.ui.SettingsScreen
@@ -24,7 +24,7 @@ sealed interface SettingsRoute : NavKey {
 
 @Serializable private data object OverrideSettings : SettingsRoute
 
-@Serializable private data object MetaFeatureSettings : SettingsRoute
+@Serializable private data object CoreSettings : SettingsRoute
 
 @Serializable private data object AccessControl : SettingsRoute
 
@@ -40,7 +40,7 @@ fun EntryProviderScope<NavKey>.settingsEntries() {
               onOpenAppSettings = { backStack.addIfNotLast(AppSettings) },
               onOpenNetworkSettings = { backStack.addIfNotLast(NetworkSettings) },
               onOpenOverrideSettings = { backStack.addIfNotLast(OverrideSettings) },
-              onOpenMetaFeatureSettings = { backStack.addIfNotLast(MetaFeatureSettings) },
+              onOpenCoreSettings = { backStack.addIfNotLast(CoreSettings) },
             )
           }
           entry<AppSettings> { AppSettingsScreen() }
@@ -52,8 +52,8 @@ fun EntryProviderScope<NavKey>.settingsEntries() {
           entry<OverrideSettings> {
             OverrideSettingsScreen(onResetCompleted = { backStack.removeLastOrNull() })
           }
-          entry<MetaFeatureSettings> {
-            MetaFeatureSettingsScreen(onResetCompleted = { backStack.removeLastOrNull() })
+          entry<CoreSettings> {
+            CoreSettingsScreen(onResetCompleted = { backStack.removeLastOrNull() })
           }
           entry<AccessControl> { AccessControlScreen() }
         },

@@ -5,7 +5,7 @@ import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
-import com.github.kr328.clash.service.ClashService
+import com.github.kr328.clash.service.ProxyService
 import com.github.kr328.clash.service.StatusProvider
 import com.github.kr328.clash.service.clash.module.StaticNotificationModule
 import kotlinx.coroutines.CancellationException
@@ -13,16 +13,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
 
-internal class ClashServiceController(
-  private val service: ClashService,
+internal class ProxyServiceController(
+  private val service: ProxyService,
 ) : ServiceRuns.Owner {
   fun onStart(intent: Intent?, startId: Int): Int {
     if (intent == null) {
-      return if (runs.restore(this, startId, StatusProvider.shouldStartClashOnBoot))
+      return if (runs.restore(this, startId, StatusProvider.shouldStartCoreOnBoot))
         Service.START_STICKY
       else Service.START_NOT_STICKY
     }
-    if (intent.action == Intents.ACTION_CLASH_REQUEST_STOP) {
+    if (intent.action == Intents.ACTION_CORE_REQUEST_STOP) {
       runs.stop(this, startId)
       return Service.START_NOT_STICKY
     }
@@ -36,7 +36,7 @@ internal class ClashServiceController(
     StatusProvider.profile.value = StatusProvider.Profile()
     StatusProvider.serviceRunning = true
     StaticNotificationModule.notifyLoadingNotification(service)
-    service.sendClashStarted()
+    service.sendCoreStarted()
   }
 
   override suspend fun run(revoke: () -> Unit): String? =
@@ -50,13 +50,13 @@ internal class ClashServiceController(
     }
 
   override fun stopping() {
-    StatusProvider.shouldStartClashOnBoot = false
+    StatusProvider.shouldStartCoreOnBoot = false
   }
 
   override fun stopped(reason: String?) {
     StatusProvider.profile.value = StatusProvider.Profile()
     StatusProvider.serviceRunning = false
-    service.sendClashStopped(reason)
+    service.sendCoreStopped(reason)
   }
 
   override fun release(startId: Int) {

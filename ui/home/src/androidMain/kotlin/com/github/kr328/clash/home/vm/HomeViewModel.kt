@@ -16,9 +16,9 @@ import com.github.kr328.clash.core.model.UiConfiguration
 import com.github.kr328.clash.core.util.trafficTotal
 import com.github.kr328.clash.glue.remote.Broadcasts
 import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.glue.util.startClashService
-import com.github.kr328.clash.glue.util.stopClashService
-import com.github.kr328.clash.glue.util.withClash
+import com.github.kr328.clash.glue.util.startProxyService
+import com.github.kr328.clash.glue.util.stopProxyService
+import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.glue.util.withProfile
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -37,9 +37,9 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   private var trafficPollingJob: Job? = null
   private var fetchJob: Job? = null
   private var transitionTimeoutJob: Job? = null
-  private var lastClashRunning: Boolean? = null
+  private var lastCoreRunning: Boolean? = null
 
-  val clashRunning: StateFlow<Boolean> = dependencies.clashRunning
+  val coreRunning: StateFlow<Boolean> = dependencies.coreRunning
   val trafficBlocked = dependencies.trafficBlocked
 
   val uiState: StateFlow<UiState>
@@ -50,9 +50,9 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
 
   init {
     viewModelScope.launch {
-      dependencies.clashRunning.collect { running ->
-        val last = lastClashRunning
-        lastClashRunning = running
+      dependencies.coreRunning.collect { running ->
+        val last = lastCoreRunning
+        lastCoreRunning = running
         if (last != null && last != running) {
           uiState.update { it.copy(isTransitioning = false) }
           cancelTransitionTimeout()
@@ -86,7 +86,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   }
 
   fun resume() {
-    if (clashRunning.value && dependencies.profileLoaded.value) fetch()
+    if (coreRunning.value && dependencies.profileLoaded.value) fetch()
     startTrafficPolling()
   }
 
@@ -101,14 +101,14 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     uiState.update { it.copy(isTransitioning = true) }
     startTransitionTimeout()
 
-    when (clashRunning.value) {
-      true -> dependencies.stopClashService()
-      false -> startClash()
+    when (coreRunning.value) {
+      true -> dependencies.stopProxyService()
+      false -> startCore()
     }
   }
 
   fun onVpnPermissionGranted() {
-    dependencies.startClashService()
+    dependencies.startProxyService()
   }
 
   fun onVpnPermissionDenied() {
@@ -121,7 +121,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     fetchJob = viewModelScope.launch {
       val profileName = dependencies.queryActiveProfileName()
 
-      if (!clashRunning.value || !dependencies.profileLoaded.value) {
+      if (!coreRunning.value || !dependencies.profileLoaded.value) {
         uiState.update {
           it.copy(
             mode = null,
@@ -137,7 +137,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
       val hasProviders = dependencies.queryHasProviders()
       val configuration = dependencies.queryConfiguration()
 
-      if (!clashRunning.value || !dependencies.profileLoaded.value) {
+      if (!coreRunning.value || !dependencies.profileLoaded.value) {
         uiState.update {
           it.copy(
             mode = null,
@@ -175,7 +175,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     trafficPollingJob = viewModelScope.launch {
       while (isActive) {
         delay(1.seconds)
-        if (clashRunning.value && !trafficBlocked.value) {
+        if (coreRunning.value && !trafficBlocked.value) {
           val total = dependencies.queryTrafficTotal()
           uiState.update { it.copy(forwarded = total.trafficTotal()) }
         }
@@ -183,7 +183,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
     }
   }
 
-  private fun startClash() {
+  private fun startCore() {
     viewModelScope.launch {
       if (!dependencies.hasImportedActiveProfile()) {
         eventState.tryEmit(EventState.ShowNoProfileMessage)
@@ -193,7 +193,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
       }
 
       try {
-        val vpnRequest = dependencies.startClashService()
+        val vpnRequest = dependencies.startProxyService()
         if (vpnRequest != null) {
           eventState.tryEmit(EventState.RequestVpnPermission(vpnRequest))
         }
@@ -237,7 +237,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
   }
 
   interface Dependencies {
-    val clashRunning: StateFlow<Boolean>
+    val coreRunning: StateFlow<Boolean>
 
     val trafficBlocked: StateFlow<Boolean>
 
@@ -261,15 +261,15 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
 
     suspend fun unableToStartVpnText(): String
 
-    fun startClashService(): Intent?
+    fun startProxyService(): Intent?
 
-    fun stopClashService()
+    fun stopProxyService()
   }
 }
 
 internal class AndroidDependencies(private val application: Application) :
   HomeViewModel.Dependencies {
-  override val clashRunning: StateFlow<Boolean> = Remote.broadcasts.clashRunningFlow
+  override val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
   override val trafficBlocked = Remote.broadcasts.trafficBlockedFlow
   override val profileLoaded: StateFlow<Boolean> = Remote.broadcasts.profileLoadedFlow
   override val events: Flow<Broadcasts.Event> = Remote.broadcasts.event
@@ -280,13 +280,13 @@ internal class AndroidDependencies(private val application: Application) :
     queryActive()?.imported == true
   }
 
-  override suspend fun queryMode(): TunnelState.Mode = withClash { queryTunnelState().mode }
+  override suspend fun queryMode(): TunnelState.Mode = withCore { queryTunnelState().mode }
 
-  override suspend fun queryConfiguration() = withClash { queryConfiguration() }
+  override suspend fun queryConfiguration() = withCore { queryConfiguration() }
 
-  override suspend fun queryHasProviders(): Boolean = withClash { queryProviders().isNotEmpty() }
+  override suspend fun queryHasProviders(): Boolean = withCore { queryProviders().isNotEmpty() }
 
-  override suspend fun queryTrafficTotal(): Traffic = withClash { queryTrafficTotal() }
+  override suspend fun queryTrafficTotal(): Traffic = withCore { queryTrafficTotal() }
 
   override suspend fun modeText(mode: TunnelState.Mode): String {
     return when (mode) {
@@ -300,9 +300,9 @@ internal class AndroidDependencies(private val application: Application) :
     return getString(CommonRes.string.unable_to_start_vpn)
   }
 
-  override fun startClashService(): Intent? = application.startClashService()
+  override fun startProxyService(): Intent? = application.startProxyService()
 
-  override fun stopClashService() {
-    application.stopClashService()
+  override fun stopProxyService() {
+    application.stopProxyService()
   }
 }

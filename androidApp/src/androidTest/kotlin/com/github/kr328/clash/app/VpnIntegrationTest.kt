@@ -146,10 +146,10 @@ class VpnIntegrationTest {
       context.sendOverrideChanged()
       repeat(3) { assertThat(probe(), "last valid route during reload").isEqualTo("PROXY") }
       command("STOP")
-      withTimeout(15000) { broadcasts.clashRunningFlow.first { !it } }
+      withTimeout(15000) { broadcasts.coreRunningFlow.first { !it } }
       expectExit("DIRECT")
     } finally {
-      if (broadcasts.clashRunning) command("STOP")
+      if (broadcasts.coreRunning) command("STOP")
       store.activeProfile = null
       dao.remove(uuid)
       dir.deleteRecursively()

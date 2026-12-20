@@ -3,19 +3,19 @@ package com.github.kr328.clash.glue.util
 import android.os.DeadObjectException
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.service.remote.IClashManager
+import com.github.kr328.clash.service.remote.ICoreManager
 import com.github.kr328.clash.service.remote.IProfileManager
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-suspend fun <T> withClash(
+suspend fun <T> withCore(
   context: CoroutineContext = Dispatchers.IO,
-  block: suspend IClashManager.() -> T,
+  block: suspend ICoreManager.() -> T,
 ): T {
   while (true) {
     val remote = Remote.service.remote.get()
-    val client = remote.clash()
+    val client = remote.core()
 
     try {
       return withContext(context) { client.block() }

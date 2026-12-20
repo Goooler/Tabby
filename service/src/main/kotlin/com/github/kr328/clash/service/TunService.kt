@@ -11,7 +11,7 @@ import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.compat.pendingIntentFlags
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.mainIntent
-import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.IPNet
 import java.net.InetAddress
@@ -39,7 +39,7 @@ class TunService : VpnService() {
     revoked?.invoke()
   }
 
-  internal fun createTun(): Clash.Tun {
+  internal fun createTun(): ProxyCore.Tun {
     val store = ServiceStore(self)
 
     val builder =
@@ -145,7 +145,7 @@ class TunService : VpnService() {
         builder.setHttpProxy(ProxyInfo.buildDirectProxy(host, port, exclusions))
         InetSocketAddress(address, port)
       } else null
-    return Clash.Tun(
+    return ProxyCore.Tun(
       self,
       TUN_MTU,
       addresses,

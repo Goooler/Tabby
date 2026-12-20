@@ -44,7 +44,7 @@ internal fun SettingsScreen(
   onOpenAppSettings: () -> Unit,
   onOpenNetworkSettings: () -> Unit,
   onOpenOverrideSettings: () -> Unit,
-  onOpenMetaFeatureSettings: () -> Unit,
+  onOpenCoreSettings: () -> Unit,
 ) {
   TabbyScaffold(title = stringResource(CommonRes.string.settings), modifier = modifier) {
     innerPadding ->
@@ -72,7 +72,7 @@ internal fun SettingsScreen(
       SettingsEntryItem(
         icon = TabbyIcons.BaselineStack,
         titleRes = Res.string.concord_features,
-        onClick = onOpenMetaFeatureSettings,
+        onClick = onOpenCoreSettings,
       )
     }
   }
@@ -118,6 +118,6 @@ private fun SettingsScreenPreview() {
     onOpenAppSettings = {},
     onOpenNetworkSettings = {},
     onOpenOverrideSettings = {},
-    onOpenMetaFeatureSettings = {},
+    onOpenCoreSettings = {},
   )
 }

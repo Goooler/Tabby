@@ -32,7 +32,7 @@ class Broadcasts(private val context: Application) {
     data object ProfileLoaded : Event
   }
 
-  val clashRunningFlow: StateFlow<Boolean>
+  val coreRunningFlow: StateFlow<Boolean>
     field = MutableStateFlow(false)
 
   val trafficBlockedFlow: StateFlow<Boolean>
@@ -44,11 +44,11 @@ class Broadcasts(private val context: Application) {
   val event: SharedFlow<Event>
     field = MutableSharedFlow(extraBufferCapacity = 64)
 
-  var clashRunning: Boolean
-    get() = clashRunningFlow.value
+  var coreRunning: Boolean
+    get() = coreRunningFlow.value
     private set(value) {
       if (!value) trafficBlockedFlow.value = false
-      clashRunningFlow.value = value
+      coreRunningFlow.value = value
     }
 
   private var profileLoaded: Boolean
@@ -65,18 +65,18 @@ class Broadcasts(private val context: Application) {
 
         when (intent?.action) {
           Intents.ACTION_SERVICE_RECREATED -> {
-            clashRunning = false
+            coreRunning = false
             profileLoaded = false
             event.tryEmit(Event.ServiceRecreated)
           }
-          Intents.ACTION_CLASH_STARTED -> {
+          Intents.ACTION_CORE_STARTED -> {
             trafficBlockedFlow.value = false
-            clashRunning = true
+            coreRunning = true
             profileLoaded = false
             event.tryEmit(Event.Started)
           }
-          Intents.ACTION_CLASH_STOPPED -> {
-            clashRunning = false
+          Intents.ACTION_CORE_STOPPED -> {
+            coreRunning = false
             profileLoaded = false
             event.tryEmit(Event.Stopped(intent.getStringExtra(Intents.EXTRA_STOP_REASON)))
           }
@@ -96,13 +96,13 @@ class Broadcasts(private val context: Application) {
               ),
             )
           Intents.ACTION_PROFILE_BLOCKED -> {
-            clashRunning = true
+            coreRunning = true
             profileLoaded = false
             trafficBlockedFlow.value = true
           }
           Intents.ACTION_PROFILE_LOADED -> {
             trafficBlockedFlow.value = false
-            clashRunning = true
+            coreRunning = true
             profileLoaded = true
             event.tryEmit(Event.ProfileLoaded)
           }
@@ -118,8 +118,8 @@ class Broadcasts(private val context: Application) {
         broadcastReceiver,
         IntentFilter().apply {
           addAction(Intents.ACTION_SERVICE_RECREATED)
-          addAction(Intents.ACTION_CLASH_STARTED)
-          addAction(Intents.ACTION_CLASH_STOPPED)
+          addAction(Intents.ACTION_CORE_STARTED)
+          addAction(Intents.ACTION_CORE_STOPPED)
           addAction(Intents.ACTION_PROFILE_CHANGED)
           addAction(Intents.ACTION_PROFILE_UPDATE_COMPLETED)
           addAction(Intents.ACTION_PROFILE_UPDATE_FAILED)
@@ -130,7 +130,7 @@ class Broadcasts(private val context: Application) {
       registered = true
 
       val status = StatusClient(context).status()
-      clashRunning = status != null
+      coreRunning = status != null
       profileLoaded = status?.name != null
       trafficBlockedFlow.value = status?.blocked == true
     } catch (e: Exception) {

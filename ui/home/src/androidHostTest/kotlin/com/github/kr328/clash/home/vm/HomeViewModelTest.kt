@@ -50,7 +50,7 @@ class HomeViewModelTest : KoinComponent {
   @Test
   fun uiState_whenServiceStartsBeforeProfileLoaded_thenHideMode() = runTest {
     dependencies.apply {
-      clashRunning.value = true
+      coreRunning.value = true
       profileLoaded.value = false
       mode = TunnelState.Mode.Rule
     }
@@ -70,7 +70,7 @@ class HomeViewModelTest : KoinComponent {
   @Test
   fun uiState_whenProfileLoadedStateIsAlreadyTrue_thenShowMode() = runTest {
     dependencies.apply {
-      clashRunning.value = true
+      coreRunning.value = true
       profileLoaded.value = true
       mode = TunnelState.Mode.Global
     }
@@ -83,7 +83,7 @@ class HomeViewModelTest : KoinComponent {
   @Test
   fun uiState_whenProfileLoadedEventIsReceived_thenRefreshMode() = runTest {
     dependencies.apply {
-      clashRunning.value = true
+      coreRunning.value = true
       profileLoaded.value = true
       mode = TunnelState.Mode.Rule
     }
@@ -99,7 +99,7 @@ class HomeViewModelTest : KoinComponent {
 
   @Test
   fun profileWarningsFollowLoadedProfile() = runTest {
-    dependencies.clashRunning.value = true
+    dependencies.coreRunning.value = true
     dependencies.configuration = UiConfiguration(ignoredSettings = listOf("external-ui"))
     dependencies.profileLoaded.value = true
     assertThat(viewModel.uiState.value.configuration.hasWarnings).isEqualTo(true)
@@ -110,7 +110,7 @@ class HomeViewModelTest : KoinComponent {
   @Test
   fun toggleStatus_whenToggled_thenTransitionStateIsCorrect() = runTest {
     // Initial state: not running, not transitioning
-    assertThat(viewModel.clashRunning.value).isEqualTo(false)
+    assertThat(viewModel.coreRunning.value).isEqualTo(false)
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
 
     // Act: Click toggle to start
@@ -119,8 +119,8 @@ class HomeViewModelTest : KoinComponent {
     // Assert: transitions to true
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(true)
 
-    // Act: clash service starts
-    dependencies.clashRunning.value = true
+    // Act: proxy service starts
+    dependencies.coreRunning.value = true
 
     // Assert: transitions to false
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
@@ -131,8 +131,8 @@ class HomeViewModelTest : KoinComponent {
     // Assert: transitions to true
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(true)
 
-    // Act: clash service stops
-    dependencies.clashRunning.value = false
+    // Act: proxy service stops
+    dependencies.coreRunning.value = false
 
     // Assert: transitions to false
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
@@ -152,8 +152,8 @@ class HomeViewModelTest : KoinComponent {
     // Assert: transition state is retained, not cleared
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(true)
 
-    // Act: clash service starts
-    dependencies.clashRunning.value = true
+    // Act: proxy service starts
+    dependencies.coreRunning.value = true
 
     // Assert: transitions to false
     assertThat(viewModel.uiState.value.isTransitioning).isEqualTo(false)
@@ -161,7 +161,7 @@ class HomeViewModelTest : KoinComponent {
 
   @Test
   fun blockedVpnCanBeStoppedWithoutAnActiveProfile() = runTest {
-    dependencies.clashRunning.value = true
+    dependencies.coreRunning.value = true
     dependencies.trafficBlocked.value = true
     assertThat(viewModel.trafficBlocked.value).isEqualTo(true)
     assertThat(viewModel.uiState.value.mode).isNull()
@@ -171,14 +171,14 @@ class HomeViewModelTest : KoinComponent {
 
   @Test
   fun trafficPolling_whenResumedAndPaused_startsAndStops() = runTest {
-    dependencies.clashRunning.value = true
+    dependencies.coreRunning.value = true
 
     viewModel.resume()
     viewModel.pause()
   }
 
   private class TestHomeDependencies : HomeViewModel.Dependencies {
-    override val clashRunning = MutableStateFlow(false)
+    override val coreRunning = MutableStateFlow(false)
     override val trafficBlocked = MutableStateFlow(false)
     override val profileLoaded = MutableStateFlow(false)
     val eventsFlow = MutableSharedFlow<Broadcasts.Event>(extraBufferCapacity = 16)
@@ -214,11 +214,11 @@ class HomeViewModelTest : KoinComponent {
 
     override suspend fun unableToStartVpnText(): String = "Unable to start VPN"
 
-    override fun startClashService(): Intent? = null
+    override fun startProxyService(): Intent? = null
 
     var stopCalls = 0
 
-    override fun stopClashService() {
+    override fun stopProxyService() {
       stopCalls++
     }
   }

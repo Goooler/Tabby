@@ -44,7 +44,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
-object Clash {
+object ProxyCore {
   val coreVersion = BuildConfig.CONCORD_VERSION
   @Volatile private var runtime: ConcordRuntime? = null
   val onTunFault

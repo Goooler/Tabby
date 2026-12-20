@@ -47,12 +47,12 @@ fun Context.sendServiceRecreated() {
   sendBroadcastSelf(Intent(Intents.ACTION_SERVICE_RECREATED))
 }
 
-fun Context.sendClashStarted() {
-  sendBroadcastSelf(Intent(Intents.ACTION_CLASH_STARTED))
+fun Context.sendCoreStarted() {
+  sendBroadcastSelf(Intent(Intents.ACTION_CORE_STARTED))
 }
 
-fun Context.sendClashStopped(reason: String?) {
+fun Context.sendCoreStopped(reason: String?) {
   sendBroadcastSelf(
-    Intent(Intents.ACTION_CLASH_STOPPED).putExtra(Intents.EXTRA_STOP_REASON, reason),
+    Intent(Intents.ACTION_CORE_STOPPED).putExtra(Intents.EXTRA_STOP_REASON, reason),
   )
 }
