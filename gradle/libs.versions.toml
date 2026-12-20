@@ -3,8 +3,9 @@ agp = "9.5.3"
 coroutines = "1.11.0"
 kotlin = "2.5.0"
 lifecycle = "2.11.0"
-kaidl = "0.2.0"
+kaidl = "0.2.1"
 room = "3.0.3"
+sqlite = "2.7.0"
 ktor = "3.6.3"
 jvmTarget = "21"
 cmp = "1.13.0"
@@ -42,6 +43,7 @@ androidx-test-runner = "androidx.test:runner:1.7.0"
 androidx-core = "androidx.core:core:1.20.0"
 androidx-room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 
 kaidl-compiler = { module = "io.github.goooler.kaidl:kaidl-compiler", version.ref = "kaidl" }
 kaidl-runtime = { module = "io.github.goooler.kaidl:kaidl-runtime", version.ref = "kaidl" }
@@ -84,5 +86,6 @@ kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref =
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 jb-compose = { id = "org.jetbrains.compose", version.ref = "cmp" }
 ksp = "com.google.devtools.ksp:2.3.16"
+room = { id = "androidx.room3", version.ref = "room" }
 download = "de.undercouch.download:5.7.0"
 spotless = "com.diffplug.spotless:8.12.0"

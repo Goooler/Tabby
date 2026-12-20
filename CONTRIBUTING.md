@@ -19,9 +19,9 @@ Tabby/
 ├── build-logic/  # Gradle convention plugins shared by the root project and modules
 ├── androidApp/   # Application shell: MainActivity, MainApplication, AppModule (Koin), BroadcastReceivers, TileService
 ├── core/         # Concord Android libraries, Ktor downloads and Kotlin service API
+│   ├── database/ # Room KMP database, entities and DAOs
 │   └── model/    # Core data models (KMP)
 ├── service/      # Background VPN service and profile management
-│   ├── database/ # Room database, entities, and DAOs
 │   └── remote/   # IPC interfaces via kaidl
 ├── common/       # Shared constants, store providers, and utility extensions; includes Android-specific helpers
 ├── glue/         # Dependency-injection wiring via Koin; exposes api() of core, service, common
@@ -40,7 +40,7 @@ Tabby/
 androidApp → glue → core → common
                   │      └── model
                   ├── service → core
-                  │           ├── database → common
+                  │           ├── core:database → core:model
                   │           ├── remote → core
                   │           └── common
                   └── common
@@ -264,8 +264,9 @@ command.
 
 Each module applies one convention plugin from [build-logic](build-logic/src/main/kotlin).
 Use `tabby.android.application` for the app, `tabby.android.library` for Android
-libraries and `tabby.android.multiplatform` for KMP libraries with Compose.
-All three apply `tabby.base` for Kotlin compiler options and `tabby.spotless`
+libraries, `tabby.android.kmp` for the model and database libraries, and
+`tabby.android.multiplatform` for KMP libraries with Compose.
+All four apply `tabby.base` for Kotlin compiler options and `tabby.spotless`
 for module formatting. The root project applies `tabby.spotless` directly so
 `./gradlew --non-interactive :spotlessCheck` checks the root Gradle scripts
 and all Kotlin sources and Gradle scripts in `build-logic`.
@@ -322,7 +323,13 @@ in [androidApp/build.gradle.kts](androidApp/build.gradle.kts).
 
 ## IPC (kaidl)
 
-- The `service` module defines IPC interfaces using `kaidl` annotations.
+- The `service:remote` module defines IPC interfaces using `kaidl` annotations.
+- Keep profile fields in the shared `Profile` model. In `:core:model`,
+  the Android target aliases `Parcelable` to `android.os.Parcelable` and registers
+  the common `@Parcelize` annotation with the compiler plugin. The JVM target
+  uses an empty interface.
+- kaidl 0.2.1 supports the Android type alias. Return `Profile?` and
+  `List<Profile>` directly from `IProfileManager` queries. Activation only needs a UUID.
 - Generated code is produced by `ksp(libs.kaidl.compiler)` at build time.
 - Do not hand-edit generated files.
 

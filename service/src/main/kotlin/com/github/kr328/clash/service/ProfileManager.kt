@@ -1,11 +1,10 @@
 package com.github.kr328.clash.service
 
 import android.content.Context
+import com.github.kr328.clash.core.database.ImportedDao
+import com.github.kr328.clash.core.database.Pending
+import com.github.kr328.clash.core.database.PendingDao
 import com.github.kr328.clash.core.model.Profile
-import com.github.kr328.clash.service.data.Database
-import com.github.kr328.clash.service.data.ImportedDao
-import com.github.kr328.clash.service.data.Pending
-import com.github.kr328.clash.service.data.PendingDao
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.remote.IProfileManager
 import com.github.kr328.clash.service.store.ServiceStore
@@ -26,8 +25,6 @@ class ProfileManager(private val context: Context) :
 
   init {
     launch {
-      Database.database // .init
-
       ProfileReceiver.rescheduleAll(context)
     }
   }
@@ -179,8 +176,8 @@ class ProfileManager(private val context: Context) :
     }
   }
 
-  override suspend fun setActive(profile: Profile) {
-    ProfileProcessor.active(context, profile.uuid)
+  override suspend fun setActive(uuid: Uuid) {
+    ProfileProcessor.active(context, uuid)
   }
 
   private suspend fun resolveProfile(uuid: Uuid): Profile? {

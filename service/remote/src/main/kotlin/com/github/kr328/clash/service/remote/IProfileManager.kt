@@ -35,5 +35,5 @@ interface IProfileManager {
 
   suspend fun queryActive(): Profile?
 
-  suspend fun setActive(profile: Profile)
+  suspend fun setActive(uuid: Uuid)
 }

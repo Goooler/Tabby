@@ -1,19 +1,11 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
-  id("tabby.base")
-  id("org.jetbrains.kotlin.multiplatform")
-  id("com.android.kotlin.multiplatform.library")
+  id("tabby.android.kmp")
   id("org.jetbrains.kotlin.plugin.compose")
   id("org.jetbrains.compose")
 }
 
 kotlin {
   android {
-    namespace = androidNamespace
-    compileSdk { configureCompileSdk() }
-    minSdk = MIN_SDK
-    compilerOptions.jvmTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
     androidResources.enable = true
   }
 

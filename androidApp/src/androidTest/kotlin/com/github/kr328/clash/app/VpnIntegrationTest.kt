@@ -12,10 +12,11 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
+import com.github.kr328.clash.core.database.Imported
+import com.github.kr328.clash.core.database.ImportedDao
+import com.github.kr328.clash.core.database.initializeDatabase
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.glue.remote.Remote
-import com.github.kr328.clash.service.data.Imported
-import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendOverrideChanged
@@ -44,6 +45,8 @@ class VpnIntegrationTest {
     val port = checkNotNull(args.getString("fixturePort")).toInt()
     val proxy = checkNotNull(args.getString("proxyPort")).toInt()
     val store = ServiceStore(context)
+    // The app initializes Room in the worker. This fixture runs in the main process.
+    initializeDatabase(context)
     val dao = ImportedDao()
     assertThat(store.activeProfile).isNull()
     assertThat(dao.queryAllUUIDs()).isEmpty()
