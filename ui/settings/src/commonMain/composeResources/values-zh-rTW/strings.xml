@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">攔截本地回送連結</string>
   <string name="bypass_private_network">略過私有網路</string>
   <string name="bypass_private_network_summary">略過私有網路位址</string>
+  <string name="concord_features">Concord 功能</string>
   <string name="dark_mode">深色模式</string>
   <string name="debug">偵錯</string>
   <string name="default_name_server">預設名稱伺服器</string>
@@ -85,7 +86,6 @@
   <string name="listen">監聽</string>
   <string name="log_level">日誌層次</string>
   <string name="mapping">Real-IP 至域名映射</string>
-  <string name="meta_features">Meta Features</string>
   <string name="mixed_port">Mixed 埠</string>
   <string name="name_server">名稱伺服器</string>
   <string name="name_server_policy">Name Server 政策</string>

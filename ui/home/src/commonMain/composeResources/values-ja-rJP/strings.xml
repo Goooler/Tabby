@@ -5,7 +5,8 @@
   <string name="app_version">アプリバージョン</string>
   <string name="check_for_updates">アップデートを確認</string>
   <string name="check_update_failed">アップデートの確認に失敗しました</string>
-  <string name="core_version">コアバージョン</string>
+  <string name="concord_compatibility">Concord の互換性</string>
+  <string name="concord_version">Concord のバージョン</string>
   <string name="document">ドキュメント</string>
   <string name="donate">寄付</string>
   <string name="feedback">フィードバック</string>

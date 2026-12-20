@@ -22,15 +22,15 @@ import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.settings
 import com.github.kr328.clash.settings.Res
 import com.github.kr328.clash.settings.app
-import com.github.kr328.clash.settings.meta_features
+import com.github.kr328.clash.settings.concord_features
 import com.github.kr328.clash.settings.network
 import com.github.kr328.clash.settings.override
 import com.github.kr328.clash.ui.component.Spacer
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineDns
 import com.github.kr328.clash.ui.icon.BaselineExtension
-import com.github.kr328.clash.ui.icon.BaselineMihomo
 import com.github.kr328.clash.ui.icon.BaselineSettings
+import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.PreviewTabby
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
@@ -70,8 +70,8 @@ internal fun SettingsScreen(
       )
 
       SettingsEntryItem(
-        icon = TabbyIcons.BaselineMihomo,
-        titleRes = Res.string.meta_features,
+        icon = TabbyIcons.BaselineStack,
+        titleRes = Res.string.concord_features,
         onClick = onOpenMetaFeatureSettings,
       )
     }

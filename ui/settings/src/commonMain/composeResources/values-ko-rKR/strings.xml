@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">로컬 루프백 연결을 차단합니다.</string>
   <string name="bypass_private_network">사설 네트워크 제외</string>
   <string name="bypass_private_network_summary">사설 네트워크 주소를 제외합니다.</string>
+  <string name="concord_features">Concord 기능</string>
   <string name="dark_mode">다크 모드</string>
   <string name="debug">디버그</string>
   <string name="default_name_server">기본 네임 서버</string>
@@ -85,7 +86,6 @@
   <string name="listen">응답</string>
   <string name="log_level">로그 레벨</string>
   <string name="mapping">Real-IP - 도메인 매핑</string>
-  <string name="meta_features">Meta 기능</string>
   <string name="mixed_port">혼합 포트</string>
   <string name="name_server">네임 서버</string>
   <string name="name_server_policy">네임 서버 정책</string>

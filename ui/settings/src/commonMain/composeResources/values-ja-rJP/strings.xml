@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">ループバックをブロック</string>
   <string name="bypass_private_network">プライベートネットワークをバイパスする</string>
   <string name="bypass_private_network_summary">プライベートネットワークアドレスをバイパスする</string>
+  <string name="concord_features">Concord の機能</string>
   <string name="dark_mode">ダークモード</string>
   <string name="debug">デバッグ</string>
   <string name="default_name_server">デフォルトのネームサーバー</string>
@@ -85,7 +86,6 @@
   <string name="listen">リッスン</string>
   <string name="log_level">ログレベル</string>
   <string name="mapping">Real-IPをドメインマッピング</string>
-  <string name="meta_features">Meta Features</string>
   <string name="mixed_port">複合ポート</string>
   <string name="name_server">ネームサーバー</string>
   <string name="name_server_policy">ネームサーバーポリシー</string>

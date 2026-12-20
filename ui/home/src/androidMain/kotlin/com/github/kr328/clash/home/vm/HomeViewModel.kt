@@ -198,7 +198,7 @@ internal class HomeViewModel(private val dependencies: Dependencies) : ViewModel
           eventState.tryEmit(EventState.RequestVpnPermission(vpnRequest))
         }
       } catch (e: Exception) {
-        Logger.e("Start clash service failed: ${e.message}", e)
+        Logger.e("Failed to start the Concord service: ${e.message}", e)
         eventState.tryEmit(EventState.ShowMessage(dependencies.unableToStartVpnText()))
         uiState.update { it.copy(isTransitioning = false) }
         cancelTransitionTimeout()
