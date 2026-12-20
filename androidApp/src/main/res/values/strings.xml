@@ -1,5 +1,4 @@
 <resources>
-  <string name="external_control_activity">External Control</string>
   <string name="external_control_already_started">Tabby service is already running</string>
   <string name="external_control_already_stopped">Tabby service is already stopped</string>
   <string name="external_control_started">Tabby service started</string>

@@ -1,5 +1,4 @@
 <resources>
-  <string name="external_control_activity">外部控制</string>
   <string name="external_control_already_started">Tabby 服務正在運行中</string>
   <string name="external_control_already_stopped">Tabby 服務已處於停止狀態</string>
   <string name="external_control_started">Tabby 服務已啟動</string>

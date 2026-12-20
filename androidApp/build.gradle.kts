@@ -61,6 +61,8 @@ android {
       isEnable = true
       isUniversalApk = true
       reset()
+      // The default tabby.abis includes x86_64, which lint cannot infer.
+      //noinspection ChromeOsAbiSupport
       include(*supportedAbis.toTypedArray())
     }
   }

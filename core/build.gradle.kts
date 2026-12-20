@@ -67,6 +67,8 @@ android {
   buildFeatures.buildConfig = true
   defaultConfig {
     buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
+    // The default tabby.abis includes x86_64, which lint cannot infer.
+    //noinspection ChromeOsAbiSupport
     ndk.abiFilters += concordPlatforms.keys
     externalNativeBuild.cmake.arguments += "-DANDROID_STL=none"
   }

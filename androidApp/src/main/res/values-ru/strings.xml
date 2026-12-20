@@ -1,5 +1,4 @@
 <resources>
-  <string name="external_control_activity">Внешнее управление</string>
   <string name="external_control_already_started">Сервис Tabby уже запущен</string>
   <string name="external_control_already_stopped">Сервис Tabby уже остановлен</string>
   <string name="external_control_started">Сервис Tabby запущен</string>

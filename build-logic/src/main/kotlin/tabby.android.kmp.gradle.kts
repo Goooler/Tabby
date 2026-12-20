@@ -10,7 +10,7 @@ kotlin {
   android {
     namespace = androidNamespace
     compileSdk { configureCompileSdk() }
-    lint.disableVersionChecks()
+    lint.configureLint()
     minSdk = MIN_SDK
     compilerOptions.jvmTarget = JvmTarget.fromTarget(libs.versions.jvmTarget.get())
   }

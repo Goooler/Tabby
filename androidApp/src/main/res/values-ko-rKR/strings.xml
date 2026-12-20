@@ -1,5 +1,4 @@
 <resources>
-  <string name="external_control_activity">외부 제어</string>
   <string name="external_control_already_started">Tabby 서비스가 이미 실행 중입니다</string>
   <string name="external_control_already_stopped">Tabby 서비스가 이미 중지되어 있습니다</string>
   <string name="external_control_started">Tabby 서비스가 시작되었습니다</string>

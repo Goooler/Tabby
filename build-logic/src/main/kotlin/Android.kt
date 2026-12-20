@@ -18,7 +18,8 @@ internal fun CompileSdkSpec.configureCompileSdk() {
   version = release(37) { minorApiLevel = 2 }
 }
 
-internal fun Lint.disableVersionChecks() {
+internal fun Lint.configureLint() {
+  warningsAsErrors = true
   disable += "NewerVersionAvailable"
   disable += "GradleDependency"
   disable += "AndroidGradlePluginVersion"
@@ -28,7 +29,7 @@ internal fun Project.configureAndroid() {
   extensions.configure<CommonExtension> {
     namespace = androidNamespace
     compileSdk { configureCompileSdk() }
-    lint.disableVersionChecks()
+    lint.configureLint()
     defaultConfig.apply {
       minSdk = MIN_SDK
       testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

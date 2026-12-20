@@ -285,8 +285,8 @@ Keep module-specific plugins, dependencies and build tasks in the module's
 
 - **Formatter**: ktfmt (Google style). Run `./gradlew spotlessApply` to fix.
   All Kotlin files in `src/**/*.kt` and `*.gradle.kts` are covered.
-- **Warnings as errors**: `allWarningsAsErrors = true` for all Kotlin
-  compilations. Fix every warning before merging.
+- **Warnings as errors**: Kotlin compilations and Android lint treat warnings
+  as errors. Fix every warning before merging.
 - **JVM target**: Java 21.
 - **Opt-ins** applied to KMP modules:
   - `androidx.compose.foundation.ExperimentalFoundationApi`
