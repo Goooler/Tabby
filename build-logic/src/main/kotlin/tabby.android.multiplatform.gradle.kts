@@ -20,7 +20,6 @@ kotlin {
       implementation(libs.jetbrains.compose.material3)
       implementation(libs.jetbrains.compose.runtime)
       implementation(libs.jetbrains.compose.ui)
-      implementation(libs.jetbrains.compose.uiTooling)
       implementation(libs.jetbrains.compose.uiToolingPreview)
       implementation(libs.koin.viewModel)
     }
@@ -30,6 +29,11 @@ kotlin {
     "androidx.compose.foundation.ExperimentalFoundationApi",
     "androidx.compose.material3.ExperimentalMaterial3Api",
   )
+}
+
+dependencies {
+  // Keep previews available in the IDE without exporting tooling to consuming apps.
+  androidRuntimeClasspath(libs.jetbrains.compose.uiTooling)
 }
 
 composeCompiler {
