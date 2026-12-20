@@ -231,7 +231,7 @@ class MainActivity : ComponentActivity() {
         Intent.FLAG_ACTIVITY_NO_ANIMATION
 
     val toggle =
-      ShortcutInfoCompat.Builder(this, "toggle_clash")
+      ShortcutInfoCompat.Builder(this, "toggle_core")
         .setShortLabel(getString(R.string.shortcut_toggle_short))
         .setLongLabel(getString(R.string.shortcut_toggle_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_all))
@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity() {
         .build()
 
     val start =
-      ShortcutInfoCompat.Builder(this, "start_clash")
+      ShortcutInfoCompat.Builder(this, "start_core")
         .setShortLabel(getString(R.string.shortcut_start_short))
         .setLongLabel(getString(R.string.shortcut_start_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_on))
@@ -249,7 +249,7 @@ class MainActivity : ComponentActivity() {
         .build()
 
     val stop =
-      ShortcutInfoCompat.Builder(this, "stop_clash")
+      ShortcutInfoCompat.Builder(this, "stop_core")
         .setShortLabel(getString(R.string.shortcut_stop_short))
         .setLongLabel(getString(R.string.shortcut_stop_long))
         .setIcon(IconCompat.createWithResource(this, R.drawable.ic_toggle_off))
