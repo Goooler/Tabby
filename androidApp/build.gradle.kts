@@ -119,11 +119,11 @@ val downloadGeoFiles =
       }
     }
 
-    val settingsDir = layout.settingsDirectory.asFile
+    val rootProjectDir = rootProject.isolated.projectDirectory.asFile
     val skipDownloadGeoFiles = providers.provider {
       val propsFile =
-        settingsDir.resolve("local.properties").takeIf { it.exists() }
-          ?: settingsDir.resolve("gradle.properties")
+        rootProjectDir.resolve("local.properties").takeIf { it.exists() }
+          ?: rootProjectDir.resolve("gradle.properties")
       val properties = Properties().apply { propsFile.inputStream().use { load(it) } }
       properties.getProperty("skip.downloadGeoFiles").toBoolean() &&
         dest.exists() &&

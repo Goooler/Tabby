@@ -37,7 +37,7 @@ dependencies {
 }
 
 composeCompiler {
-  stabilityConfigurationFiles.add(layout.settingsDirectory.file("stability.conf"))
+  stabilityConfigurationFiles.add(rootProject.isolated.projectDirectory.file("stability.conf"))
 }
 
 compose {
