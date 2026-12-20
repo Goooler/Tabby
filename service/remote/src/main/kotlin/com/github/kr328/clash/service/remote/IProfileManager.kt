@@ -1,10 +1,8 @@
 package com.github.kr328.clash.service.remote
 
-import android.os.Parcelable
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.kaidl.BinderInterface
 import kotlin.uuid.Uuid
-import kotlinx.parcelize.Parcelize
 
 @BinderInterface
 interface IProfileManager {
@@ -31,14 +29,11 @@ interface IProfileManager {
 
   suspend fun update(uuid: Uuid)
 
-  suspend fun queryParcelByUUID(uuid: Uuid): ProfileParcel?
+  suspend fun queryByUUID(uuid: Uuid): Profile?
 
-  suspend fun queryAllParcels(): List<ProfileParcel>
+  suspend fun queryAll(): List<Profile>
 
-  suspend fun queryActiveParcel(): ProfileParcel?
+  suspend fun queryActive(): Profile?
 
   suspend fun setActive(uuid: Uuid)
 }
-
-// kaidl 0.2.0 only recognizes direct Parcelable supertypes, not KMP type aliases.
-@Parcelize class ProfileParcel(val value: Profile) : Parcelable

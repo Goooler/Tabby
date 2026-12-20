@@ -7,7 +7,6 @@ import com.github.kr328.clash.core.database.PendingDao
 import com.github.kr328.clash.core.model.Profile
 import com.github.kr328.clash.service.remote.IFetchObserver
 import com.github.kr328.clash.service.remote.IProfileManager
-import com.github.kr328.clash.service.remote.ProfileParcel
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.directoryLastModified
 import com.github.kr328.clash.service.util.generateProfileUUID
@@ -154,34 +153,7 @@ class ProfileManager(private val context: Context) :
     ProfileProcessor.delete(context, uuid)
   }
 
-  override suspend fun queryParcelByUUID(uuid: Uuid): ProfileParcel? {
-    return resolveProfile(uuid)?.let(::ProfileParcel)
-  }
-
-  override suspend fun queryAllParcels(): List<ProfileParcel> {
-    val uuids =
-      withContext(Dispatchers.IO) {
-        (ImportedDao().queryAllUUIDs() + PendingDao().queryAllUUIDs()).distinct()
-      }
-
-    return uuids.mapNotNull { queryParcelByUUID(it) }
-  }
-
-  override suspend fun queryActiveParcel(): ProfileParcel? {
-    val active = store.activeProfile ?: return null
-
-    return if (ImportedDao().exists(active)) {
-      queryParcelByUUID(active)
-    } else {
-      null
-    }
-  }
-
-  override suspend fun setActive(uuid: Uuid) {
-    ProfileProcessor.active(context, uuid)
-  }
-
-  private suspend fun resolveProfile(uuid: Uuid): Profile? {
+  override suspend fun queryByUUID(uuid: Uuid): Profile? {
     val imported = ImportedDao().queryByUUID(uuid)
     val pending = PendingDao().queryByUUID(uuid)
 
@@ -211,6 +183,29 @@ class ProfileManager(private val context: Context) :
       pending != null,
       encrypted = !pending?.ageSecretKey.isNullOrBlank() || !imported?.ageSecretKey.isNullOrBlank(),
     )
+  }
+
+  override suspend fun queryAll(): List<Profile> {
+    val uuids =
+      withContext(Dispatchers.IO) {
+        (ImportedDao().queryAllUUIDs() + PendingDao().queryAllUUIDs()).distinct()
+      }
+
+    return uuids.mapNotNull { queryByUUID(it) }
+  }
+
+  override suspend fun queryActive(): Profile? {
+    val active = store.activeProfile ?: return null
+
+    return if (ImportedDao().exists(active)) {
+      queryByUUID(active)
+    } else {
+      null
+    }
+  }
+
+  override suspend fun setActive(uuid: Uuid) {
+    ProfileProcessor.active(context, uuid)
   }
 
   private fun resolveUpdatedAt(uuid: Uuid): Long {
