@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">Block loopback connections</string>
   <string name="bypass_private_network">Bypass Private Network</string>
   <string name="bypass_private_network_summary">Bypass private network addresses</string>
+  <string name="concord_features">Concord Features</string>
   <string name="dark_mode">Dark Mode</string>
   <string name="debug">Debug</string>
   <string name="default_name_server">Default Name Server</string>
@@ -85,7 +86,6 @@
   <string name="listen">Listen</string>
   <string name="log_level">Log Level</string>
   <string name="mapping">Real-IP to domain mapping</string>
-  <string name="meta_features">Meta Features</string>
   <string name="mixed_port">Mixed Port</string>
   <string name="name_server">Name Server</string>
   <string name="name_server_policy">Name Server Policy</string>

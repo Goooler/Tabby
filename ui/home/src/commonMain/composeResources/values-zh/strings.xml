@@ -5,7 +5,8 @@
   <string name="app_version">应用版本</string>
   <string name="check_for_updates">检查更新</string>
   <string name="check_update_failed">检查更新失败</string>
-  <string name="core_version">核心版本</string>
+  <string name="concord_compatibility">Concord 兼容性说明</string>
+  <string name="concord_version">Concord 版本</string>
   <string name="document">文档</string>
   <string name="donate">捐赠</string>
   <string name="feedback">反馈</string>

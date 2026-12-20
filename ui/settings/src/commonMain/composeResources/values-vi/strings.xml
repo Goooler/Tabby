@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">Chặn kết nối lặp lại</string>
   <string name="bypass_private_network">Bỏ qua mạng riêng</string>
   <string name="bypass_private_network_summary">Bỏ qua các địa chỉ mạng riêng</string>
+  <string name="concord_features">Tính năng của Concord</string>
   <string name="dark_mode">Chế độ tối</string>
   <string name="debug">Gỡ lỗi</string>
   <string name="default_name_server">Máy chủ định danh mặc định</string>
@@ -85,7 +86,6 @@
   <string name="listen">Nghe</string>
   <string name="log_level">Mức nhật ký</string>
   <string name="mapping">IP thực với ánh xạ miền</string>
-  <string name="meta_features">Tính năng của Tabby</string>
   <string name="mixed_port">Cổng Mixed</string>
   <string name="name_server">Tên máy chủ</string>
   <string name="name_server_policy">Chính sách máy chủ định danh</string>

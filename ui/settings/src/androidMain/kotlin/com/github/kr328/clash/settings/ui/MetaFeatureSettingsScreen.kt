@@ -33,6 +33,7 @@ import com.github.kr328.clash.common.reset
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.settings.Res
 import com.github.kr328.clash.settings.always
+import com.github.kr328.clash.settings.concord_features
 import com.github.kr328.clash.settings.dont_modify
 import com.github.kr328.clash.settings.find_process_mode
 import com.github.kr328.clash.settings.force_dns_mapping
@@ -47,7 +48,6 @@ import com.github.kr328.clash.settings.import_asn_file
 import com.github.kr328.clash.settings.import_country_file
 import com.github.kr328.clash.settings.import_geoip_file
 import com.github.kr328.clash.settings.import_geosite_file
-import com.github.kr328.clash.settings.meta_features
 import com.github.kr328.clash.settings.off
 import com.github.kr328.clash.settings.override_destination
 import com.github.kr328.clash.settings.parse_pure_ip
@@ -236,7 +236,7 @@ private fun MetaFeatureSettingsContent(
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   TabbyScaffold(
-    title = stringResource(Res.string.meta_features),
+    title = stringResource(Res.string.concord_features),
     modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     snackbarHostState = snackbarHostState,
     scrollBehavior = scrollBehavior,

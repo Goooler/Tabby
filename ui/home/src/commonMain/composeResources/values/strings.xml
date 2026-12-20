@@ -3,9 +3,10 @@
   <string name="about">About</string>
   <string name="already_up_to_date">Already up to date</string>
   <string name="app_version">App Version</string>
-  <string name="core_version">Core Version</string>
   <string name="check_for_updates">Check for Updates</string>
   <string name="check_update_failed">Failed to check for updates</string>
+  <string name="concord_compatibility">Concord Compatibility</string>
+  <string name="concord_version">Concord Version</string>
   <string name="document">Document</string>
   <string name="donate">Donate</string>
   <string name="feedback">Feedback</string>

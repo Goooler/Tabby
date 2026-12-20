@@ -95,7 +95,7 @@ class TunService : VpnService() {
         setMtu(TUN_MTU)
 
         // Session Name
-        setSession("Clash")
+        setSession("Concord")
 
         // Virtual Dns Server
         addDnsServer(TUN_DNS)

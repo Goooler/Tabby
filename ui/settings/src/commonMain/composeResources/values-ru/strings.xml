@@ -27,6 +27,7 @@
   <string name="block_loopback_summary">Заблокировать loopback-соединения</string>
   <string name="bypass_private_network">Игнорировать частные сети</string>
   <string name="bypass_private_network_summary">Игнорировать адреса частных сетей</string>
+  <string name="concord_features">Функции Concord</string>
   <string name="dark_mode">Тёмный режим</string>
   <string name="debug">Отладка</string>
   <string name="default_name_server">Сервер имён по умолчанию</string>
@@ -85,7 +86,6 @@
   <string name="listen">Ожидать</string>
   <string name="log_level">Уровень логов</string>
   <string name="mapping">Сопоставление реальных IP доменам</string>
-  <string name="meta_features">Функции Meta</string>
   <string name="mixed_port">Смешанный порт</string>
   <string name="name_server">Сервер имён</string>
   <string name="name_server_policy">Политика сервера имён</string>

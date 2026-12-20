@@ -5,7 +5,8 @@
   <string name="app_version">앱 버전</string>
   <string name="check_for_updates">업데이트 확인</string>
   <string name="check_update_failed">업데이트 확인 실패</string>
-  <string name="core_version">코어 버전</string>
+  <string name="concord_compatibility">Concord 호환성</string>
+  <string name="concord_version">Concord 버전</string>
   <string name="document">문서</string>
   <string name="donate">기부</string>
   <string name="feedback">피드백</string>

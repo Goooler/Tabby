@@ -5,7 +5,8 @@
   <string name="app_version">Версия приложения</string>
   <string name="check_for_updates">Проверить обновления</string>
   <string name="check_update_failed">Не удалось проверить обновления</string>
-  <string name="core_version">Версия Core</string>
+  <string name="concord_compatibility">Совместимость Concord</string>
+  <string name="concord_version">Версия Concord</string>
   <string name="document">Документ</string>
   <string name="donate">Сделать пожертвование</string>
   <string name="feedback">Обратная связь</string>

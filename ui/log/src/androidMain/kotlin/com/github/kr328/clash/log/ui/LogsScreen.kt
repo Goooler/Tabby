@@ -204,8 +204,8 @@ private fun LogsScreenPreview() {
   LogsContent(
     logs =
       listOf(
-        LogFile("clash-1710000000000.log", 1710000000000),
-        LogFile("clash-1710000000001.log", 1710000000001),
+        LogFile("concord-1710000000000.log", 1710000000000),
+        LogFile("concord-1710000000001.log", 1710000000001),
       ),
     onDeleteAllConfirm = {},
     onStartLogcat = {},

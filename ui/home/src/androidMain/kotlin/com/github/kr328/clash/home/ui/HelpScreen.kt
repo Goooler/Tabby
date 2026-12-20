@@ -30,26 +30,26 @@ import com.github.kr328.clash.common.R as CommonR
 import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.copied
 import com.github.kr328.clash.common.tabby
-import com.github.kr328.clash.glue.util.MIHOMO_CORE
-import com.github.kr328.clash.glue.util.MIHOMO_WIKI
+import com.github.kr328.clash.glue.util.CONCORD_COMPATIBILITY
+import com.github.kr328.clash.glue.util.CONCORD_GITHUB
 import com.github.kr328.clash.glue.util.TABBY_GITHUB
 import com.github.kr328.clash.glue.util.openLink
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.about
 import com.github.kr328.clash.home.app_version
 import com.github.kr328.clash.home.check_for_updates
-import com.github.kr328.clash.home.core_version
+import com.github.kr328.clash.home.concord
+import com.github.kr328.clash.home.concord_compatibility
+import com.github.kr328.clash.home.concord_version
 import com.github.kr328.clash.home.document
 import com.github.kr328.clash.home.help
-import com.github.kr328.clash.home.mihomo_core
-import com.github.kr328.clash.home.mihomo_wiki
 import com.github.kr328.clash.home.open
 import com.github.kr328.clash.home.sources
 import com.github.kr328.clash.home.tips_help
 import com.github.kr328.clash.home.update_available
 import com.github.kr328.clash.home.vm.HelpViewModel
 import com.github.kr328.clash.ui.component.TabbyScaffold
-import com.github.kr328.clash.ui.icon.BaselineMihomo
+import com.github.kr328.clash.ui.icon.BaselineStack
 import com.github.kr328.clash.ui.icon.BaselineUpdate
 import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.TabbyIcons
@@ -138,20 +138,20 @@ private fun HelpContent(
           title = { Text(stringResource(Res.string.document)) },
         )
         preference(
-          key = "mihomo_wiki",
-          title = { Text(stringResource(Res.string.mihomo_wiki)) },
-          summary = { Text(MIHOMO_WIKI) },
-          onClick = { onOpenLink(MIHOMO_WIKI) },
+          key = "concord_compatibility",
+          title = { Text(stringResource(Res.string.concord_compatibility)) },
+          summary = { Text(CONCORD_COMPATIBILITY) },
+          onClick = { onOpenLink(CONCORD_COMPATIBILITY) },
         )
         preferenceCategory(
           key = "cat_sources",
           title = { Text(stringResource(Res.string.sources)) },
         )
         preference(
-          key = "mihomo_core",
-          title = { Text(stringResource(Res.string.mihomo_core)) },
-          summary = { Text(MIHOMO_CORE) },
-          onClick = { onOpenLink(MIHOMO_CORE) },
+          key = "concord",
+          title = { Text(stringResource(Res.string.concord)) },
+          summary = { Text(CONCORD_GITHUB) },
+          onClick = { onOpenLink(CONCORD_GITHUB) },
         )
         preference(
           key = "tabby",
@@ -177,12 +177,12 @@ private fun HelpContent(
             ),
         )
         preference(
-          key = "core_version",
-          title = { Text(stringResource(Res.string.core_version)) },
+          key = "concord_version",
+          title = { Text(stringResource(Res.string.concord_version)) },
           summary = { Text(uiState.coreVersion) },
           icon = {
             Icon(
-              imageVector = TabbyIcons.BaselineMihomo,
+              imageVector = TabbyIcons.BaselineStack,
               contentDescription = null,
             )
           },
