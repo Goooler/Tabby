@@ -1,4 +1,4 @@
-@file:Suppress("NOTHING_TO_INLINE", "unused")
+@file:Suppress("NOTHING_TO_INLINE", "ModifierParameter", "ComposeParameterOrder", "unused")
 
 package com.github.kr328.clash.ui.component
 
@@ -28,11 +28,11 @@ inline fun SizeSpacer(size: Dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-inline fun RowScope.WeightSpacer(modifier: Modifier = Modifier, weight: Float = 1f) {
+inline fun RowScope.WeightSpacer(weight: Float = 1f, modifier: Modifier = Modifier) {
   Spacer(modifier = modifier.weight(weight))
 }
 
 @Composable
-inline fun ColumnScope.WeightSpacer(modifier: Modifier = Modifier, weight: Float = 1f) {
+inline fun ColumnScope.WeightSpacer(weight: Float = 1f, modifier: Modifier = Modifier) {
   Spacer(modifier = modifier.weight(weight))
 }
