@@ -1,4 +1,4 @@
-"""Run the opt-in VPN test on a dedicated emulator with neither Tabby APK installed."""
+"""Run the opt-in VPN test on an existing API 31+ emulator without Tabby or its test APK."""
 
 import argparse
 from contextlib import ExitStack
@@ -43,19 +43,19 @@ class Fixture(socketserver.StreamRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("serial", help="Dedicated emulator, e.g. emulator-5554")
+    parser.add_argument("serial", help="Emulator serial from adb devices, e.g. emulator-5554")
     serial = parser.parse_args().serial
 
     def adb(*args):
         return subprocess.check_output(["adb", "-s", serial, *args], text=True, timeout=120).strip()
 
     if not re.fullmatch(r"emulator-\d+", serial) or adb("shell", "getprop", "ro.kernel.qemu") != "1":
-        raise SystemExit("A dedicated Android emulator is required")
+        raise SystemExit("An Android emulator is required")
     if int(adb("shell", "getprop", "ro.build.version.sdk")) < 31:
         raise SystemExit("Use API 31 or newer")
     installed = adb("shell", "pm", "list", "packages", "-u").splitlines()
     if any(f"package:{pkg}" in installed for pkg in (APP, APP + ".test")):
-        raise SystemExit("Use an empty emulator. Tabby or its test APK is already present.")
+        raise SystemExit("Tabby or its test APK is already present. Stopping to preserve app data.")
     app, = (APKS / "debug").glob("*-universal-debug.apk")
     test, = (APKS / "androidTest/debug").glob("*.apk")
     with ExitStack() as stack:

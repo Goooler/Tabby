@@ -218,6 +218,9 @@ during normal operation because it resets outbound sessions in this release.
 
 ### Bridge and runtime tests
 
+For local device tests, reuse a running emulator. Find its serial with
+`adb devices` and set `ANDROID_SERIAL` to select it when several devices are connected.
+
 Run `./gradlew :core:testDebugUnitTest` for request correlation, cancellation,
 disconnects, credit, resubscription and profile overlays. Run
 `./gradlew :core:connectedDebugAndroidTest` on an ARM64 or x86_64 device
@@ -228,10 +231,16 @@ Run `./gradlew :ui:home:testAndroidHostTest` for the dashboard state tests.
 
 ### VPN integration test
 
-Use a dedicated API 31+ emulator with neither Tabby nor its test package
-installed. Build with `./gradlew androidApp:assembleDebug androidApp:assembleDebugAndroidTest`
-and run `python3 .github/test_concord_vpn.py emulator-5554` with its serial.
-The script grants VPN consent on this guest and removes both installs on exit.
+Use an existing API 31+ emulator. Replace `emulator-5554` with its serial.
+
+```sh
+./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest
+python3 .github/test_concord_vpn.py emulator-5554
+```
+
+The script stops before installation if it detects Tabby or its test package,
+so existing app data stays intact. Otherwise it installs both APKs, grants
+VPN consent and removes both packages on exit.
 It probes from the shell UID. A loopback fixture distinguishes direct requests
 from requests routed through the SOCKS5 proxy and never forwards to the Internet.
 The test covers blocked startup, repair, background process death, invalid live
