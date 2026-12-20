@@ -34,7 +34,7 @@ internal fun Project.configureAndroid() {
       minSdk = MIN_SDK
       testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    ndkVersion = "29.0.14206865"
+    ndkVersion = "30.0.16248370"
     compileOptions.apply {
       sourceCompatibility(libs.versions.jvmTarget.get())
       targetCompatibility(libs.versions.jvmTarget.get())

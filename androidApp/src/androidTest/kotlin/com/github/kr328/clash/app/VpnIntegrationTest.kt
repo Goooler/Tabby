@@ -32,7 +32,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
 
-// Run only through .github/test_concord_vpn.py on an empty emulator.
+// Run through .github/test_concord_vpn.py, which checks for existing installs before setup.
 class VpnIntegrationTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext

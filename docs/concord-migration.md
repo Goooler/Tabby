@@ -47,12 +47,13 @@ Review [#492](https://github.com/Goooler/Tabby/pull/492) and the [Gradle artifac
   selects `android-v0.1.0+3` for both ABI archives, `concord.h` and `api.json`.
   Pin the [interface hashes](../core/concord/SHA256SUMS) and verify the two
   shared libraries in each archive against its `dist.json`.
-- [x] Build for API 28 and newer with NDK 29. Check ELF alignment and APK
-  alignment independently. Both `arm64-v8a` and `x86_64` package
+- [x] Build the JNI bridge for API 28 and newer with NDK 30. Check ELF and
+  APK alignment independently. Both `arm64-v8a` and `x86_64` package
   `libconcord.so`, `libconcord_tsnet.so` and `libconcord_jni.so`.
   The [APK check](../.github/check_concord_apks.py) verifies signatures, splits
-  and packaged hashes. All 14 native libraries in the universal APK passed
-  the 16 KiB ELF load-segment check. See [6.3](#phase-63--16-kib-runtime) for runtime coverage.
+  and packaged hashes. All 16 native libraries in each universal APK (Debug
+  and Release) passed the 16 KiB ELF load-segment check. See
+  [6.3](#phase-63--16-kib-runtime) for runtime coverage.
 - [x] Remove the Go Gradle plugin, mihomo submodule and old Go and JNI bridge.
   The fork still ships a Go-based Tailscale library. Compare whole APKs.
 
