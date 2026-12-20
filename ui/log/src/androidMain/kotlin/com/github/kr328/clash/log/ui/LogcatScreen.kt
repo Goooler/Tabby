@@ -3,58 +3,33 @@ package com.github.kr328.clash.log.ui
 import android.content.ClipData
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.toClipEntry
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewWrapper
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.kr328.clash.common.Res as CommonRes
 import com.github.kr328.clash.common.close
 import com.github.kr328.clash.common.delete
-import com.github.kr328.clash.common.export
-import com.github.kr328.clash.core.model.LogMessage
+import com.github.kr328.clash.core.model.LogLevel
 import com.github.kr328.clash.glue.util.format
 import com.github.kr328.clash.log.Res
 import com.github.kr328.clash.log.copied
 import com.github.kr328.clash.log.invalid_log_file
-import com.github.kr328.clash.log.tabby_logcat
+import com.github.kr328.clash.log.model.LogEntry
 import com.github.kr328.clash.log.vm.LogcatViewModel
 import com.github.kr328.clash.ui.component.ModelProgressBarDialog
-import com.github.kr328.clash.ui.component.TabbyScaffold
-import com.github.kr328.clash.ui.icon.BaselineDelete
-import com.github.kr328.clash.ui.icon.BaselineSave
-import com.github.kr328.clash.ui.icon.BaselineStop
-import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
-import com.github.kr328.clash.ui.theme.tabbyDimens
 import java.util.Date
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -79,7 +54,7 @@ internal fun LogcatScreen(
 
   val exportLauncher =
     rememberLauncherForActivityResult(CreateDocument("text/plain")) { uri ->
-      viewModel.exportTo(uri)
+      viewModel.exportTo(uri?.toString())
     }
 
   LaunchedEffect(fileName, viewModel) { viewModel.init(fileName) }
@@ -120,7 +95,9 @@ internal fun LogcatScreen(
     }
   }
 
+  val context = LocalContext.current
   LogcatContent(
+    formatTime = { Date(it).format(context, includeDate = false) },
     modifier = modifier,
     streaming = uiState.streaming,
     messages = uiState.messages,
@@ -147,105 +124,19 @@ internal fun LogcatScreen(
   )
 }
 
-@Composable
-private fun LogcatContent(
-  streaming: Boolean,
-  messages: List<LogMessage>,
-  listState: LazyListState,
-  snackbarHostState: SnackbarHostState,
-  onClose: () -> Unit,
-  onDelete: () -> Unit,
-  onExport: () -> Unit,
-  onCopyMessage: (LogMessage) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  TabbyScaffold(
-    title = stringResource(Res.string.tabby_logcat),
-    modifier = modifier,
-    snackbarHostState = snackbarHostState,
-    actions = {
-      if (streaming) {
-        IconButton(onClick = onClose) {
-          Icon(
-            imageVector = TabbyIcons.BaselineStop,
-            contentDescription = stringResource(CommonRes.string.close),
-          )
-        }
-      } else {
-        IconButton(onClick = onDelete) {
-          Icon(
-            imageVector = TabbyIcons.BaselineDelete,
-            contentDescription = stringResource(CommonRes.string.delete),
-          )
-        }
-        IconButton(onClick = onExport) {
-          Icon(
-            imageVector = TabbyIcons.BaselineSave,
-            contentDescription = stringResource(CommonRes.string.export),
-          )
-        }
-      }
-    },
-  ) { innerPadding ->
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding), state = listState) {
-      items(items = messages) { LogcatMessageItem(message = it, onCopyMessage = onCopyMessage) }
-    }
-  }
-}
-
-@Composable
-private fun LogcatMessageItem(message: LogMessage, onCopyMessage: (LogMessage) -> Unit) {
-  val context = LocalContext.current
-  val dimens = tabbyDimens
-  Column(
-    modifier =
-      Modifier.fillMaxWidth()
-        .combinedClickable(onClick = {}, onLongClick = { onCopyMessage(message) })
-        .padding(12.dp),
-    verticalArrangement = Arrangement.Center,
-  ) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        text = message.level.name,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-      )
-      Text(
-        text = message.time.format(context, includeDate = false, includeTime = true),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.weight(1f),
-        textAlign = TextAlign.End,
-      )
-    }
-    Text(
-      text = message.message,
-      style = MaterialTheme.typography.bodyMedium,
-      modifier = Modifier.fillMaxWidth().padding(top = dimens.itemTextMargin),
-    )
-  }
-}
-
-private val LazyListState.isBottom: Boolean
-  get() {
-    val layoutInfo = layoutInfo
-    val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull() ?: return true
-
-    return lastVisibleItem.index == layoutInfo.totalItemsCount - 1 &&
-      lastVisibleItem.offset + lastVisibleItem.size <= layoutInfo.viewportEndOffset
-  }
-
 @PreviewWrapper(TabbyThemeWrapper::class)
 @TabbyPreviews
 @Composable
 private fun LogcatContentPreview() {
+  val context = LocalContext.current
   LogcatContent(
+    formatTime = { Date(it).format(context, includeDate = false) },
     streaming = false,
     messages =
       listOf(
-        LogMessage(LogMessage.Level.Info, "Tabby started successfully", Date(1710000000000)),
-        LogMessage(LogMessage.Level.Warning, "Proxy group fallback in use", Date(1710000005000)),
-        LogMessage(LogMessage.Level.Error, "Connection timeout to upstream", Date(1710000010000)),
+        LogEntry(LogLevel.Info, "Tabby started successfully", 1710000000000),
+        LogEntry(LogLevel.Warning, "Proxy group fallback in use", 1710000005000),
+        LogEntry(LogLevel.Error, "Connection timeout to upstream", 1710000010000),
       ),
     listState = rememberLazyListState(),
     snackbarHostState = SnackbarHostState(),

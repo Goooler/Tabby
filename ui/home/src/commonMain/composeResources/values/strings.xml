@@ -26,4 +26,6 @@
   <string name="update_available">A new version is available</string>
   <string name="version_updated">App Updated</string>
   <string name="version_updated_tips">The settings have been rested and the old profiles needs to be saved again.</string>
+  <string name="vpn_profile_failed">Reload or choose another profile to retry.</string>
+  <string name="vpn_traffic_blocked">VPN traffic blocked</string>
 </resources>

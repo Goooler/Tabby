@@ -3,6 +3,7 @@ plugins {
 }
 
 kotlin {
+  jvm()
   sourceSets {
     commonMain.dependencies {
       implementation(projects.common)

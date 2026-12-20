@@ -26,4 +26,6 @@
   <string name="update_available">Có phiên bản mới</string>
   <string name="version_updated">Đã cập nhật ứng dụng</string>
   <string name="version_updated_tips">Các cài đặt đã được đặt lại và các cấu hình cũ cần được lưu lại.</string>
+  <string name="vpn_profile_failed">Hãy tải lại hoặc chọn hồ sơ khác để thử lại.</string>
+  <string name="vpn_traffic_blocked">Đã chặn lưu lượng VPN</string>
 </resources>

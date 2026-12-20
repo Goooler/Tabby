@@ -4,8 +4,10 @@ plugins {
 }
 
 kotlin {
+  jvm()
   sourceSets {
     commonMain.dependencies {
+      implementation(projects.common)
       implementation(projects.ui)
 
       implementation(libs.composePreference)

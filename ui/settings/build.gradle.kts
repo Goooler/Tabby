@@ -4,8 +4,12 @@ plugins {
 }
 
 kotlin {
+  jvm()
+  android { withHostTest {} }
   sourceSets {
     commonMain.dependencies {
+      implementation(projects.common)
+      implementation(projects.core.model)
       implementation(projects.ui)
 
       implementation(libs.composePreference)

@@ -11,28 +11,12 @@ import com.github.kr328.clash.profile.ui.ProvidersScreen
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
 import com.github.kr328.clash.ui.nav.rememberNavBackStackBuilder
-import kotlin.uuid.Uuid
-import kotlinx.serialization.Serializable
-
-sealed interface ProfilesRoute : NavKey {
-  @Serializable data class Profiles(val openPropertyUuid: Uuid? = null) : ProfilesRoute
-
-  @Serializable data object Providers : ProfilesRoute
-}
-
-@Serializable private data object NewProfiles : ProfilesRoute
-
-@Serializable private data class Files(val uuid: Uuid) : ProfilesRoute
-
-@Serializable private data class Properties(val uuid: Uuid) : ProfilesRoute
 
 fun EntryProviderScope<NavKey>.profilesEntries() {
   entry<ProfilesRoute.Profiles> { key ->
     val backStack = rememberNavBackStackBuilder {
       add(ProfilesRoute.Profiles())
-      when {
-        key.openPropertyUuid != null -> add(Properties(key.openPropertyUuid))
-      }
+      key.openPropertyUuid?.let { add(Properties(it)) }
     }
 
     TabbyNavDisplay(

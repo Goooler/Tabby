@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.runtime.ComposeRuntimeFlags
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ExperimentalComposeApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +60,7 @@ import com.github.kr328.clash.proxy.ProxyRoute
 import com.github.kr328.clash.proxy.proxyEntries
 import com.github.kr328.clash.settings.SettingsRoute
 import com.github.kr328.clash.settings.settingsEntries
+import com.github.kr328.clash.ui.component.LocalNavigateBack
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
 import com.github.kr328.clash.ui.theme.TabbyTheme
@@ -92,29 +94,31 @@ class MainActivity : ComponentActivity() {
 
       LaunchedEffect(darkMode) { edgeToEdge(darkMode) }
 
-      TabbyTheme(darkMode = darkMode) {
-        TabbyNavDisplay(
-          backStack = backStack,
-          entryProvider =
-            entryProvider {
-              homeEntries(
-                onOpenProxy = { backStack.addIfNotLast(ProxyRoute.Proxy) },
-                onOpenProfiles = { backStack.addIfNotLast(ProfilesRoute.Profiles()) },
-                onOpenProviders = { backStack.addIfNotLast(ProfilesRoute.Providers) },
-                onOpenLogs = { backStack.addIfNotLast(LogRoute.Root) },
-                onOpenSettings = { backStack.addIfNotLast(SettingsRoute.Root) },
-                onOpenHelp = { backStack.addIfNotLast(HomeRoute.Help) },
-              )
-              proxyEntries {
-                backStack.clear()
-                backStack.add(HomeRoute.Home)
-              }
-              profilesEntries()
-              logsEntries()
-              settingsEntries()
-              crashEntries()
-            },
-        )
+      CompositionLocalProvider(LocalNavigateBack provides onBackPressedDispatcher::onBackPressed) {
+        TabbyTheme(darkMode = darkMode) {
+          TabbyNavDisplay(
+            backStack = backStack,
+            entryProvider =
+              entryProvider {
+                homeEntries(
+                  onOpenProxy = { backStack.addIfNotLast(ProxyRoute.Proxy) },
+                  onOpenProfiles = { backStack.addIfNotLast(ProfilesRoute.Profiles()) },
+                  onOpenProviders = { backStack.addIfNotLast(ProfilesRoute.Providers) },
+                  onOpenLogs = { backStack.addIfNotLast(LogRoute.Root) },
+                  onOpenSettings = { backStack.addIfNotLast(SettingsRoute.Root) },
+                  onOpenHelp = { backStack.addIfNotLast(HomeRoute.Help) },
+                )
+                proxyEntries {
+                  backStack.clear()
+                  backStack.add(HomeRoute.Home)
+                }
+                profilesEntries()
+                logsEntries()
+                settingsEntries()
+                crashEntries()
+              },
+          )
+        }
       }
     }
 

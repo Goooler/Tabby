@@ -1,0 +1,175 @@
+package com.github.kr328.clash.profile.vm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.github.kr328.clash.common.Res as CommonRes
+import com.github.kr328.clash.common.unknown
+import com.github.kr328.clash.profile.Res
+import com.github.kr328.clash.profile.active_unsaved_tips
+import com.github.kr328.clash.profile.encrypted_profile_unsupported
+import com.github.kr328.clash.profile.model.Profile
+import com.github.kr328.clash.profile.toast_profile_updated_complete
+import com.github.kr328.clash.profile.toast_profile_updated_failed
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
+
+internal class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel() {
+  private var elapsedJob: Job? = null
+  private var fetchJob: Job? = null
+
+  val uiState: StateFlow<UiState>
+    field = MutableStateFlow(UiState())
+
+  val eventState: SharedFlow<EventState>
+    field = MutableSharedFlow(extraBufferCapacity = 64)
+
+  init {
+    viewModelScope.launch {
+      repository.events.collect { event ->
+        when (event) {
+          ProfileEvent.Changed -> fetch()
+          is ProfileEvent.Updated -> showProfileUpdateCompleted(event.uuid)
+          is ProfileEvent.Failed -> showProfileUpdateFailed(event.uuid, event.reason)
+        }
+      }
+    }
+  }
+
+  fun resume() {
+    startElapsedTicker()
+    fetch()
+  }
+
+  fun pause() {
+    elapsedJob?.cancel()
+    elapsedJob = null
+  }
+
+  fun onOpenCreate() {
+    eventState.tryEmit(EventState.OpenCreate)
+  }
+
+  fun onActivate(profile: Profile) {
+    viewModelScope.launch {
+      if (profile.encrypted) {
+        eventState.tryEmit(
+          EventState.ShowMessage(getString(Res.string.encrypted_profile_unsupported)),
+        )
+      } else if (profile.imported) {
+        repository.activate(profile.uuid)
+      } else {
+        eventState.tryEmit(
+          EventState.ShowEditableMessage(
+            getString(Res.string.active_unsaved_tips),
+            profile.uuid,
+          ),
+        )
+      }
+    }
+  }
+
+  fun onUpdateAll() {
+    if (uiState.value.allUpdating) return
+
+    viewModelScope.launch {
+      uiState.update { it.copy(allUpdating = true) }
+      try {
+        repository.list().filter { it.canUpdate }.forEach { repository.update(it.uuid) }
+      } finally {
+        uiState.update { it.copy(allUpdating = false) }
+      }
+    }
+  }
+
+  fun onUpdate(profile: Profile) {
+    if (!profile.canUpdate) return
+    viewModelScope.launch { repository.update(profile.uuid) }
+  }
+
+  fun onEdit(profile: Profile) {
+    eventState.tryEmit(EventState.OpenEdit(profile.uuid))
+  }
+
+  fun onDuplicate(profile: Profile) {
+    viewModelScope.launch {
+      val uuid = repository.duplicate(profile.uuid)
+      eventState.tryEmit(EventState.OpenEdit(uuid))
+    }
+  }
+
+  fun onDelete(profile: Profile) {
+    viewModelScope.launch { repository.delete(profile.uuid) }
+  }
+
+  fun fetch() {
+    fetchJob?.cancel()
+    fetchJob = viewModelScope.launch {
+      val profiles = repository.list()
+      val hasUpdatableProfile =
+        withContext(Dispatchers.Default) {
+          profiles.any { it.canUpdate }
+        }
+
+      uiState.update { it.copy(profiles = profiles, hasUpdatableProfile = hasUpdatableProfile) }
+    }
+  }
+
+  private fun startElapsedTicker() {
+    if (elapsedJob?.isActive == true) return
+
+    elapsedJob = viewModelScope.launch {
+      while (isActive) {
+        delay(1.minutes)
+        uiState.update { it.copy(currentTime = Clock.System.now().toEpochMilliseconds()) }
+      }
+    }
+  }
+
+  private suspend fun showProfileUpdateCompleted(uuid: Uuid) {
+    val name = repository.get(uuid)?.name.orEmpty()
+    eventState.tryEmit(
+      EventState.ShowMessage(getString(Res.string.toast_profile_updated_complete, name)),
+    )
+  }
+
+  private suspend fun showProfileUpdateFailed(uuid: Uuid, reason: String?) {
+    val name = repository.get(uuid)?.name.orEmpty()
+    val displayReason = reason?.takeUnless { it.isBlank() } ?: getString(CommonRes.string.unknown)
+    eventState.tryEmit(
+      EventState.ShowEditableMessage(
+        getString(Res.string.toast_profile_updated_failed, name, displayReason),
+        uuid,
+      ),
+    )
+  }
+
+  data class UiState(
+    val profiles: List<Profile> = emptyList(),
+    val allUpdating: Boolean = false,
+    val hasUpdatableProfile: Boolean = false,
+    val currentTime: Long = Clock.System.now().toEpochMilliseconds(),
+  )
+
+  sealed interface EventState {
+    data object OpenCreate : EventState
+
+    data class OpenEdit(val uuid: Uuid) : EventState
+
+    data class ShowMessage(val message: String) : EventState
+
+    data class ShowEditableMessage(val message: String, val uuid: Uuid) : EventState
+  }
+}

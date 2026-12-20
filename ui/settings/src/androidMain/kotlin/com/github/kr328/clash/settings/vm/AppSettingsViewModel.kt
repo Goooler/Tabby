@@ -24,10 +24,10 @@ internal class AppSettingsViewModel(
 
   val coreRunning: StateFlow<Boolean> = Remote.broadcasts.coreRunningFlow
 
-  val uiState: StateFlow<UiState>
+  val uiState: StateFlow<AppSettingsState>
     field =
       MutableStateFlow(
-        UiState(
+        AppSettingsState(
           autoRestart = autoRestartValue,
           darkMode = uiStore.darkMode,
           hideAppIcon = uiStore.hideAppIcon,
@@ -93,12 +93,4 @@ internal class AppSettingsViewModel(
       PackageManager.DONT_KILL_APP,
     )
   }
-
-  data class UiState(
-    val autoRestart: Boolean,
-    val darkMode: DarkMode,
-    val hideAppIcon: Boolean,
-    val hideFromRecents: Boolean,
-    val dynamicNotification: Boolean,
-  )
 }

@@ -26,4 +26,6 @@
   <string name="update_available">Доступна новая версия</string>
   <string name="version_updated">Приложение обновлено</string>
   <string name="version_updated_tips">Настройки были сброшены, старые профили необходимо сохранить повторно</string>
+  <string name="vpn_profile_failed">Загрузите профиль заново или выберите другой.</string>
+  <string name="vpn_traffic_blocked">Трафик VPN заблокирован</string>
 </resources>
