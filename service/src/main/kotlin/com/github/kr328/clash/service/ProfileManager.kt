@@ -154,6 +154,33 @@ class ProfileManager(private val context: Context) :
   }
 
   override suspend fun queryByUUID(uuid: Uuid): Profile? {
+    return resolveProfile(uuid)
+  }
+
+  override suspend fun queryAll(): List<Profile> {
+    val uuids =
+      withContext(Dispatchers.IO) {
+        (ImportedDao().queryAllUUIDs() + PendingDao().queryAllUUIDs()).distinct()
+      }
+
+    return uuids.mapNotNull { resolveProfile(it) }
+  }
+
+  override suspend fun queryActive(): Profile? {
+    val active = store.activeProfile ?: return null
+
+    return if (ImportedDao().exists(active)) {
+      resolveProfile(active)
+    } else {
+      null
+    }
+  }
+
+  override suspend fun setActive(uuid: Uuid) {
+    ProfileProcessor.active(context, uuid)
+  }
+
+  private suspend fun resolveProfile(uuid: Uuid): Profile? {
     val imported = ImportedDao().queryByUUID(uuid)
     val pending = PendingDao().queryByUUID(uuid)
 
@@ -183,29 +210,6 @@ class ProfileManager(private val context: Context) :
       pending != null,
       encrypted = !pending?.ageSecretKey.isNullOrBlank() || !imported?.ageSecretKey.isNullOrBlank(),
     )
-  }
-
-  override suspend fun queryAll(): List<Profile> {
-    val uuids =
-      withContext(Dispatchers.IO) {
-        (ImportedDao().queryAllUUIDs() + PendingDao().queryAllUUIDs()).distinct()
-      }
-
-    return uuids.mapNotNull { queryByUUID(it) }
-  }
-
-  override suspend fun queryActive(): Profile? {
-    val active = store.activeProfile ?: return null
-
-    return if (ImportedDao().exists(active)) {
-      queryByUUID(active)
-    } else {
-      null
-    }
-  }
-
-  override suspend fun setActive(uuid: Uuid) {
-    ProfileProcessor.active(context, uuid)
   }
 
   private fun resolveUpdatedAt(uuid: Uuid): Long {
