@@ -291,7 +291,7 @@ private fun PropertiesContentPreview() {
     profile =
       Profile(
         uuid = Uuid.fromLongs(0, 0),
-        name = "Meta Profile",
+        name = "Example Profile",
         type = Url,
         source = "https://example.com/config.yaml",
         active = false,

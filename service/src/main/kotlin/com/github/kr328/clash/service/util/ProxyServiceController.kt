@@ -7,7 +7,7 @@ import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.service.ProxyService
 import com.github.kr328.clash.service.StatusProvider
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
+import com.github.kr328.clash.service.runtime.module.StaticNotificationModule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope

@@ -221,7 +221,7 @@ devices remains unknown.
    handover published empty DNS and could [trigger fallback](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/crates/dns/src/system.rs#L115-L163).
    Following [Android's callback guidance](https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback#onAvailable%28android.net.Network%29)
    and [FlClash's publication check](https://github.com/concord-net/FlClash/blob/75e06dad8d33cb9967868e1c9e45e313b7fc7b99/android/service/src/main/java/com/follow/clash/service/NetworkObserver.kt#L132-L154),
-   [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/clash/module/PhysicalNetwork.kt)
+   [PhysicalNetwork](../service/src/main/kotlin/com/github/kr328/clash/service/runtime/module/PhysicalNetwork.kt)
    requests a snapshot after debounce if properties are pending. It waits for
    the callback if that fails. Tests cover one reset, superseded snapshots,
    explicit empty DNS and link loss.

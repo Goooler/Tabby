@@ -1,4 +1,4 @@
-package com.github.kr328.clash.service.clash.module
+package com.github.kr328.clash.service.runtime.module
 
 import android.app.Service
 import android.content.BroadcastReceiver

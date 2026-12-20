@@ -4,7 +4,7 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import android.os.IBinder
 import com.github.kr328.clash.common.util.intent
-import com.github.kr328.clash.service.clash.runRuntime
+import com.github.kr328.clash.service.runtime.runRuntime
 import kotlinx.coroutines.CompletableDeferred
 
 // Android can unbind a dying VpnService without scheduling its sticky restart.

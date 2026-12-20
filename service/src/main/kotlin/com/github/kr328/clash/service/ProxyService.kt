@@ -5,8 +5,8 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import com.github.kr328.clash.core.ProxyCore
-import com.github.kr328.clash.service.clash.module.StaticNotificationModule
-import com.github.kr328.clash.service.clash.runRuntime
+import com.github.kr328.clash.service.runtime.module.StaticNotificationModule
+import com.github.kr328.clash.service.runtime.runRuntime
 import com.github.kr328.clash.service.util.ProxyServiceController
 
 open class ProxyService : Service() {
