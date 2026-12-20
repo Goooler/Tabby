@@ -37,12 +37,13 @@ internal fun JsonObject.obj(key: String) = get(key) as? JsonObject ?: JsonObject
 
 internal fun strings(values: List<String>) = JsonArray(values.map(::JsonPrimitive))
 
+internal val Context.appVersion: String
+  get() = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+
 internal suspend fun ConcordClient.init(context: Context): JsonObject {
   // Imported profiles and the staging directory both contain provider caches confined by Concord.
   val home = context.filesDir
-  val version =
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
-  return withTimeout(15000) { initialize(home, Build.VERSION.SDK_INT, version) }
+  return withTimeout(15000) { initialize(home, Build.VERSION.SDK_INT, context.appVersion) }
 }
 
 internal data class ProviderFile(

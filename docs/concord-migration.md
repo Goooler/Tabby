@@ -65,6 +65,9 @@ Review [#493](https://github.com/Goooler/Tabby/pull/493) with the [schema-checke
 - [x] Negotiate `core.hello` and `core.init`, correlate JSON-RPC 2.0 responses,
   cancel pending requests, replenish `$/credit` and resynchronize streams
   after interruption in [ConcordClient](../core/src/main/kotlin/com/github/kr328/clash/core/concord/ConcordClient.kt).
+  Help displays `server.version` from the active session's `core.hello` response.
+  When the VPN and proxy are stopped, the background service opens a temporary
+  session for `core.hello` and closes it without calling `core.init`.
 - [x] Return the result of `VpnService.protect`, resolve UIDs and packages,
   and transfer a duplicate TUN descriptor through `concord_adopt_fd` and
   `tun.start`. [ConcordVpn](../core/src/main/kotlin/com/github/kr328/clash/core/concord/ConcordVpn.kt)

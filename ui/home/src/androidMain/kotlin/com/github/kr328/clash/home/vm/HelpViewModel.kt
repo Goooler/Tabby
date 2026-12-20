@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.common.di.AppInfoProvider
-import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.glue.util.TABBY_RELEASES_LATEST
+import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.home.Res
 import com.github.kr328.clash.home.already_up_to_date
 import com.github.kr328.clash.home.api.HelpApi
 import com.github.kr328.clash.home.check_update_failed
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.swiftzer.semver.SemVer
 import org.jetbrains.compose.resources.getString
 
@@ -69,13 +73,21 @@ internal class HelpViewModel(
 
   private fun loadVersionInfo() {
     viewModelScope.launch {
-      val (appVersion, coreVersion) =
+      val appVersion =
         withContext(Dispatchers.IO) {
           val pkgInfo = application.packageManager.getPackageInfo(application.packageName, 0)
-          "${pkgInfo.versionName} - ${appInfoProvider.buildCommit}" to ProxyCore.coreVersion
+          "${pkgInfo.versionName} - ${appInfoProvider.buildCommit}"
         }
-
-      uiState.update { it.copy(appVersion = appVersion, coreVersion = coreVersion) }
+      uiState.update { it.copy(appVersion = appVersion) }
+      val coreVersion =
+        try {
+          withTimeoutOrNull(10.seconds) { withCore { queryCoreVersion() } }
+        } catch (e: Exception) {
+          currentCoroutineContext().ensureActive()
+          Logger.w("Failed to query Concord version", e)
+          null
+        }
+      uiState.update { it.copy(coreVersion = coreVersion.orEmpty().ifBlank { "—" }) }
     }
   }
 

@@ -53,6 +53,26 @@ class ConcordClientTest {
   }
 
   @Test
+  fun helloKeepsServerVersionSeparateFromAppVersionAndBuild() = runBlocking {
+    withTimeout(5000) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val request = async { client.hello("3.3.1") }
+        val id = wire.next("core.hello").getValue("id")
+        wire.receive(
+          """"id":$id,"result":{
+            "protocol":1,"limits":{"maxMessage":1024},
+            "server":{"implementation":"concord","version":"0.2.0","build":"abc123"}
+          }""",
+        )
+        request.await()
+        assertThat(client.clientVersion).isEqualTo("3.3.1")
+        assertThat(client.serverVersion).isEqualTo("0.2.0")
+      }
+    }
+  }
+
+  @Test
   fun uncorrelatedErrorsLeavePendingRequestsAndSessionIntact() = runBlocking {
     withTimeout(5000) {
       val wire = Transport()

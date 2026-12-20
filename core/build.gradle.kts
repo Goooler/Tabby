@@ -6,6 +6,8 @@ import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
 
 plugins {
   id("tabby.android.library")
@@ -13,7 +15,6 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
-val concordVersion = libs.versions.concord.get()
 val concordPlatforms =
   providers.gradleProperty("tabby.abis").get().split(",").associateWith { abi ->
     when (abi) {
@@ -56,17 +57,14 @@ dependencies {
 val concordDir = layout.buildDirectory.dir("generated/concord")
 val prepareConcord =
   tasks.register<PrepareConcord>("prepareConcord") {
-    releaseTag = concordVersion
     abiTargets = concordPlatforms.mapValues { it.value.second }
-    artifacts = concord
+    artifacts = concord.incoming.artifacts.resolvedArtifacts.map { it.map(::ConcordArtifact) }
     checksums = layout.projectDirectory.file("concord/SHA256SUMS")
     destination = concordDir
   }
 
 android {
-  buildFeatures.buildConfig = true
   defaultConfig {
-    buildConfigField("String", "CONCORD_VERSION", "\"$concordVersion\"")
     @Suppress("ChromeOsAbiSupport") // tabby.abis includes x86_64 by default.
     ndk.abiFilters += concordPlatforms.keys
     externalNativeBuild.cmake.arguments += "-DANDROID_STL=none"
@@ -90,14 +88,17 @@ androidComponents {
 // CMake needs the header and libraries before the JNI sources are compiled.
 tasks.withType<ExternalNativeBuildJsonTask>().configureEach { dependsOn(prepareConcord) }
 
+class ConcordArtifact(artifact: ResolvedArtifactResult) {
+  @get:InputFile @get:PathSensitive(PathSensitivity.NONE) val file = artifact.file
+  @get:Input
+  val name =
+    "${(artifact.id.componentIdentifier as ModuleComponentIdentifier).module}.${file.extension}"
+}
+
 @CacheableTask
 abstract class PrepareConcord : DefaultTask() {
-  @get:Input abstract val releaseTag: Property<String>
   @get:Input abstract val abiTargets: MapProperty<String, String>
-
-  @get:InputFiles
-  @get:PathSensitive(PathSensitivity.NAME_ONLY)
-  abstract val artifacts: ConfigurableFileCollection
+  @get:Nested abstract val artifacts: ListProperty<ConcordArtifact>
 
   @get:InputFile
   @get:PathSensitive(PathSensitivity.NONE)
@@ -148,12 +149,9 @@ abstract class PrepareConcord : DefaultTask() {
   }
 
   private fun verifiedInputs(expected: Set<String>): Map<String, File> {
-    // Ivy may append the release tag to the asset name.
-    val suffix = "-${releaseTag.get()}"
-    val files = artifacts.associateBy {
-      it.nameWithoutExtension.removeSuffix(suffix) + "." + it.extension
-    }
-    check(files.size == artifacts.files.size) { "Duplicate Concord artifacts" }
+    val resolved = artifacts.get()
+    val files = resolved.associate { it.name to it.file }
+    check(files.size == resolved.size) { "Duplicate Concord artifacts" }
     check(files.keys == expected) {
       "Missing Concord artifacts: ${expected - files.keys}, unexpected: ${files.keys - expected}"
     }

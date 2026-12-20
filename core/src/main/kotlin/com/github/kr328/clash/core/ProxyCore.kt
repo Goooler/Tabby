@@ -10,6 +10,7 @@ import com.github.kr328.clash.core.concord.ConcordRuntime
 import com.github.kr328.clash.core.concord.ConcordVpn
 import com.github.kr328.clash.core.concord.StreamUpdate
 import com.github.kr328.clash.core.concord.Subscription
+import com.github.kr328.clash.core.concord.appVersion
 import com.github.kr328.clash.core.concord.init
 import com.github.kr328.clash.core.concord.number
 import com.github.kr328.clash.core.concord.prepareProfile
@@ -30,6 +31,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.net.InetSocketAddress
 import java.util.Date
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -45,7 +47,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 object ProxyCore {
-  val coreVersion = BuildConfig.CONCORD_VERSION
   @Volatile private var runtime: ConcordRuntime? = null
   val onTunFault
     get() = checkNotNull(runtime).onTunFault
@@ -110,6 +111,16 @@ object ProxyCore {
 
   fun onLowMemory() {
     runtime?.memory?.lowMemory()
+  }
+
+  suspend fun queryCoreVersion(): String {
+    runtime?.let {
+      return it.client.serverVersion
+    }
+    return ConcordClient().use { client ->
+      withTimeout(5.seconds) { client.hello(application.appVersion) }
+      client.serverVersion
+    }
   }
 
   fun queryTunnelState() = TunnelState(runtime?.mode ?: TunnelState.Mode.Rule)
@@ -245,9 +256,7 @@ object ProxyCore {
 
   fun subscribeLogcat(): Flow<LogMessage> = flow {
     ConcordClient().use { client ->
-      client.hello(
-        application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
-      )
+      client.hello(application.appVersion)
       client
         .watch(
           "log.watch",
