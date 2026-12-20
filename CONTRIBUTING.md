@@ -271,6 +271,12 @@ for module formatting. The root project applies `tabby.spotless` directly so
 `./gradlew :spotlessCheck` checks the root Gradle scripts
 and all Kotlin sources and Gradle scripts in `build-logic`.
 
+The application and Compose Multiplatform plugins add
+[Compose Lints](https://github.com/slackhq/compose-lints) to Android lint.
+Run `./gradlew --non-interactive lintDebug lintAndroidMain` to check both the
+app and libraries. The KMP task checks `commonMain` and `androidMain` in
+`:common`, `:ui` and its feature modules.
+
 Keep module-specific plugins, dependencies and build tasks in the module's
 `build.gradle.kts`.
 
@@ -357,7 +363,7 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 |----------------|------------------------------|------------------------------------------|
 | `check-style`  | `spotlessCheck`              | Check formatting                         |
 | `build-logic`  | `:build-logic:build`         | Build, validate and test convention plugins |
-| `lint`         | `lintDebug`                  | Run Android lint on the debug variant    |
+| `lint`         | `lintDebug lintAndroidMain`  | Check Android Debug and Compose KMP sources |
 | `unit-test`    | `test :ui:home:testAndroidHostTest` | Run unit and dashboard tests       |
 | `runtime-test` | `:core:connectedDebugAndroidTest` | Exercise Concord and VPN forwarding on an x86_64 emulator |
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |

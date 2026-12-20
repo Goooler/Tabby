@@ -49,7 +49,7 @@ import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineSwapVert
 import com.github.kr328.clash.ui.icon.BaselineSync
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import org.jetbrains.compose.resources.stringResource
@@ -73,6 +73,7 @@ internal fun ProvidersScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.resume()
     onStopOrDispose { viewModel.pause() }
@@ -90,12 +91,12 @@ internal fun ProvidersScreen(
 
 @Composable
 private fun ProvidersContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   providers: List<ProviderItemState>,
   currentTime: Long,
   onUpdateAll: () -> Unit,
   onUpdate: (Int, Provider) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   TabbyScaffold(
     title = stringResource(CommonRes.string.providers),
@@ -193,7 +194,7 @@ private fun Provider.text(): String {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun ProvidersContentPreview() {
   ProvidersContent(

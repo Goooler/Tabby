@@ -6,3 +6,7 @@ plugins {
 }
 
 configureAndroid()
+
+dependencies {
+  lintChecks(libs.compose.lint.checks)
+}

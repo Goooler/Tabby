@@ -84,24 +84,24 @@ import com.github.kr328.clash.ui.icon.OutlineCheckCircle
 import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.OutlineNotInterested
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
 import com.github.kr328.clash.ui.theme.TabbyDarkSurface
 import com.github.kr328.clash.ui.theme.TabbyLightStopped
 import com.github.kr328.clash.ui.theme.TabbyOnPrimary
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun HomeScreen(
-  modifier: Modifier = Modifier,
-  viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
   onOpenProxy: () -> Unit,
   onOpenProfiles: () -> Unit,
   onOpenProviders: () -> Unit,
   onOpenLogs: () -> Unit,
   onOpenSettings: () -> Unit,
   onOpenHelp: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
 ) {
   val trafficBlocked by viewModel.trafficBlocked.collectAsStateWithLifecycle()
   val coreRunning by viewModel.coreRunning.collectAsStateWithLifecycle()
@@ -140,6 +140,7 @@ internal fun HomeScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.resume()
     onStopOrDispose { viewModel.pause() }
@@ -168,14 +169,11 @@ internal fun HomeScreen(
 
 @Composable
 private fun HomeContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   coreRunning: Boolean,
-  trafficBlocked: Boolean = false,
   forwarded: String?,
   mode: String?,
   profileName: String?,
-  configuration: UiConfiguration = UiConfiguration(),
   hasProviders: Boolean,
   isTransitioning: Boolean,
   onToggleStatus: () -> Unit,
@@ -185,6 +183,9 @@ private fun HomeContent(
   onOpenLogs: () -> Unit,
   onOpenSettings: () -> Unit,
   onOpenHelp: () -> Unit,
+  modifier: Modifier = Modifier,
+  trafficBlocked: Boolean = false,
+  configuration: UiConfiguration = UiConfiguration(),
 ) {
   val darkTheme = isSystemInDarkTheme()
   val stoppedColor = if (darkTheme) TabbyDarkSurface else TabbyLightStopped
@@ -455,7 +456,7 @@ private val actionItemPaddingVertical = 15.dp
 private val actionIconSize = 30.dp
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun HomeContentRunningPreview() {
   HomeContent(
@@ -477,7 +478,7 @@ private fun HomeContentRunningPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun HomeContentStoppedPreview() {
   HomeContent(

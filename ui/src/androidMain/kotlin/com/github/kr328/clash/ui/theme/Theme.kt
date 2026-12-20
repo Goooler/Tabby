@@ -133,4 +133,4 @@ class TabbyThemeWrapper : PreviewWrapperProvider {
 
 @Preview(name = "Light", showBackground = true)
 @Preview(name = "Dark", showBackground = true, uiMode = UI_MODE_NIGHT_YES)
-annotation class PreviewTabby
+annotation class TabbyPreviews

@@ -43,7 +43,7 @@ import com.github.kr328.clash.settings.vpn_service_options
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineVpnLock
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.listPreference
@@ -211,7 +211,7 @@ private val AccessControlMode.summaryRes: StringResource
     }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun NetworkSettingsScreenPreview() {
   NetworkSettingsContent(
@@ -241,7 +241,7 @@ private fun NetworkSettingsScreenPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun NetworkSettingsScreenRunningPreview() {
   NetworkSettingsContent(

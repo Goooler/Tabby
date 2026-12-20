@@ -44,7 +44,7 @@ import com.github.kr328.clash.ui.component.Spacer
 import com.github.kr328.clash.ui.component.TabbyScaffold
 import com.github.kr328.clash.ui.icon.BaselineExtension
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import com.github.kr328.clash.ui.theme.tabbyDimens
 import io.github.g00fy2.quickie.ScanQRCode
@@ -56,10 +56,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun NewProfileScreen(
-  modifier: Modifier = Modifier,
-  viewModel: NewProfileViewModel = koinViewModel(),
   onProperties: (Uuid) -> Unit,
   onFinish: () -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: NewProfileViewModel = koinViewModel(),
 ) {
   val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,11 +109,11 @@ internal fun NewProfileScreen(
 
 @Composable
 private fun NewProfileContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   providers: List<ProfileProvider>,
   onCreate: (ProfileProvider) -> Unit,
   onDetail: (ProfileProvider.External) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   TabbyScaffold(
     title = stringResource(CommonRes.string.new_profile),
@@ -197,7 +197,7 @@ private fun ProfileProviderItem(
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun NewProfileContentPreview() {
   val providers =

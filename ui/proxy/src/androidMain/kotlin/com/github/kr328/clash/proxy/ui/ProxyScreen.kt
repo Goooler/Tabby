@@ -97,7 +97,7 @@ import com.github.kr328.clash.ui.icon.BaselineCircleCenter
 import com.github.kr328.clash.ui.icon.BaselineFlashOn
 import com.github.kr328.clash.ui.icon.BaselineMoreVert
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -127,6 +127,7 @@ internal fun ProxyScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     viewModel.refresh()
     onStopOrDispose {}
@@ -150,7 +151,6 @@ internal fun ProxyScreen(
 
 @Composable
 private fun ProxyContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   uiState: ProxyViewModel.UiState,
   selectedProxies: List<SelectedProxy>,
@@ -162,6 +162,7 @@ private fun ProxyContent(
   onOverrideModeSelected: (TunnelState.Mode?) -> Unit,
   onProxySelected: (Int, String) -> Unit,
   onProxyDelayTest: (Int, String) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   var menuVisible by remember { mutableStateOf(false) }
   var scrollSelectedToTopRequestVersion by remember { mutableIntStateOf(0) }
@@ -474,7 +475,7 @@ private fun ProxyItemCard(
         maxLines = 1,
         overflow = if (item.selected) TextOverflow.Clip else TextOverflow.Ellipsis,
       )
-      WeightSpacer(1f)
+      WeightSpacer()
       Text(
         modifier =
           Modifier.clip(CircleShape)
@@ -623,7 +624,7 @@ private fun columnsForProxyLine(proxyLine: Int): Int =
   }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun ProxyMenuSheetContentPreview() {
   Column {
@@ -641,7 +642,7 @@ private fun ProxyMenuSheetContentPreview() {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun ProxyContentPreview() {
   val groups = remember {

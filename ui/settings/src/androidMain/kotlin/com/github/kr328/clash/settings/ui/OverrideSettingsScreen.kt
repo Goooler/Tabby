@@ -105,7 +105,7 @@ import com.github.kr328.clash.ui.icon.TabbyIcons
 import com.github.kr328.clash.ui.nav.TabbyNavDisplay
 import com.github.kr328.clash.ui.nav.addIfNotLast
 import com.github.kr328.clash.ui.nav.rememberNavBackStackBuilder
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -129,6 +129,7 @@ internal fun OverrideSettingsScreen(
   viewModel: OverrideSettingsViewModel = koinViewModel<OverrideSettingsViewModel>(),
   onResetCompleted: () -> Unit,
 ) {
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     onStopOrDispose {
       viewModel.persist()
@@ -152,6 +153,7 @@ internal fun OverrideSettingsScreen(
           val configuration by viewModel.configuration.collectAsStateWithLifecycle()
           var showResetConfirmDialog by remember { mutableStateOf(false) }
 
+          @Suppress("ComposeViewModelForwarding") // Exposes only OverrideSettingsActions.
           OverrideSettingsContent(
             configuration = configuration,
             actions = viewModel,
@@ -206,13 +208,13 @@ internal fun OverrideSettingsScreen(
 private fun OverrideSettingsContent(
   configuration: ConfigurationOverride,
   actions: OverrideSettingsActions,
-  modifier: Modifier = Modifier,
   showResetConfirmDialog: Boolean,
   onShowResetConfirmDialogChange: (Boolean) -> Unit,
   onResetConfirmed: () -> Unit,
   onOpenEditableTextMap:
     (StringResource, Map<String, String>?, (Map<String, String>?) -> Unit) -> Unit,
   onOpenEditableTextList: (StringResource, List<String>?, (List<String>?) -> Unit) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
   TabbyScaffold(
@@ -839,7 +841,7 @@ interface OverrideSettingsActions {
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun OverrideSettingsContentPreview() {
   OverrideSettingsContent(

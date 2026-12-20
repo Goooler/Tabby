@@ -57,7 +57,7 @@ import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.OutlineLabel
 import com.github.kr328.clash.ui.icon.OutlineUpdate
 import com.github.kr328.clash.ui.icon.TabbyIcons
-import com.github.kr328.clash.ui.theme.PreviewTabby
+import com.github.kr328.clash.ui.theme.TabbyPreviews
 import com.github.kr328.clash.ui.theme.TabbyThemeWrapper
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -71,10 +71,10 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun PropertiesScreen(
   uuid: Uuid,
-  modifier: Modifier = Modifier,
-  viewModel: PropertiesViewModel = koinViewModel<PropertiesViewModel>(),
   onBrowseFiles: (Uuid) -> Unit,
   onFinish: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  viewModel: PropertiesViewModel = koinViewModel<PropertiesViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -93,6 +93,7 @@ internal fun PropertiesScreen(
     }
   }
 
+  @Suppress("ComposeViewModelForwarding") // The ViewModel is the effect key.
   LifecycleStartEffect(viewModel) {
     onStopOrDispose {
       viewModel.persist()
@@ -120,7 +121,6 @@ internal fun PropertiesScreen(
 
 @Composable
 private fun PropertiesContent(
-  modifier: Modifier = Modifier,
   snackbarHostState: SnackbarHostState,
   profile: Profile,
   processing: Boolean,
@@ -132,6 +132,7 @@ private fun PropertiesContent(
   onNameChanged: (String) -> Unit,
   onUrlChanged: (String) -> Unit,
   onIntervalChanged: (Long) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   var showExitWithoutSavingDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -283,7 +284,7 @@ private fun ExitWithoutSavingDialog(onConfirm: () -> Unit, onDismiss: () -> Unit
 }
 
 @PreviewWrapper(TabbyThemeWrapper::class)
-@PreviewTabby
+@TabbyPreviews
 @Composable
 private fun PropertiesContentPreview() {
   PropertiesContent(
