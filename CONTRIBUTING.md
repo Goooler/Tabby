@@ -381,7 +381,11 @@ Build runs on pull requests, pushes to `trunk` and manual dispatches.
 | `build`        | `androidApp:assembleRelease` | Package and verify Concord APKs          |
 | `final-status` | —                            | Combine all required checks              |
 
-Only Build runs the emulator tests. Build and the tag-triggered Release workflow
+Only Build runs the emulator tests. The `runtime-test` job builds x86_64
+Debug and test APKs while the API 35 emulator is being prepared. The tests
+start once both are ready. Release builds still cover both ABIs.
+
+Build and the tag-triggered Release workflow
 run `python3 .github/check_concord_apks.py` after packaging to check
 signatures, 16 KB zip alignment, ABI splits and packaged native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
