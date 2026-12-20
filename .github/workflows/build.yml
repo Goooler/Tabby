@@ -68,6 +68,15 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Start building x86_64 APKs while the emulator is prepared
+        run: |
+          # The emulator action runs in another shell, so pass the build result through a file.
+          (
+            status=0
+            ./gradlew --non-interactive -Ptabby.abis=x86_64 \
+              :core:assembleDebugAndroidTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest || status=$?
+            echo "$status" > "$RUNNER_TEMP/apks.status"
+          ) > "$RUNNER_TEMP/apks.log" 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -75,7 +84,10 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            ./gradlew --non-interactive :core:connectedDebugAndroidTest androidApp:assembleDebug androidApp:assembleDebugAndroidTest
+            timeout 12m sh -c 'until test -s "$RUNNER_TEMP/apks.status"; do sleep 1; done'
+            cat "$RUNNER_TEMP/apks.log"
+            test "$(cat "$RUNNER_TEMP/apks.status")" = 0
+            ./gradlew --non-interactive -Ptabby.abis=x86_64 :core:connectedDebugAndroidTest
             python3 .github/test_concord_vpn.py "$(adb get-serialno)"
 
   build:
