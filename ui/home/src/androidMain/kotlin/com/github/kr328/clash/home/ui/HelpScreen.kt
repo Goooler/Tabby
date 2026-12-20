@@ -49,7 +49,7 @@ import com.github.kr328.clash.home.tips_help
 import com.github.kr328.clash.home.update_available
 import com.github.kr328.clash.home.vm.HelpViewModel
 import com.github.kr328.clash.ui.component.TabbyScaffold
-import com.github.kr328.clash.ui.icon.BaselineStack
+import com.github.kr328.clash.ui.icon.BaselineConcord
 import com.github.kr328.clash.ui.icon.BaselineUpdate
 import com.github.kr328.clash.ui.icon.OutlineInfo
 import com.github.kr328.clash.ui.icon.TabbyIcons
@@ -182,7 +182,7 @@ private fun HelpContent(
           summary = { Text(uiState.coreVersion) },
           icon = {
             Icon(
-              imageVector = TabbyIcons.BaselineStack,
+              imageVector = TabbyIcons.BaselineConcord,
               contentDescription = null,
             )
           },
