@@ -75,7 +75,7 @@ androidApp → ui/*
 3. Install required tools:
    - JDK 21 or above
    - Android SDK (set `sdk.dir` in `local.properties`)
-   - NDK `29.0.14206865` and CMake `4.1.2` for the JNI bridge
+   - NDK `30.0.16248370` and CMake `4.1.2` for the JNI bridge
 4. Create `local.properties` in the project root:
    ```properties
    sdk.dir=/path/to/android-sdk
