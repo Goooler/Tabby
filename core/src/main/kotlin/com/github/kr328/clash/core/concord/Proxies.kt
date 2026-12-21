@@ -24,19 +24,24 @@ private fun JsonObject.named(key: String) =
 
 internal class Proxies(private val client: ConcordClient) {
   private data class Snapshot(
-    val data: JsonObject = JsonObject(emptyMap()),
+    val groups: Map<String, JsonObject> = emptyMap(),
+    val nodes: Map<String, JsonObject> = emptyMap(),
+    val order: List<String> = emptyList(),
     val delays: ConcurrentHashMap<String, Int> = ConcurrentHashMap(),
-  ) {
-    val groups = data.named("groups")
-    val nodes = data.named("nodes")
-    val order = data.array("order").map { it.jsonPrimitive.content }
-  }
+  )
 
   private val updates = Mutex()
   @Volatile private var snapshot = Snapshot()
 
   suspend fun refresh() = updates.withLock {
-    snapshot = Snapshot(client.call("proxy.groups").jsonObject, snapshot.delays)
+    val data = client.call("proxy.groups").jsonObject
+    snapshot =
+      Snapshot(
+        groups = data.named("groups"),
+        nodes = data.named("nodes"),
+        order = data.array("order").map { it.jsonPrimitive.content },
+        delays = snapshot.delays,
+      )
   }
 
   suspend fun watch() {
@@ -49,10 +54,17 @@ internal class Proxies(private val client: ConcordClient) {
   suspend fun reset() = updates.withLock { snapshot = Snapshot() }
 
   suspend fun updateNetwork(clearDelays: Boolean, update: suspend () -> Unit) = updates.withLock {
-    // Snapshot before the RPC. It can invalidate in-flight probes before its reply arrives.
-    val delays = if (clearDelays) ConcurrentHashMap() else ConcurrentHashMap(snapshot.delays)
-    update()
-    snapshot = snapshot.copy(delays = delays)
+    // Readers don't take the mutex. Publish a copy before the RPC can invalidate old probes.
+    val previous = snapshot
+    snapshot = previous.copy(delays = ConcurrentHashMap(previous.delays))
+    try {
+      update()
+    } catch (e: Exception) {
+      // Probes already in flight still write to the original map.
+      snapshot = previous
+      throw e
+    }
+    if (clearDelays) snapshot = previous.copy(delays = ConcurrentHashMap())
   }
 
   fun names(mode: TunnelState.Mode, selectable: Boolean): List<String> {

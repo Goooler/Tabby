@@ -2,6 +2,8 @@ package com.github.kr328.clash.core.concord
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import com.github.kr328.clash.core.model.ProxySort
 import kotlin.time.Duration.Companion.milliseconds
@@ -94,7 +96,7 @@ class ProxiesTest {
   }
 
   @Test
-  fun dnsUpdateIgnoresBatchFailureBeforeRpcReply() = runBlocking {
+  fun dnsUpdateKeepsDelayVisibleWhenBatchFailsBeforeRpcReply() = runBlocking {
     withTimeout(5.seconds) {
       val wire = Transport()
       ConcordClient(wire).use { client ->
@@ -119,6 +121,9 @@ class ProxiesTest {
         )
         // Cancellation confirms the entire batch was consumed before we release the RPC reply.
         wire.next("$/cancel")
+        assertThat(runtime.proxies.group("Pick", ProxySort.Default).proxies.first().delay)
+          .isEqualTo(18)
+
         wire.reply(networkFrame, "{}")
         update.await()
         wire.reply(wire.next("proxy.groups"), groupsJson)
@@ -126,6 +131,32 @@ class ProxiesTest {
 
         assertThat(runtime.proxies.group("Pick", ProxySort.Default).proxies.first().delay)
           .isEqualTo(18)
+      }
+    }
+  }
+
+  @Test
+  fun rejectedInterfaceChangeKeepsInFlightProbeResults() = runBlocking {
+    withTimeout(5.seconds) {
+      val wire = Transport()
+      ConcordClient(wire).use { client ->
+        val runtime = ConcordRuntime(client, null)
+        refresh(runtime.proxies, wire)
+        val probe = async { runtime.proxies.test("Pick", "DIRECT") }
+        val probeFrame = wire.next("delay.test")
+
+        val update = async {
+          runCatching { runtime.updateNetwork(emptyList(), interfaceChanged = true) }
+        }
+        val id = wire.next("network.update").getValue("id")
+        wire.receive(""""id":$id,"error":{"code":-32602,"message":"rejected"}""")
+        assertThat(update.await()).isFailure().isInstanceOf<RpcException>()
+
+        wire.reply(probeFrame, """{"name":"DIRECT","value":23}""")
+        wire.reply(wire.next("proxy.groups"), groupsJson)
+        probe.await()
+        assertThat(runtime.proxies.group("Pick", ProxySort.Default).proxies.first().delay)
+          .isEqualTo(23)
       }
     }
   }
