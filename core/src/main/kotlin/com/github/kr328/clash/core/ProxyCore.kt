@@ -15,7 +15,6 @@ import com.github.kr328.clash.core.concord.init
 import com.github.kr328.clash.core.concord.number
 import com.github.kr328.clash.core.concord.prepareProfile
 import com.github.kr328.clash.core.concord.providers
-import com.github.kr328.clash.core.concord.strings
 import com.github.kr328.clash.core.concord.text
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.FetchStatus
@@ -134,15 +133,7 @@ object ProxyCore {
   fun queryTrafficTotal() = runtime?.traffic?.value?.total ?: Traffic(0)
 
   suspend fun notifyDnsChanged(dns: List<String>, interfaceChanged: Boolean) {
-    runtime
-      ?.client
-      ?.call(
-        "network.update",
-        buildJsonObject {
-          put("dnsServers", strings(dns))
-          put("interfaceChanged", interfaceChanged)
-        },
-      )
+    runtime?.updateNetwork(dns, interfaceChanged)
   }
 
   fun queryGroupNames(excludeNotSelectable: Boolean): List<String> =

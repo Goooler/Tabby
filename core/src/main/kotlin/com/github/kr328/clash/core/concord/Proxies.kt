@@ -8,7 +8,6 @@ import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,30 +23,49 @@ private fun JsonObject.named(key: String) =
   array(key).map { it.jsonObject }.associateBy { it.getValue("name").jsonPrimitive.content }
 
 internal class Proxies(private val client: ConcordClient) {
-  private class Snapshot(
-    data: JsonObject = JsonObject(emptyMap()),
+  private data class Snapshot(
+    val groups: Map<String, JsonObject> = emptyMap(),
+    val nodes: Map<String, JsonObject> = emptyMap(),
+    val order: List<String> = emptyList(),
     val delays: ConcurrentHashMap<String, Int> = ConcurrentHashMap(),
-  ) {
-    val groups = data.named("groups")
-    val nodes = data.named("nodes")
-    val order = data.array("order").map { it.jsonPrimitive.content }
-  }
+  )
 
   private val updates = Mutex()
   @Volatile private var snapshot = Snapshot()
 
   suspend fun refresh() = updates.withLock {
-    snapshot = Snapshot(client.call("proxy.groups").jsonObject, snapshot.delays)
+    val data = client.call("proxy.groups").jsonObject
+    snapshot =
+      Snapshot(
+        groups = data.named("groups"),
+        nodes = data.named("nodes"),
+        order = data.array("order").map { it.jsonPrimitive.content },
+        delays = snapshot.delays,
+      )
   }
 
-  suspend fun watch(lifetime: Job) {
-    client.watch("proxy.watch", cancelAfter = lifetime).collect {
+  suspend fun watch() {
+    client.watch("proxy.watch").collect {
       // Re-read on deltas so removals, ordering and nested group changes are applied together.
       refresh()
     }
   }
 
   suspend fun reset() = updates.withLock { snapshot = Snapshot() }
+
+  suspend fun updateNetwork(clearDelays: Boolean, update: suspend () -> Unit) = updates.withLock {
+    // Readers don't take the mutex. Publish a copy before the RPC can invalidate old probes.
+    val previous = snapshot
+    snapshot = previous.copy(delays = ConcurrentHashMap(previous.delays))
+    try {
+      update()
+    } catch (e: Exception) {
+      // Probes already in flight still write to the original map.
+      snapshot = previous
+      throw e
+    }
+    if (clearDelays) snapshot = previous.copy(delays = ConcurrentHashMap())
+  }
 
   fun names(mode: TunnelState.Mode, selectable: Boolean): List<String> {
     if (mode == TunnelState.Mode.Direct) return emptyList()
@@ -112,7 +130,7 @@ internal class Proxies(private val client: ConcordClient) {
   }
 
   suspend fun test(group: String, proxy: String? = null) {
-    val current = snapshot
+    val current = updates.withLock { snapshot }
     val info = checkNotNull(current.groups[group]) { "Unknown group $group" }
     val params = buildJsonObject {
       info.text("testUrl")?.takeIf(String::isNotBlank)?.let { put("url", it) }

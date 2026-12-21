@@ -10,7 +10,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -143,7 +142,6 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
     id: Long,
     method: String,
     params: JsonObject,
-    cancelAfter: Job? = null,
   ): JsonElement = requests.withPermit {
     currentCoroutineContext().ensureActive()
     val reply = CompletableDeferred<JsonElement>()
@@ -156,11 +154,11 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
       // An uncorrelated error cannot tell us which call, if any, will never get a reply.
       withTimeoutOrNull(2.minutes) { reply.await() }
         ?: run {
-          cancel(id, cancelAfter)
+          cancel(id)
           throw IOException("Concord request timed out: $method")
         }
     } catch (e: CancellationException) {
-      cancel(id, cancelAfter)
+      cancel(id)
       throw e
     } finally {
       synchronized(this) { pending.remove(id) }
@@ -170,21 +168,19 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
   fun watch(
     method: String,
     params: JsonObject = JsonObject(emptyMap()),
-    cancelAfter: Job? = null,
   ): Flow<StreamUpdate> = flow {
     // Register the sub before granting credit. A resync may follow the last batch on the same
     // credit.
     val options = JsonObject(params + ("credit" to JsonPrimitive(0)))
     while (true) {
       val id = nextId.incrementAndGet()
-      val result = request(id, method, options, cancelAfter).jsonObject
+      val result = request(id, method, options).jsonObject
       val sub = result.getValue("sub").jsonPrimitive.long
       val events = Channel<JsonObject>(2)
       synchronized(this@ConcordClient) {
         failure?.let { throw it }
         streams[sub] = events
       }
-      var resync = false
       try {
         emit(StreamUpdate.Snapshot(result["snapshot"]))
         var expected = 1L
@@ -201,7 +197,6 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
             batch["resync"]?.jsonPrimitive?.booleanOrNull == true ||
               batch.getValue("seq").jsonPrimitive.long != expected++
           ) {
-            resync = true
             break
           }
           emit(
@@ -213,17 +208,12 @@ internal class ConcordClient(private val transport: ConcordTransport = NativeTra
         }
       } finally {
         synchronized(this@ConcordClient) { streams.remove(sub) }
-        cancel(id, if (resync) null else cancelAfter)
+        cancel(id)
       }
     }
   }
 
-  private fun cancel(id: Long, after: Job? = null) {
-    if (after != null) {
-      // Completion handlers run after finally blocks, including on parent cancellation.
-      after.invokeOnCompletion { cancel(id) }
-      return
-    }
+  private fun cancel(id: Long) {
     // Concord cancels by original request id, including streams that already returned a sub.
     if (synchronized(this) { failure == null }) {
       try {

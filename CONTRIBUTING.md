@@ -107,8 +107,8 @@ ABI list for releases. The packaging check independently requires both
 `arm64-v8a` and `x86_64`.
 
 [Renovate](.github/renovate.json5) tracks stable `android-v` releases and updates only `concord` in
-`gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
-disabled. For a manual upgrade, change the same catalog entry.
+`gradle/libs.versions.toml`. Each update opens a PR with automatic merging disabled.
+For a manual upgrade, change the same catalog entry.
 
 For every Concord update, check the JNI bridge against the pinned C header
 (`concord.h`) and the JSON-RPC client against the pinned schema (`api.json`).
@@ -119,14 +119,17 @@ and adapt the bindings before updating the affected hashes in `core/concord/SHA2
 To obtain the new hashes, substitute the proposed tag in this command.
 
 ```bash
-gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
+gh release view android-v0.1.1+3 -R Goooler/concord --json assets \
   --jq '.assets[] | select(.name == "concord.h" or .name == "api.json")
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
 
-Check the Build results for both ABI splits and the universal APK. Verify the
-packaged libraries against the manifests and run `zipalign -c -P 16 4 <apk>`
-on each APK. The fork checks ELF alignment before publishing.
+After building Release, run `python3 .github/scripts/check_concord_apks.py`. Both the
+Build and Release workflows use this check for the two ABI splits and the
+universal APK. It verifies signing, ZIP alignment and packaged library hashes.
+Review the job summary for APK sizes and each library's ELF and compressed
+bytes. A warning compares `libconcord.so` with the upstream size budget.
+The fork checks ELF alignment before publishing.
 
 ### Profiles and runtime
 
@@ -148,13 +151,22 @@ fails, keep the descriptor and the profile and override receivers alive. Report
 the blocked state separately from service liveness so users can recover or stop.
 Only a successful commit starts the reader. Proxy-only startup errors stop the service.
 
-Tabby builds and validates the merged profile before switching. The embedded core can
-install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
-before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
-closes connections and applies an idle REJECT profile to retire DNS, providers and the
-controller. Keep the native `proxy.watch` subscription until cleanup finishes, even
-when Android cancels the service. Removing the last route subscriber during
-`engine.stop` can [deadlock Concord](https://github.com/concord-net/concord/issues/35).
+Tabby stores the subscription snapshot and temporary Concord recipe in
+`profile-snapshots/` under the Concord home. Each preparation deletes its own
+pair on exit. Only the background process clears abandoned pairs at startup,
+before concurrent subscription validation and profile loading can begin.
+`config.validate` and `config.apply` read the same recipe via file paths.
+The Android overlay must explicitly delete unsupported and host-owned settings
+because a recipe retains unmodified source keys. Validation runs before switching.
+
+If the core rejects an apply and installs its fallback, it closes existing
+client connections and refuses new ones. Intercepted DNS and the core's own
+downloads and probes can still run. Tabby stops listeners and the TUN reader
+before committing and holds the Android VPN descriptor across reloads.
+On shutdown Tabby closes connections and applies an idle REJECT profile to
+retire DNS, providers and the controller. Cancel watches when their collectors
+exit. The pinned core fixes
+the [route subscription deadlock](https://github.com/concord-net/concord/issues/35).
 
 External proxy and rule providers can publish asynchronously after `config.apply`.
 Subscribe to `events.watch` before applying and check `provider.list` on snapshots
@@ -206,15 +218,17 @@ rapid restarts, revocation and late cleanup.
 
 Each successful VPN profile commit owns an `engine.state` subscription. A reported
 TUN fault retires the reader and listeners while the Android descriptor stays
-open for recovery. The pinned release predates upstream commit `fcc50791`, so it
-can miss read failures after startup. The device test injects the fault event
-and uses native listeners and a socket pair to verify cleanup and recovery.
+open for recovery. The pinned release includes upstream commit `fcc50791`,
+which retries temporary reads and reports a stopped stack. The device test
+injects the fault event and uses native listeners and a socket pair to verify
+cleanup and recovery. It does not trigger a real TUN read failure.
 
 Dynamic notifications reuse the runtime's `traffic.watch` samples. Pause the
 notification collector while the screen is off and continue to publish profile
 changes. Keep memory pressure handling scoped to the current runtime. UI hiding
 does not signal pressure. Only critical pressure calls `core.releaseMemory`
-during normal operation because it resets outbound sessions in this release.
+during forwarding. Manual release trims buffer pools and returns free heap
+memory while keeping active outbound sessions open.
 
 ### Bridge and runtime tests
 
@@ -235,7 +249,7 @@ Use an existing API 31+ emulator. Replace `emulator-5554` with its serial.
 
 ```sh
 ./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest
-python3 .github/test_concord_vpn.py emulator-5554
+python3 .github/scripts/test_concord_vpn.py emulator-5554
 ```
 
 The script stops before installation if it detects Tabby or its test package,
@@ -244,7 +258,7 @@ VPN consent and removes both packages on exit.
 It probes from the shell UID. A loopback fixture distinguishes direct requests
 from requests routed through the SOCKS5 proxy and never forwards to the Internet.
 The test covers blocked startup, repair, background process death, invalid live
-reload and stop. It terminates only the target app's worker and requires a new
+reload, stop and restart. It terminates only the target app's worker and requires a new
 worker PID, a new Android VPN network and the same SOCKS5 exit without a start
 command.
 
@@ -386,7 +400,7 @@ Debug and test APKs while the API 35 emulator is being prepared. The tests
 start once both are ready. Release builds still cover both ABIs.
 
 Build and the tag-triggered Release workflow
-run `python3 .github/check_concord_apks.py` after packaging to check
+run `python3 .github/scripts/check_concord_apks.py` after packaging to check
 signatures, 16 KB zip alignment, ABI splits and packaged native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
 

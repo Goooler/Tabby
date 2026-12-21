@@ -16,7 +16,11 @@ import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,6 +28,57 @@ import org.junit.rules.TemporaryFolder
 class ProfilesTest {
   @get:Rule val folder = TemporaryFolder()
   private val defaults = ConfigurationOverride()
+
+  @Test
+  fun startupCleanupOnlyRemovesGeneratedSnapshots() {
+    val home = folder.root
+    val snapshots = folder.newFolder("profile-snapshots")
+    val imported = folder.newFolder("imported")
+    val keep =
+      listOf(
+        folder.newFile("config.yaml"),
+        folder.newFile("profile-work.yaml"),
+        folder.newFile("profile-123.txt"),
+        folder.newFolder("profile-456.json"),
+        imported.resolve("profile-123.yaml").apply { writeText("user profile") },
+      )
+    val stale =
+      listOf(home, snapshots).flatMap { directory ->
+        listOf("profile-123.yaml", "profile-123.json").map {
+          directory.resolve(it).apply { writeText("temporary") }
+        }
+      }
+
+    clearStaleProfileSnapshots(home)
+
+    for (file in stale) assertThat(file.exists(), file.name).isFalse()
+    for (file in keep) assertThat(file.exists(), file.name).isTrue()
+  }
+
+  @Test
+  fun systemDnsFollowsTheProfileAndExplicitOverrideWithoutDuplicates() {
+    fun servers(enabled: Boolean, append: Boolean? = null, system: Boolean = false): List<String> {
+      val base = buildJsonObject {
+        putJsonObject("dns") {
+          put("enable", enabled)
+          val servers = if (system) listOf("1.1.1.1", "system://") else listOf("1.1.1.1")
+          put("nameserver", strings(servers))
+        }
+      }
+      val override =
+        ConfigurationOverride(app = ConfigurationOverride.App(appendSystemDns = append))
+      return androidOverlay(folder.root, base, override, defaults)
+        .config
+        .obj("dns")
+        .array("nameserver")
+        .map { it.jsonPrimitive.content }
+    }
+
+    assertThat(servers(true)).containsExactly("1.1.1.1")
+    assertThat(servers(false)).containsExactly("1.1.1.1", "system://")
+    assertThat(servers(false, append = false)).containsExactly("1.1.1.1")
+    assertThat(servers(true, append = true, system = true)).containsExactly("1.1.1.1", "system://")
+  }
 
   @Test
   fun overlayRetainsNestedValuesAndRestrictsListeners() {
@@ -71,6 +126,35 @@ class ProfilesTest {
       assertThat(dns.text("ipv6")).isEqualTo("false")
       assertThat(dns.array("nameserver")).isEqualTo(strings(listOf("1.1.1.1", "system://")))
     }
+  }
+
+  @Test
+  fun recipeRemovesHostSettingsAndReplacesFilteredSections() {
+    val source = folder.newFile("source.yaml")
+    val base =
+      Json.parseToJsonElement(
+          """
+        {
+          "external-controller": "0.0.0.0:8080", "secret": "subscription",
+          "tun": {"enable": true, "stack": "gvisor"},
+          "mixed-port": 7890, "proxies": null, "rule": null
+        }
+        """,
+        )
+        .jsonObject
+    val overlay = androidOverlay(folder.root, base, defaults, defaults)
+    val recipe = overlay.recipe(source, base).obj("compose")
+    assertThat(recipe.obj("source").text("path")).isEqualTo(source.absolutePath)
+    val edits = recipe.array("patch").map { it.jsonObject }.associateBy { it.text("path") }
+    assertThat(edits.getValue("/external-controller").text("op")).isEqualTo("delete")
+    assertThat(edits.getValue("/secret").text("op")).isEqualTo("delete")
+    val tun = edits.getValue("/tun")
+    assertThat(tun.text("op")).isEqualTo("replace")
+    assertThat(tun.obj("value")).doesNotContainKey("stack")
+    assertThat(tun.obj("value").flag("enable")).isFalse()
+    assertThat(edits).doesNotContainKey("/mixed-port")
+    assertThat(edits).doesNotContainKey("/proxies")
+    assertThat(edits).doesNotContainKey("/rule")
   }
 
   @Test

@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,7 +33,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonObject
 
 internal class ConcordRuntime(
   val client: ConcordClient,
@@ -64,16 +62,13 @@ internal class ConcordRuntime(
   private lateinit var scope: CoroutineScope
 
   suspend fun run(block: suspend () -> Unit) = coroutineScope {
-    // Concord can deadlock if the last route subscriber leaves during engine.stop.
-    // Keep the native subscription through shutdown even when the service is cancelled.
-    val lifetime = coroutineContext.job
     try {
       client.whileConnected {
         coroutineScope {
           scope = this
           client.call("traffic.reset")
           launch { memory.collect(client::reportPressure) }
-          launch { proxies.watch(lifetime) }
+          launch { proxies.watch() }
           launch {
             client.watch("traffic.watch").collect { update ->
               val data =
@@ -105,6 +100,18 @@ internal class ConcordRuntime(
     }
   }
 
+  suspend fun updateNetwork(dns: List<String>, interfaceChanged: Boolean) {
+    proxies.updateNetwork(clearDelays = interfaceChanged) {
+      client.call(
+        "network.update",
+        buildJsonObject {
+          put("dnsServers", strings(dns))
+          put("interfaceChanged", interfaceChanged)
+        },
+      )
+    }
+  }
+
   suspend fun load(
     dir: File,
     persistent: ConfigurationOverride,
@@ -126,22 +133,22 @@ internal class ConcordRuntime(
         session(),
         selections,
         systemProxy = vpn?.systemProxy,
-      ) { params, ignored ->
-        // A rejected embedded apply can install DIRECT before its error is delivered.
-        // Never let a live listener or inherited TUN observe that intermediate state.
+      ) { params, overlay ->
+        // The fallback refuses client traffic, but a successful apply may still be
+        // waiting for providers. Resume listeners and the TUN only after publication.
         tunMonitor?.cancel()
         activeProfile = null
         try {
           withTimeout(1.minutes) {
             if (applied) pause(client)
             applied = true
-            val general = client.applyProfile(params)
+            val general = client.applyProfile(params, overlay)
             mode =
               Json.decodeFromJsonElement(TunnelState.Mode.serializer(), general.getValue("mode"))
             proxies.reset()
             proxies.refresh()
             if (vpn != null) vpn.start(client) else client.call("engine.start")
-            ignoredSettings = ignored
+            ignoredSettings = overlay.ignored
             activeProfile = dir.name
             if (vpn != null) tunMonitor = scope.launch { monitorTun() }
           }
@@ -252,29 +259,21 @@ internal class ConcordRuntime(
     pause(connection)
     // This ABI has no shutdown RPC. Replacing the profile retires provider workers and DNS.
     val idle = client.home.resolve("idle.yaml")
-    idle.writeText("rules:\n  - MATCH,REJECT\n")
-    connection.call(
-      "config.apply",
-      buildJsonObject {
-        put("profile", profileRef(idle))
-        putJsonObject("overlay") {
-          put("mode", "rule")
-          put("geo-auto-update", false)
-          putJsonObject("dns") {
-            put("enable", false)
-            put("listen", "")
-          }
-          putJsonObject("profile") {
-            put("store-selected", false)
-            put("store-fake-ip", false)
-          }
-        }
-        putJsonObject("host") {
-          put("externalController", "")
-          put("secret", "")
-        }
-      },
+    idle.writeText(
+      """
+      mode: rule
+      geo-auto-update: false
+      dns: {enable: false, listen: ""}
+      profile: {store-selected: false, store-fake-ip: false}
+      rules: ['MATCH,REJECT']
+      """
+        .trimIndent(),
     )
+    val host = buildJsonObject {
+      put("externalController", "")
+      put("secret", "")
+    }
+    connection.call("config.apply", wholeProfile(idle, host))
     if (clearNetwork)
       connection.call("network.update", buildJsonObject { put("dnsServers", strings(emptyList())) })
     connection.call("core.releaseMemory")

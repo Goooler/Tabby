@@ -3,6 +3,7 @@ package com.github.kr328.clash.core.concord
 import androidx.core.content.FileProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.each
 import assertk.assertions.endsWith
@@ -60,6 +61,57 @@ class SubscriptionTest {
     source.writeText("")
     assertThat(runCatching { subscription.fetch(dir, url, true) }).isFailure()
     assertThat(file.length()).isPositive()
+  }
+
+  @Test
+  fun typedSubscriptionRefreshPreservesFilteredOrderOnRejection() = runBlocking {
+    withTimeout(15.seconds) {
+      val context = InstrumentationRegistry.getInstrumentation().targetContext
+      val dir = context.filesDir.resolve("imported/filtered")
+      dir.deleteRecursively()
+      val source = context.cacheDir.resolve("profiles").apply { mkdirs() }.resolve("filtered.yaml")
+      val url =
+        FileProvider.getUriForFile(context, context.packageName + ".profiles", source).toString()
+      val subscription = Subscription(context) {}
+      val profile =
+        """
+        dns: {enable: true, prefer-h3: false, nameserver: [127.0.0.1]}
+        proxies:
+          - {name: z-1.eu, type: socks5, server: 127.0.0.1, port: 1}
+          - {name: skip/me, type: socks5, server: 127.0.0.1, port: 2}
+          - {name: a_2, type: socks5, server: 127.0.0.1, port: 3}
+        proxy-groups:
+          - {name: Pick, type: select, include-all-proxies: true, filter: '^[\w-\.]+$'}
+        rules: ['MATCH,Pick']
+        """
+          .trimIndent()
+      ConcordClient().use { client ->
+        client.init(context)
+        val runtime = ConcordRuntime(client, null)
+        val blank = ConfigurationOverride()
+        fun members() = runtime.proxies.group("Pick", ProxySort.Default).proxies.map { it.name }
+        suspend fun load(text: String, refresh: Boolean) {
+          source.writeText(text)
+          subscription.fetch(dir, url, refresh)
+          runtime.load(dir, blank, blank, emptyMap())
+        }
+        runtime.run {
+          load(profile, false)
+          assertThat(members()).containsExactly("a_2", "z-1.eu")
+          val updated = profile.replace("a_2", "b_3")
+          load(updated, true)
+          assertThat(members()).containsExactly("b_3", "z-1.eu")
+          assertThat(runtime.select(dir.name, "Pick", "z-1.eu")).isTrue()
+          val failure = runCatching {
+            load(profile.replace("prefer-h3: false", "prefer-h3: []"), true)
+          }
+          assertThat(failure.exceptionOrNull()?.message.orEmpty()).contains("prefer-h3")
+          assertThat(runtime.activeProfile).isEqualTo(dir.name)
+          assertThat(members()).containsExactly("b_3", "z-1.eu")
+          assertThat(runtime.proxies.group("Pick", ProxySort.Default).now).isEqualTo("z-1.eu")
+        }
+      }
+    }
   }
 
   @Test

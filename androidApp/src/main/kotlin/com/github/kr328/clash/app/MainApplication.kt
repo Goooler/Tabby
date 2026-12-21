@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import co.touchlab.kermit.Logger
 import com.github.kr328.clash.app.di.appModule
+import com.github.kr328.clash.core.concord.clearStaleProfileSnapshots
 import com.github.kr328.clash.core.database.initializeDatabase
 import com.github.kr328.clash.crash.di.crashModule
 import com.github.kr328.clash.glue.remote.Remote
@@ -31,6 +32,7 @@ class MainApplication : Application() {
     Logger.setTag("Tabby")
 
     val processName = getProcessName()
+    if (processName == "$packageName:background") clearStaleProfileSnapshots(coreDir)
     if (processName != packageName) {
       initializeDatabase(this)
     }

@@ -25,7 +25,6 @@
       matchPackageNames: ['Goooler/concord'],
       pinDigests: false,
       separateMajorMinor: false,
-      draftPR: true,
       automerge: false,
     },
   ],

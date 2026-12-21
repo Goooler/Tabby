@@ -10,7 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsAtLeast
-import assertk.assertions.containsExactly
 import assertk.assertions.each
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFailure
@@ -30,12 +29,15 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -44,10 +46,10 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.parcelableCreator
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Test
 
@@ -93,45 +95,84 @@ class ConcordSmokeTest {
   }
 
   @Test
-  fun proxySubscriptionOutlivesShutdownOnReturnAndCancellation() = runBlocking {
+  fun duplicateIdsStayReservedUntilWatchCancellation() = runBlocking {
+    withTimeout(5.seconds) {
+      NativeTransport().use { wire ->
+        suspend fun request(id: Int, method: String, params: String = "{}"): JsonObject {
+          val frame = """{"jsonrpc":"2.0","id":$id,"method":"$method","params":$params}"""
+          check(wire.send(frame.encodeToByteArray()))
+          return Json.parseToJsonElement(wire.frames.first().decodeToString()).jsonObject
+        }
+        val hello = """{"protocol":{"min":1,"max":1},"client":{"name":"Tabby","version":"test"}}"""
+        assertThat(request(1, "core.hello", hello).obj("result").number("protocol")).isEqualTo(1L)
+        val watch = request(2, "route.watch", """{"credit":0}""")
+        assertThat(watch.obj("result")["sub"]).isNotNull()
+        for (method in listOf("engine.state", "unknown.method")) {
+          val duplicate = request(2, method)
+          assertThat(duplicate["id"]).isEqualTo(JsonNull)
+          assertThat(duplicate.obj("error").number("code")).isEqualTo(-32600L)
+        }
+        val cancel = """{"jsonrpc":"2.0","method":"$/cancel","params":{"id":2}}"""
+        check(wire.send(cancel.encodeToByteArray()))
+        // The stream task releases its ID asynchronously after cancellation.
+        var reply = request(2, "core.hello", hello)
+        while (reply["id"] == JsonNull) {
+          delay(10.milliseconds)
+          reply = request(2, "core.hello", hello)
+        }
+        assertThat(reply.number("id")).isEqualTo(2L)
+        assertThat(reply.obj("result").number("protocol")).isEqualTo(1L)
+      }
+    }
+  }
+
+  @Test
+  fun lastRouteSubscriberCanLeaveBeforeStop() = runBlocking {
+    withTimeout(30.seconds) {
+      ConcordClient().use { client ->
+        client.init(context)
+        for (method in listOf("proxy.watch", "route.watch")) {
+          // The last subscriber used to race the route reset in engine.stop (Concord #35).
+          repeat(256) {
+            client.watch(method).first()
+            client.call("engine.stop")
+          }
+          ConcordClient().use { second ->
+            second.hello(client.clientVersion)
+            assertThat(second.serverVersion).isEqualTo(client.serverVersion)
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun shutdownRetiresTheProfileOnReturnAndCancellation() = runBlocking {
     withTimeout(15.seconds) {
       val dir = context.filesDir.resolve("imported/shutdown").apply { mkdirs() }
       dir.resolve("config.yaml").writeText(TEST_PROFILE)
       for (cancel in listOf(false, true)) {
-        val order = mutableListOf<String>()
-        val native = NativeTransport()
-        val transport =
-          object : ConcordTransport by native {
-            private var watch: JsonElement? = null
-
-            override fun send(message: ByteArray): Boolean {
-              val frame = Json.parseToJsonElement(message.decodeToString()).jsonObject
-              when (val method = frame.getValue("method").jsonPrimitive.content) {
-                "proxy.watch" -> watch = frame.getValue("id")
-                "engine.stop",
-                "core.releaseMemory" -> order += method
-                "$/cancel" ->
-                  if (frame.getValue("params").jsonObject.getValue("id") == watch) {
-                    order += method
-                  }
-              }
-              return native.send(message)
-            }
-          }
-        ConcordClient(transport).use { client ->
+        ConcordClient().use { client ->
           client.init(context)
           val runtime = ConcordRuntime(client, null)
+          val port = ServerSocket(0).use { it.localPort }
           val ready = CompletableDeferred<Unit>()
           val service = launch {
             runtime.run {
-              runtime.load(dir, ConfigurationOverride(), ConfigurationOverride(), emptyMap())
+              runtime.load(
+                dir,
+                ConfigurationOverride(mixedPort = port),
+                ConfigurationOverride(),
+                emptyMap(),
+              )
               ready.complete(Unit)
               if (cancel) awaitCancellation()
             }
           }
           ready.await()
           if (cancel) service.cancelAndJoin() else service.join()
-          assertThat(order).containsExactly("engine.stop", "core.releaseMemory", "$/cancel")
+          assertThat(runtime.activeProfile).isNull()
+          assertThat(client.call("config.general").jsonObject.number("mixedPort")).isEqualTo(0L)
         }
       }
     }
@@ -351,7 +392,7 @@ class ConcordSmokeTest {
       val file = dir.resolve("config.yaml")
       // Two full 25-warning Binder replies and a partial final reply.
       val nodes = List(53) { "Unsupported-$it" }
-      val unsupported = nodes.joinToString("") { "  - {name: $it, type: easytier}\n" }
+      val unsupported = nodes.joinToString("") { "  - {name: $it, type: tabby-unknown}\n" }
       file.writeText(
         TEST_PROFILE.replace("proxies:\n", "proxies:\n$unsupported") +
           "external-ui: ignored\nexternal-controller-tls: 127.0.0.1:8888\ngeodata-mode: true\n",

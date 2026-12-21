@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
@@ -22,6 +23,7 @@ import com.github.kr328.clash.glue.util.withCore
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
 import com.github.kr328.clash.service.util.sendOverrideChanged
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -32,7 +34,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
 
-// Run through .github/test_concord_vpn.py, which checks for existing installs before setup.
+// Run through .github/scripts/test_concord_vpn.py, which checks for existing installs before setup.
 class VpnIntegrationTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val context = instrumentation.targetContext
@@ -128,6 +130,15 @@ class VpnIntegrationTest {
           .pid
       val oldPid = workerPid()
       assertThat(oldPid).isNotEqualTo(Process.myPid())
+      // Model a worker killed between writing the recipe and finishing the apply.
+      val snapshots = context.filesDir.resolve("profile-snapshots").apply { mkdirs() }
+      val abandoned =
+        listOf(context.filesDir, snapshots).flatMap { root ->
+          val source = File.createTempFile("profile-", ".yaml", root).apply { writeText(valid) }
+          val recipe =
+            source.resolveSibling("${source.nameWithoutExtension}.json").apply { writeText("{}") }
+          listOf(source, recipe)
+        }
       Process.killProcess(oldPid)
       withTimeout(30.seconds) {
         while (true) {
@@ -145,11 +156,20 @@ class VpnIntegrationTest {
         broadcasts.profileLoadedFlow.first { it }
       }
       assertThat(workerPid()).isNotEqualTo(oldPid)
+      for (file in abandoned) assertThat(file.exists(), file.name).isFalse()
+      assertThat(config.readText()).isEqualTo(valid)
       assertThat(readCoreVersion()).isEqualTo(version)
       expectExit("PROXY")
       config.writeText(invalid)
       context.sendOverrideChanged()
       repeat(3) { assertThat(probe(), "last valid route during reload").isEqualTo("PROXY") }
+      command("STOP_CORE")
+      withTimeout(15.seconds) { broadcasts.coreRunningFlow.first { !it } }
+      expectExit("DIRECT")
+      config.writeText(valid)
+      command("START_CORE")
+      withTimeout(15.seconds) { broadcasts.profileLoadedFlow.first { it } }
+      expectExit("PROXY")
       command("STOP_CORE")
       withTimeout(15.seconds) { broadcasts.coreRunningFlow.first { !it } }
       expectExit("DIRECT")

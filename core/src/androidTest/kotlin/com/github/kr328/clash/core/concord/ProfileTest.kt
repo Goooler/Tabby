@@ -17,9 +17,15 @@ import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +34,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.Test
 
 internal const val TEST_PROFILE =
@@ -45,6 +54,107 @@ class ProfileTest {
   private val socketTimeoutMillis = 5.seconds.inWholeMilliseconds.toInt()
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
   private val dir = context.filesDir.resolve("imported/test").apply { mkdirs() }
+
+  @Test
+  fun overlappingProfilePreparationsCleanUpOnlyTheirOwnFiles() = runBlocking {
+    withTimeout(15.seconds) {
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      val blank = ConfigurationOverride()
+      val snapshots = context.filesDir.resolve("profile-snapshots")
+      fun inputs(params: JsonObject): List<File> {
+        val recipe = File(checkNotNull(params.obj("source").obj("whole").text("path")))
+        val source =
+          Json.parseToJsonElement(recipe.readText()).jsonObject.obj("compose").obj("source")
+        return listOf(recipe, File(checkNotNull(source.text("path"))))
+      }
+      ConcordClient().use { client ->
+        client.init(context)
+        var outer = emptyList<File>()
+        client.prepareProfile(dir, blank, blank, emptyMap()) { params, _ ->
+          outer = inputs(params)
+          assertThat(outer.all { it.parentFile == snapshots && it.isFile }).isTrue()
+          ConcordClient().use { second ->
+            second.init(context)
+            var inner = emptyList<File>()
+            val failure = runCatching {
+              second.prepareProfile(dir, blank, blank, emptyMap()) { nested, _ ->
+                inner = inputs(nested)
+                error("interrupted apply")
+              }
+            }
+            assertThat(failure.exceptionOrNull()?.message).isEqualTo("interrupted apply")
+            assertThat(inner.none { it.exists() }).isTrue()
+          }
+          assertThat(outer.all { it.isFile }).isTrue()
+        }
+        assertThat(outer.none { it.exists() }).isTrue()
+      }
+    }
+  }
+
+  @Test
+  fun clearingAndroidDnsDoesNotQueryThePreviousOrDefaultServer() = runBlocking {
+    withTimeout(15.seconds) {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      DatagramSocket(0, loopback).use { resolver ->
+        DatagramSocket(0, loopback).use { fallback ->
+          val dns =
+            """
+            dns:
+              enable: true
+              enhanced-mode: redir-host
+              nameserver: ['system://']
+              default-nameserver: ['127.0.0.1:${fallback.localPort}']
+          """
+              .trimIndent()
+          dir.resolve("config.yaml").writeText(TEST_PROFILE + dns)
+          ConcordClient().use { client ->
+            client.init(context)
+            val runtime = ConcordRuntime(client, null)
+            val blank = ConfigurationOverride()
+            suspend fun query(name: String) =
+              client.call("dns.query", buildJsonObject { put("name", name) }).jsonObject
+            runtime.run {
+              runtime.load(dir, blank, blank, emptyMap())
+              runtime.updateNetwork(listOf("127.0.0.1:${resolver.localPort}"), true)
+              val answer =
+                launch(Dispatchers.IO) {
+                  resolver.soTimeout = socketTimeoutMillis
+                  val packet = DatagramPacket(ByteArray(512), 512)
+                  resolver.receive(packet)
+                  // Retain the ID and question, discard EDNS and return one A record.
+                  val questionEnd =
+                    (12 until packet.length).first { packet.data[it] == 0.toByte() } + 5
+                  // Compressed name, type A, class IN, TTL 60, address 192.0.2.1.
+                  val response =
+                    packet.data.copyOf(questionEnd) +
+                      "c00c000100010000003c0004c0000201".hexToByteArray()
+                  response[2] = 0x81.toByte()
+                  response[3] = 0x80.toByte()
+                  response[7] = 1
+                  response[11] = 0
+                  resolver.send(DatagramPacket(response, response.size, packet.socketAddress))
+                }
+              val result = query("before.example")
+              answer.join()
+              assertThat(result.array("answers").single().jsonObject.text("data"))
+                .isEqualTo("192.0.2.1")
+              runtime.updateNetwork(emptyList(), false)
+              assertThat(runCatching { query("after.example") })
+                .isFailure()
+                .isInstanceOf<RpcException>()
+              for (socket in listOf(resolver, fallback)) {
+                socket.soTimeout = 200.milliseconds.inWholeMilliseconds.toInt()
+                assertThat(runCatching { socket.receive(DatagramPacket(ByteArray(512), 512)) })
+                  .isFailure()
+                  .isInstanceOf<SocketTimeoutException>()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   @Test
   fun commonProtocolsAndGroupStrategiesSurviveProfileCommit() = runBlocking {
@@ -149,7 +259,10 @@ class ProfileTest {
     }
   }
 
-  private inline fun ServerSocket.checkTunnel(mixedPort: Int, verify: (Socket) -> Unit = {}) {
+  private inline fun ServerSocket.checkTunnel(
+    mixedPort: Int,
+    verify: (Socket, Socket) -> Unit = { _, _ -> },
+  ) {
     val address = "127.0.0.1:$localPort"
     Socket(inetAddress, mixedPort).use { tunnel ->
       tunnel.soTimeout = socketTimeoutMillis
@@ -165,13 +278,13 @@ class ProfileTest {
         assertThat(target.getInputStream().read()).isEqualTo(42)
         target.getOutputStream().write(43)
         assertThat(response.read()).isEqualTo(43)
-        verify(target)
+        verify(target, tunnel)
       }
     }
   }
 
   @Test
-  fun savedNestedSelectionForwardsThroughVMess() = runBlocking {
+  fun savedNestedSelectionKeepsVMessStreamAcrossMemoryRelease() = runBlocking {
     withTimeout(20.seconds) {
       val loopback = InetAddress.getByName("127.0.0.1")
       val uuid = "00000000-0000-4000-8000-000000000001"
@@ -208,7 +321,13 @@ class ProfileTest {
               ConfigurationOverride(),
               mapOf("Outer" to "Inner", "Inner" to "Node"),
             )
-            origin.checkTunnel(mixed)
+            origin.checkTunnel(mixed) { target, tunnel ->
+              client.call("core.releaseMemory")
+              tunnel.getOutputStream().write(44)
+              assertThat(target.getInputStream().read()).isEqualTo(44)
+              target.getOutputStream().write(45)
+              assertThat(tunnel.getInputStream().read()).isEqualTo(45)
+            }
           }
         }
       }
@@ -235,38 +354,113 @@ class ProfileTest {
           val blank = ConfigurationOverride()
           runtime.run {
             runtime.load(dir, ConfigurationOverride(mixedPort = port), blank, emptyMap())
-            val http =
-              launch(Dispatchers.IO) {
-                repeat(2) {
-                  origin.accept().use { socket ->
-                    socket.soTimeout = socketTimeoutMillis
-                    val reader = socket.getInputStream().bufferedReader()
-                    while (!reader.readLine().isNullOrEmpty()) {}
-                    delay(15.milliseconds)
-                    socket
-                      .getOutputStream()
-                      .write(
-                        "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".encodeToByteArray(),
-                      )
-                  }
-                }
+            fun readRequest(): Socket =
+              origin.accept().apply {
+                soTimeout = socketTimeoutMillis
+                val reader = getInputStream().bufferedReader()
+                while (!reader.readLine().isNullOrEmpty()) {}
               }
-            for (proxy in listOf("DIRECT", null)) {
-              runtime.proxies.test("Pick", proxy)
+            fun Socket.respond() {
+              getOutputStream()
+                .write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".encodeToByteArray())
+            }
+            fun group() = runtime.proxies.group("Pick", ProxySort.Default)
+            suspend fun measure(proxy: String?) {
+              val request = launch(Dispatchers.IO) { runtime.proxies.test("Pick", proxy) }
+              readRequest().use {
+                delay(15.milliseconds)
+                it.respond()
+              }
+              request.join()
               val first = runtime.proxies.group("Pick", ProxySort.Delay).proxies.first()
               assertThat(first.name).isEqualTo("DIRECT")
               assertThat(first.delay.milliseconds).isBetween(1.milliseconds, 5.seconds)
             }
-            http.join()
+            measure("DIRECT")
+            val initial = group()
+            runtime.updateNetwork(emptyList(), false)
+            assertThat(group()).isEqualTo(initial)
+
+            // Hold a single probe across the reset until the new batch has completed.
+            val old = launch(Dispatchers.IO) { runtime.proxies.test("Pick", "DIRECT") }
+            readRequest().use { outstanding ->
+              runtime.updateNetwork(emptyList(), true)
+              assertThat(group().proxies.first().delay).isEqualTo(Int.MAX_VALUE)
+              measure(null)
+              val current = group()
+              outstanding.respond()
+              old.join()
+              assertThat(group()).isEqualTo(current)
+            }
             // A second client may validate a subscription while the service is running.
             ConcordClient().use {
               it.init(context)
               it.prepareProfile(dir, blank, blank, emptyMap())
             }
-            origin.checkTunnel(port) { target ->
+            origin.checkTunnel(port) { target, _ ->
               assertThat(runtime.select(dir.name, "Pick", "REJECT")).isTrue()
               assertThat(target.getInputStream().read()).isEqualTo(-1)
             }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun nativeFallbackClosesExistingConnectionsAndRefusesNewOnes() = runBlocking {
+    withTimeout(20.seconds) {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      ServerSocket(0, 1, loopback).use { origin ->
+        origin.soTimeout = socketTimeoutMillis
+        val port = ServerSocket(0, 1, loopback).use { it.localPort }
+        val blank = ConfigurationOverride()
+        val file = dir.resolve("config.yaml")
+        file.writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,DIRECT"))
+        ConcordClient().use { client ->
+          client.init(context)
+          val runtime = ConcordRuntime(client, null)
+          runtime.run {
+            runtime.load(dir, ConfigurationOverride(mixedPort = port), blank, emptyMap())
+            origin.checkTunnel(port) { target, _ ->
+              // Bypass Tabby's preflight and pause to exercise the native fallback itself.
+              file.writeText("rules: ['NOT-A-RULE,x,DIRECT']")
+              val params = wholeProfile(file, buildJsonObject {})
+              val error = runCatching { client.call("config.apply", params) }.exceptionOrNull()
+              assertThat(error).isNotNull().isInstanceOf<RpcException>().given {
+                assertThat(it.data?.jsonObject?.flag("fellBack")).isEqualTo(true)
+              }
+              assertThat(target.getInputStream().read()).isEqualTo(-1)
+            }
+            client.call(
+              "config.patch",
+              buildJsonObject {
+                put("mixedPort", port)
+                put("mode", "direct")
+              },
+            )
+            client.call("engine.start")
+            assertThat(client.call("config.general").jsonObject.flag("fellBack")).isTrue()
+            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(loopback, port))
+            Socket(proxy).use { socket ->
+              // A listener can acknowledge CONNECT before reading the first byte.
+              socket.soTimeout = socketTimeoutMillis
+              try {
+                socket.connect(origin.localSocketAddress, socketTimeoutMillis)
+                socket.getOutputStream().write(42)
+                assertThat(socket.getInputStream().read()).isEqualTo(-1)
+              } catch (_: SocketException) {
+                // Refusal during the handshake or a connection reset also ends the stream.
+              }
+            }
+            origin.soTimeout = 300.milliseconds.inWholeMilliseconds.toInt()
+            assertThat(runCatching { origin.accept().close() })
+              .isFailure()
+              .isInstanceOf<SocketTimeoutException>()
+            file.writeText(TEST_PROFILE.replace("MATCH,Pick", "MATCH,DIRECT"))
+            runtime.load(dir, ConfigurationOverride(mixedPort = port), blank, emptyMap())
+            origin.soTimeout = socketTimeoutMillis
+            origin.checkTunnel(port)
           }
         }
       }
@@ -288,7 +482,7 @@ class ProfileTest {
             if (reject && request.text("method") == "config.apply") {
               reject = false
               // Simulate an input failure after config.validate, at the native commit boundary.
-              val path = checkNotNull(request.obj("params").obj("profile").text("path"))
+              val path = checkNotNull(request.obj("params").obj("source").obj("whole").text("path"))
               File(path).writeText("rules: ['NOT-A-RULE,x,DIRECT']")
             }
             return native.send(message)
