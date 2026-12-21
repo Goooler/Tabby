@@ -17,6 +17,8 @@ import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -51,6 +53,70 @@ class ProfileTest {
   private val socketTimeoutMillis = 5.seconds.inWholeMilliseconds.toInt()
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
   private val dir = context.filesDir.resolve("imported/test").apply { mkdirs() }
+
+  @Test
+  fun clearingAndroidDnsDoesNotQueryThePreviousOrDefaultServer() = runBlocking {
+    withTimeout(15.seconds) {
+      val loopback = InetAddress.getByName("127.0.0.1")
+      DatagramSocket(0, loopback).use { resolver ->
+        DatagramSocket(0, loopback).use { fallback ->
+          val dns =
+            """
+            dns:
+              enable: true
+              enhanced-mode: redir-host
+              nameserver: ['system://']
+              default-nameserver: ['127.0.0.1:${fallback.localPort}']
+          """
+              .trimIndent()
+          dir.resolve("config.yaml").writeText(TEST_PROFILE + dns)
+          ConcordClient().use { client ->
+            client.init(context)
+            val runtime = ConcordRuntime(client, null)
+            val blank = ConfigurationOverride()
+            suspend fun query(name: String) =
+              client.call("dns.query", buildJsonObject { put("name", name) }).jsonObject
+            runtime.run {
+              runtime.load(dir, blank, blank, emptyMap())
+              runtime.updateNetwork(listOf("127.0.0.1:${resolver.localPort}"), true)
+              val answer =
+                launch(Dispatchers.IO) {
+                  resolver.soTimeout = socketTimeoutMillis
+                  val packet = DatagramPacket(ByteArray(512), 512)
+                  resolver.receive(packet)
+                  // Retain the ID and question, discard EDNS and return one A record.
+                  val questionEnd =
+                    (12 until packet.length).first { packet.data[it] == 0.toByte() } + 5
+                  // Compressed name, type A, class IN, TTL 60, address 192.0.2.1.
+                  val response =
+                    packet.data.copyOf(questionEnd) +
+                      "c00c000100010000003c0004c0000201".hexToByteArray()
+                  response[2] = 0x81.toByte()
+                  response[3] = 0x80.toByte()
+                  response[7] = 1
+                  response[11] = 0
+                  resolver.send(DatagramPacket(response, response.size, packet.socketAddress))
+                }
+              val result = query("before.example")
+              answer.join()
+              assertThat(result.array("answers").single().jsonObject.text("data"))
+                .isEqualTo("192.0.2.1")
+              runtime.updateNetwork(emptyList(), false)
+              assertThat(runCatching { query("after.example") })
+                .isFailure()
+                .isInstanceOf<RpcException>()
+              for (socket in listOf(resolver, fallback)) {
+                socket.soTimeout = 200
+                assertThat(runCatching { socket.receive(DatagramPacket(ByteArray(512), 512)) })
+                  .isFailure()
+                  .isInstanceOf<SocketTimeoutException>()
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 
   @Test
   fun commonProtocolsAndGroupStrategiesSurviveProfileCommit() = runBlocking {
@@ -250,29 +316,44 @@ class ProfileTest {
           val blank = ConfigurationOverride()
           runtime.run {
             runtime.load(dir, ConfigurationOverride(mixedPort = port), blank, emptyMap())
-            val http =
-              launch(Dispatchers.IO) {
-                repeat(2) {
-                  origin.accept().use { socket ->
-                    socket.soTimeout = socketTimeoutMillis
-                    val reader = socket.getInputStream().bufferedReader()
-                    while (!reader.readLine().isNullOrEmpty()) {}
-                    delay(15.milliseconds)
-                    socket
-                      .getOutputStream()
-                      .write(
-                        "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".encodeToByteArray(),
-                      )
-                  }
-                }
+            fun readRequest(): Socket =
+              origin.accept().apply {
+                soTimeout = socketTimeoutMillis
+                val reader = getInputStream().bufferedReader()
+                while (!reader.readLine().isNullOrEmpty()) {}
               }
-            for (proxy in listOf("DIRECT", null)) {
-              runtime.proxies.test("Pick", proxy)
+            fun Socket.respond() {
+              getOutputStream()
+                .write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n".encodeToByteArray())
+            }
+            fun group() = runtime.proxies.group("Pick", ProxySort.Default)
+            suspend fun measure(proxy: String?) {
+              val request = launch(Dispatchers.IO) { runtime.proxies.test("Pick", proxy) }
+              readRequest().use {
+                delay(15.milliseconds)
+                it.respond()
+              }
+              request.join()
               val first = runtime.proxies.group("Pick", ProxySort.Delay).proxies.first()
               assertThat(first.name).isEqualTo("DIRECT")
               assertThat(first.delay.milliseconds).isBetween(1.milliseconds, 5.seconds)
             }
-            http.join()
+            measure("DIRECT")
+            val initial = group()
+            runtime.updateNetwork(emptyList(), false)
+            assertThat(group()).isEqualTo(initial)
+
+            // Hold a single probe across the reset until the new batch has completed.
+            val old = launch(Dispatchers.IO) { runtime.proxies.test("Pick", "DIRECT") }
+            readRequest().use { outstanding ->
+              runtime.updateNetwork(emptyList(), true)
+              assertThat(group().proxies.first().delay).isEqualTo(Int.MAX_VALUE)
+              measure(null)
+              val current = group()
+              outstanding.respond()
+              old.join()
+              assertThat(group()).isEqualTo(current)
+            }
             // A second client may validate a subscription while the service is running.
             ConcordClient().use {
               it.init(context)

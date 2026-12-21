@@ -23,8 +23,8 @@ private fun JsonObject.named(key: String) =
   array(key).map { it.jsonObject }.associateBy { it.getValue("name").jsonPrimitive.content }
 
 internal class Proxies(private val client: ConcordClient) {
-  private class Snapshot(
-    data: JsonObject = JsonObject(emptyMap()),
+  private data class Snapshot(
+    val data: JsonObject = JsonObject(emptyMap()),
     val delays: ConcurrentHashMap<String, Int> = ConcurrentHashMap(),
   ) {
     val groups = data.named("groups")
@@ -47,6 +47,11 @@ internal class Proxies(private val client: ConcordClient) {
   }
 
   suspend fun reset() = updates.withLock { snapshot = Snapshot() }
+
+  suspend fun resetDelays() = updates.withLock {
+    // In-flight delay.test and delay.run calls can still write to the old map.
+    snapshot = snapshot.copy(delays = ConcurrentHashMap())
+  }
 
   fun names(mode: TunnelState.Mode, selectable: Boolean): List<String> {
     if (mode == TunnelState.Mode.Direct) return emptyList()

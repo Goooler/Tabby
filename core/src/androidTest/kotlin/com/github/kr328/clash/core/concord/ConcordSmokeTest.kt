@@ -34,6 +34,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -44,6 +45,8 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
 import kotlinx.parcelize.parcelableCreator
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -86,6 +89,38 @@ class ConcordSmokeTest {
           }
         }
         checked.assertComplete()
+      }
+    }
+  }
+
+  @Test
+  fun duplicateIdsStayReservedUntilWatchCancellation() = runBlocking {
+    withTimeout(5.seconds) {
+      NativeTransport().use { wire ->
+        suspend fun request(id: Int, method: String, params: String = "{}"): JsonObject {
+          val frame = """{"jsonrpc":"2.0","id":$id,"method":"$method","params":$params}"""
+          check(wire.send(frame.encodeToByteArray()))
+          return Json.parseToJsonElement(wire.frames.first().decodeToString()).jsonObject
+        }
+        val hello = """{"protocol":{"min":1,"max":1},"client":{"name":"Tabby","version":"test"}}"""
+        assertThat(request(1, "core.hello", hello).obj("result").number("protocol")).isEqualTo(1L)
+        val watch = request(2, "route.watch", """{"credit":0}""")
+        assertThat(watch.obj("result")["sub"]).isNotNull()
+        for (method in listOf("engine.state", "unknown.method")) {
+          val duplicate = request(2, method)
+          assertThat(duplicate["id"]).isEqualTo(JsonNull)
+          assertThat(duplicate.obj("error").number("code")).isEqualTo(-32600L)
+        }
+        val cancel = """{"jsonrpc":"2.0","method":"$/cancel","params":{"id":2}}"""
+        check(wire.send(cancel.encodeToByteArray()))
+        // The stream task releases its ID asynchronously after cancellation.
+        var reply = request(2, "core.hello", hello)
+        while (reply["id"] == JsonNull) {
+          delay(10)
+          reply = request(2, "core.hello", hello)
+        }
+        assertThat(reply.number("id")).isEqualTo(2L)
+        assertThat(reply.obj("result").number("protocol")).isEqualTo(1L)
       }
     }
   }

@@ -322,17 +322,15 @@ remain separate investigations.
 ### Upstream changes included in the Android release
 
 The [changes since the previous pin](https://github.com/concord-net/concord/compare/62ba5f98e7de41dc517dc0166fa4b15f241a26c4...fcd534e14290150415c52bff02509ad330499105)
-include the following fixes. Track the Tabby retests separately for each row.
+include the following fixes. See the [Android regression results](#android-regressions-on-v0113)
+for completed checks. The remaining checks are listed below.
 
-| Area | Upstream change | Check on the first Android build containing it |
+| Area | Upstream change | Remaining check |
 | --- | --- | --- |
 | TUN fault reporting | [`fcc50791`](https://github.com/concord-net/concord/commit/fcc50791e1156c1e0f3c30a21bda3c1aa185bc82) retries temporary reads and reports a stopped stack. | Inject temporary and fatal reads after startup. Verify retry, blocked forwarding on failure and recovery on the same VPN. [Existing tests](#fault-recovery-and-notification-retest) inject the event only. |
 | Physical handover | [`08d5aa52`](https://github.com/concord-net/concord/commit/08d5aa526c2826c1912b568f7b355cf3b318fb0e) clears gRPC and XHTTP pools on reset. | Switch Wi-Fi to cellular and back with reused connections. Check the next dial uses the new link without waiting for the old pool to time out. |
-| Probe results | [`e59b1a8f`](https://github.com/concord-net/concord/commit/e59b1a8f06d984f1ac5ac9274a21e639beb52360) discards results from an earlier network. | Change links during a URL test. Check late results cannot alter the new selection. |
-| System DNS | [`251cf101`](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb) narrows fallback to the TUN-only case. | Test empty, TUN-only and mixed resolver lists. Verify only the TUN-only case uses default nameservers. [#31](https://github.com/concord-net/concord/issues/31) reports macOS behavior and remains open. |
+| System DNS | [`251cf101`](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb) narrows fallback to the TUN-only case. | Check platform discovery with TUN-only and mixed resolver lists. Only the former should use default nameservers. Android passes an explicit list. [#31](https://github.com/concord-net/concord/issues/31) reports macOS behavior and remains open. |
 | AnyTLS | [`5e5ab754`](https://github.com/concord-net/concord/commit/5e5ab754b291f6182e2dc0e1bad60519c6c5d4e6) changes the first write, partial writes and idle session reuse. | Repeat the [exit check](#existing-subscription-and-live-exits), bidirectional transfers, close and reconnect after idle. |
-| RPC correlation | [`38130204`](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3) preserves in-flight request IDs. | Check duplicate IDs, cancellation and late replies. Retain Tabby's null-ID regression test. |
-| Subscription parsing | [`38033495`](https://github.com/concord-net/concord/commit/3803349505e7a205a0a731f11e7ca84933f64195) tightens type checking and [`e704c3d0`](https://github.com/concord-net/concord/commit/e704c3d0079967951d2524a7475fd7a908605bac) aligns regex character classes. | Repeat import and refresh with typed fields and regex filters. Check ordered group membership and that rejected updates preserve the active profile. |
 | REALITY | [#23](https://github.com/concord-net/concord/issues/23) closed with [`538065f7`](https://github.com/concord-net/concord/commit/538065f74d11e05be5018c1379bffd3f6d452830). | Verify VLESS handshakes with the current Firefox and Safari fingerprints and retain legacy profile names. |
 | OpenVPN | [#21](https://github.com/concord-net/concord/issues/21) closed with [`cb1f6f88`](https://github.com/concord-net/concord/commit/cb1f6f885e1ec3863ee846cd7fd2bbe8a96216f5). | Check client certificates using X.509 v1 and v2 as well as v3. |
 | Tailscale | [#24](https://github.com/concord-net/concord/issues/24) closed with [`827b487c`](https://github.com/concord-net/concord/commit/827b487c7a8b242f93ef3e498e087648ef089224). | Test a TCP-only dialer proxy. Verify control and DERP use it and document that peer UDP can leave directly. |
@@ -373,11 +371,25 @@ include the following fixes. Track the Tabby retests separately for each row.
 
 ## Validation results
 
+- [Android regressions on v0.1.1+3](#android-regressions-on-v0113)
 - [Release pair](#release-pair), [workload](#workload), [upgrade](#upgrade-and-forwarding) and [performance](#release-performance)
 - [Startup protection](#startup-protection-retest), [network changes](#network-and-lifecycle-retest), [fault recovery](#fault-recovery-and-notification-retest) and [shutdown](#android-11-shutdown-timeout)
 - [Offline upgrade](#phase-61--offline-upgrade-with-implicit-cache-paths), [process loss](#automatic-recovery-retest) and [16 KiB pages](#phase-63--16-kib-runtime)
 - [Profile compatibility](#phase-64--profile-compatibility), [Ktor downloads](#subscription-transport-retest) and [repeated starts](#earlier-start-and-stop-cycles)
 - [Phase 6 Release endurance test](#phase-6-release-endurance-test), [pre-Ktor baseline](#pre-ktor-baseline) and [interrupted runs](#interrupted-release-runs)
+
+### Android regressions on v0.1.1+3
+
+The ARM64 API 33 emulator ran the JNI tests against `android-v0.1.1+3`
+(upstream `fcd534e1`). The tests used loopback fixtures and explicit network
+updates. Physical Wi-Fi and cellular handovers remain in the [merge checks](#merge-checks).
+
+| Change | Result |
+| --- | --- |
+| [RPC request IDs](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3) | While `route.watch` held an ID, both a known and an unknown method using it received `-32600` with a null ID. The ID became reusable after cancellation. Host tests also cover null IDs and late replies after cancellation. |
+| [Typed fields](https://github.com/concord-net/concord/commit/3803349505e7a205a0a731f11e7ca84933f64195) and [regex filters](https://github.com/concord-net/concord/commit/e704c3d0079967951d2524a7475fd7a908605bac) | A content URI import and refresh retained the expected name order for `include-all-proxies`. The filter accepted hyphens, dots and underscores and excluded a slash. A list in `dns.prefer-h3` failed before replacing the active profile, group or selection. |
+| [Probe results](https://github.com/concord-net/concord/commit/e59b1a8f06d984f1ac5ac9274a21e639beb52360) | A DNS-only update kept the measured delay. An interface reset replaced Tabby's delay cache. A held HTTP response completed after the new batch without changing the new delays or selection. |
+| [System DNS](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb) | A local UDP resolver returned the expected A record through `system://`. After an explicit empty update a fresh query failed and neither the old nor the default resolver received a packet. Android observes non-VPN networks. Its explicit list bypasses [platform discovery](https://github.com/concord-net/concord/blob/fcd534e14290150415c52bff02509ad330499105/crates/dns/src/system.rs#L57-L77). |
 
 ### Release pair
 

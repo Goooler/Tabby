@@ -16,7 +16,11 @@ import com.github.kr328.clash.core.model.TunnelState
 import java.io.File
 import java.net.InetSocketAddress
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,6 +28,31 @@ import org.junit.rules.TemporaryFolder
 class ProfilesTest {
   @get:Rule val folder = TemporaryFolder()
   private val defaults = ConfigurationOverride()
+
+  @Test
+  fun systemDnsFollowsTheProfileAndExplicitOverrideWithoutDuplicates() {
+    fun servers(enabled: Boolean, append: Boolean? = null, system: Boolean = false): List<String> {
+      val base = buildJsonObject {
+        putJsonObject("dns") {
+          put("enable", enabled)
+          val servers = if (system) listOf("1.1.1.1", "system://") else listOf("1.1.1.1")
+          put("nameserver", strings(servers))
+        }
+      }
+      val override =
+        ConfigurationOverride(app = ConfigurationOverride.App(appendSystemDns = append))
+      return androidOverlay(folder.root, base, override, defaults)
+        .config
+        .obj("dns")
+        .array("nameserver")
+        .map { it.jsonPrimitive.content }
+    }
+
+    assertThat(servers(true)).containsExactly("1.1.1.1")
+    assertThat(servers(false)).containsExactly("1.1.1.1", "system://")
+    assertThat(servers(false, append = false)).containsExactly("1.1.1.1")
+    assertThat(servers(true, append = true, system = true)).containsExactly("1.1.1.1", "system://")
+  }
 
   @Test
   fun overlayRetainsNestedValuesAndRestrictsListeners() {
