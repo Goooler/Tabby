@@ -341,10 +341,12 @@ for completed checks. The remaining checks are listed below.
   closed as **not planned**. Continue using the fork and reviewing the C ABI
   and RPC schema. Upstream [`3eb1c487`](https://github.com/concord-net/concord/commit/3eb1c48768551095ed85057169bfd1ab760c0261)
   raised the Android core size budget to 40,000,000 bytes. It did not shrink the library.
-- [ ] Track both ELF and compressed APK sizes per ABI. The three Concord
-  libraries in `e55e042e` took 20.52 MiB compressed on ARM64 and 21.75 MiB
-  on x86_64. Repeating `llvm-strip --strip-all` saved only 1,200 raw bytes
-  per ABI. Preserve the verified library bytes in Tabby.
+- [x] Track both ELF and compressed APK sizes per ABI in the
+  [packaging check](../.github/check_concord_apks.py). The Build and Release
+  job summaries include the three libraries and each APK. Review the
+  [current measurements](#android-apk-sizes-on-v0113) on every upgrade.
+  Repeating `llvm-strip --strip-all` on `e55e042e` saved only 1,200 raw
+  bytes per ABI. Preserve the verified library bytes in Tabby.
 - [ ] Evaluate `--pack-dyn-relocs=android` for the Go library in the fork.
   A local comparison on `62ba5f98` saved about 1.48 MiB raw and 133 KiB
   compressed per ABI. Both variants retained all 102 exports and passed
@@ -371,7 +373,7 @@ for completed checks. The remaining checks are listed below.
 
 ## Validation results
 
-- [Android regressions on v0.1.1+3](#android-regressions-on-v0113)
+- [Android regressions on v0.1.1+3](#android-regressions-on-v0113) and [APK sizes](#android-apk-sizes-on-v0113)
 - [Release pair](#release-pair), [workload](#workload), [upgrade](#upgrade-and-forwarding) and [performance](#release-performance)
 - [Startup protection](#startup-protection-retest), [network changes](#network-and-lifecycle-retest), [fault recovery](#fault-recovery-and-notification-retest) and [shutdown](#android-11-shutdown-timeout)
 - [Offline upgrade](#phase-61--offline-upgrade-with-implicit-cache-paths), [process loss](#automatic-recovery-retest) and [16 KiB pages](#phase-63--16-kib-runtime)
@@ -380,16 +382,40 @@ for completed checks. The remaining checks are listed below.
 
 ### Android regressions on v0.1.1+3
 
-The ARM64 API 33 emulator ran the JNI tests against `android-v0.1.1+3`
-(upstream `fcd534e1`). The tests used loopback fixtures and explicit network
-updates. Physical Wi-Fi and cellular handovers remain in the [merge checks](#merge-checks).
+Tabby `e3765551` used `android-v0.1.1+3` (upstream `fcd534e1`, fork
+`6560bff5`). All 51 host tests passed across core, service and Home. All
+26 JNI and model tests passed on an API 33 ARM64 emulator. The tests used
+loopback fixtures and explicit network updates. Physical Wi-Fi and cellular
+handovers remain in the [merge checks](#merge-checks).
 
 | Change | Result |
 | --- | --- |
+| [Shutdown](#tabby-shutdown-order) | After removing the deferred cancellation in `6e4c4042`, both watch types passed the cancel-before-stop loop. A separate API 33 ARM64 emulator passed the VPN test including process loss, repair, explicit stop and restart. |
+| Fallback and memory release | The tests added in `66caac27` confirmed that a rejected apply closed an existing connection and prevented a new one from reaching the origin. A live VMess connection transferred data both ways before and after `core.releaseMemory`. |
 | [RPC request IDs](https://github.com/concord-net/concord/commit/3813020448a96929caee5fe29d4d653d298472a3) | While `route.watch` held an ID, both a known and an unknown method using it received `-32600` with a null ID. The ID became reusable after cancellation. Host tests also cover null IDs and late replies after cancellation. |
 | [Typed fields](https://github.com/concord-net/concord/commit/3803349505e7a205a0a731f11e7ca84933f64195) and [regex filters](https://github.com/concord-net/concord/commit/e704c3d0079967951d2524a7475fd7a908605bac) | A content URI import and refresh retained the expected name order for `include-all-proxies`. The filter accepted hyphens, dots and underscores and excluded a slash. A list in `dns.prefer-h3` failed before replacing the active profile, group or selection. |
 | [Probe results](https://github.com/concord-net/concord/commit/e59b1a8f06d984f1ac5ac9274a21e639beb52360) | A DNS-only update kept the measured delay. An interface reset replaced Tabby's delay cache. A held HTTP response completed after the new batch without changing the new delays or selection. |
 | [System DNS](https://github.com/concord-net/concord/commit/251cf1013bb5d5a5a2d3fbadaa7e648c3d2fe2eb) | A local UDP resolver returned the expected A record through `system://`. After an explicit empty update a fresh query failed and neither the old nor the default resolver received a packet. Android observes non-VPN networks. Its explicit list bypasses [platform discovery](https://github.com/concord-net/concord/blob/fcd534e14290150415c52bff02509ad330499105/crates/dns/src/system.rs#L57-L77). |
+
+### Android APK sizes on v0.1.1+3
+
+Release APKs built from `e3765551` passed signature, ABI, hash and 16 KiB
+ZIP alignment checks. A separate inspection of the ELF load segments passed
+for all eight libraries per ABI. The library totals below include Concord,
+Tailscale and the JNI bridge. Compressed sizes are ZIP entry payloads.
+
+| Release APK | Whole APK bytes | Concord ELF bytes | Compressed bytes | Compressed MiB | MiB on `e55e042e` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| arm64-v8a | 44,355,148 | 52,308,608 | 22,331,541 | 21.30 | 20.52 |
+| x86_64 | 46,023,992 | 58,456,496 | 23,657,745 | 22.56 | 21.75 |
+| Universal | 71,070,807 | 110,765,104 | 45,989,286 | 43.86 | — |
+
+The upstream budget applies to `libconcord.so` alone on
+[ARM64](https://github.com/concord-net/concord/blob/fcd534e14290150415c52bff02509ad330499105/.github/workflows/ci.yaml#L370-L375)
+and [x86_64](https://github.com/concord-net/concord/blob/fcd534e14290150415c52bff02509ad330499105/.github/workflows/platforms.yaml#L128-L131).
+The fork shipped 35,680,312 and 40,440,224 bytes respectively. The packaging
+check warns once about the 440,224-byte x86_64 excess. It keeps the verified
+binaries intact and reports each library separately in the job summary.
 
 ### Release pair
 

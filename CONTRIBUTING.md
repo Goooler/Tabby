@@ -124,9 +124,12 @@ gh release view android-v0.1.1+3 -R Goooler/concord --json assets \
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
 
-Check the Build results for both ABI splits and the universal APK. Verify the
-packaged libraries against the manifests and run `zipalign -c -P 16 4 <apk>`
-on each APK. The fork checks ELF alignment before publishing.
+After building Release, run `python3 .github/check_concord_apks.py`. Both the
+Build and Release workflows use this check for the two ABI splits and the
+universal APK. It verifies signing, ZIP alignment and packaged library hashes.
+Review the job summary for APK sizes and each library's ELF and compressed
+bytes. A warning compares `libconcord.so` with the upstream size budget.
+The fork checks ELF alignment before publishing.
 
 ### Profiles and runtime
 
