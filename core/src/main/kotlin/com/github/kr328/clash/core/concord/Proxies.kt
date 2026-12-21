@@ -48,9 +48,11 @@ internal class Proxies(private val client: ConcordClient) {
 
   suspend fun reset() = updates.withLock { snapshot = Snapshot() }
 
-  suspend fun resetDelays() = updates.withLock {
-    // In-flight delay.test and delay.run calls can still write to the old map.
-    snapshot = snapshot.copy(delays = ConcurrentHashMap())
+  suspend fun updateNetwork(clearDelays: Boolean, update: suspend () -> Unit) = updates.withLock {
+    // Snapshot before the RPC. It can invalidate in-flight probes before its reply arrives.
+    val delays = if (clearDelays) ConcurrentHashMap() else ConcurrentHashMap(snapshot.delays)
+    update()
+    snapshot = snapshot.copy(delays = delays)
   }
 
   fun names(mode: TunnelState.Mode, selectable: Boolean): List<String> {
@@ -116,7 +118,7 @@ internal class Proxies(private val client: ConcordClient) {
   }
 
   suspend fun test(group: String, proxy: String? = null) {
-    val current = snapshot
+    val current = updates.withLock { snapshot }
     val info = checkNotNull(current.groups[group]) { "Unknown group $group" }
     val params = buildJsonObject {
       info.text("testUrl")?.takeIf(String::isNotBlank)?.let { put("url", it) }

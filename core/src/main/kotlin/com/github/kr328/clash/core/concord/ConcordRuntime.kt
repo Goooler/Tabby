@@ -101,14 +101,15 @@ internal class ConcordRuntime(
   }
 
   suspend fun updateNetwork(dns: List<String>, interfaceChanged: Boolean) {
-    client.call(
-      "network.update",
-      buildJsonObject {
-        put("dnsServers", strings(dns))
-        put("interfaceChanged", interfaceChanged)
-      },
-    )
-    if (interfaceChanged) proxies.resetDelays()
+    proxies.updateNetwork(clearDelays = interfaceChanged) {
+      client.call(
+        "network.update",
+        buildJsonObject {
+          put("dnsServers", strings(dns))
+          put("interfaceChanged", interfaceChanged)
+        },
+      )
+    }
   }
 
   suspend fun load(
