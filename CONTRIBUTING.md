@@ -124,7 +124,7 @@ gh release view android-v0.1.1+3 -R Goooler/concord --json assets \
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
 
-After building Release, run `python3 .github/check_concord_apks.py`. Both the
+After building Release, run `python3 .github/scripts/check_concord_apks.py`. Both the
 Build and Release workflows use this check for the two ABI splits and the
 universal APK. It verifies signing, ZIP alignment and packaged library hashes.
 Review the job summary for APK sizes and each library's ELF and compressed
@@ -246,7 +246,7 @@ Use an existing API 31+ emulator. Replace `emulator-5554` with its serial.
 
 ```sh
 ./gradlew --non-interactive androidApp:assembleDebug androidApp:assembleDebugAndroidTest
-python3 .github/test_concord_vpn.py emulator-5554
+python3 .github/scripts/test_concord_vpn.py emulator-5554
 ```
 
 The script stops before installation if it detects Tabby or its test package,
@@ -397,7 +397,7 @@ Debug and test APKs while the API 35 emulator is being prepared. The tests
 start once both are ready. Release builds still cover both ABIs.
 
 Build and the tag-triggered Release workflow
-run `python3 .github/check_concord_apks.py` after packaging to check
+run `python3 .github/scripts/check_concord_apks.py` after packaging to check
 signatures, 16 KB zip alignment, ABI splits and packaged native libraries.
 Only pushes to `trunk` publish the nightly pre-release.
 

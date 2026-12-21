@@ -88,7 +88,7 @@ jobs:
             cat "$RUNNER_TEMP/apks.log"
             test "$(cat "$RUNNER_TEMP/apks.status")" = 0
             ./gradlew --non-interactive -Ptabby.abis=x86_64 :core:connectedDebugAndroidTest
-            python3 .github/test_concord_vpn.py "$(adb get-serialno)"
+            python3 .github/scripts/test_concord_vpn.py "$(adb get-serialno)"
 
   build:
     permissions:
@@ -102,7 +102,7 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --non-interactive androidApp:assembleRelease
-      - run: python3 .github/check_concord_apks.py
+      - run: python3 .github/scripts/check_concord_apks.py
       - name: Delete release if exist then create release
         if: github.repository_owner == 'Goooler' && github.event_name == 'push' && github.ref == 'refs/heads/trunk'
         env:

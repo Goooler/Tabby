@@ -50,7 +50,7 @@ Review [#492](https://github.com/Goooler/Tabby/pull/492) and the [Gradle artifac
 - [x] Build the JNI bridge for API 28 and newer with NDK 30. Check ELF and
   APK alignment independently. Both `arm64-v8a` and `x86_64` package
   `libconcord.so`, `libconcord_tsnet.so` and `libconcord_jni.so`.
-  The [APK check](../.github/check_concord_apks.py) verifies signatures, splits
+  The [APK check](../.github/scripts/check_concord_apks.py) verifies signatures, splits
   and packaged hashes. All 16 native libraries in each universal APK (Debug
   and Release) passed the 16 KiB ELF load-segment check. See
   [6.3](#phase-63--16-kib-runtime) for runtime coverage.
@@ -183,7 +183,7 @@ changes in [#497](https://github.com/Goooler/Tabby/pull/497). The results below 
 | 6.3 Page size | `48400c00` exercised a 16 KiB ARM64 guest. Both page sizes were retested after the Ktor change. | All 19 core tests passed on API 36 with 16 KiB pages and API 37 with 4 KiB pages. [Release probes](#phase-63--16-kib-runtime) covered DNS, IPv6, rules, system proxy and repair. |
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
 | 6.5 Sustained operation | [All 200 earlier stops](#earlier-start-and-stop-cycles) released the TUN descriptors. The [Phase 6 Release](#phase-6-release-endurance-test) ran for one hour on both page sizes in parallel. | All 31 transfer and routing rounds passed on API 36. API 37 completed 721 exchanges on one TCP connection. Both guests released all TUN descriptors on stop. |
-| 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | The [VPN integration test](../.github/test_concord_vpn.py) passed locally on both ARM64 guests and in [API 35 x86_64 CI](https://github.com/Goooler/Tabby/actions/runs/50472559023/job/155739666919) on `ed6f93f0`. |
+| 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | The [VPN integration test](../.github/scripts/test_concord_vpn.py) passed locally on both ARM64 guests and in [API 35 x86_64 CI](https://github.com/Goooler/Tabby/actions/runs/50472559023/job/155739666919) on `ed6f93f0`. |
 | 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. Verify the first live Renovate PR against the next fork release. |
 
 ### What automatic recovery protects
@@ -342,7 +342,7 @@ for completed checks. The remaining checks are listed below.
   and RPC schema. Upstream [`3eb1c487`](https://github.com/concord-net/concord/commit/3eb1c48768551095ed85057169bfd1ab760c0261)
   raised the Android core size budget to 40,000,000 bytes. It did not shrink the library.
 - [x] Track both ELF and compressed APK sizes per ABI in the
-  [packaging check](../.github/check_concord_apks.py). The Build and Release
+  [packaging check](../.github/scripts/check_concord_apks.py). The Build and Release
   job summaries include the three libraries and each APK. Review the
   [current measurements](#android-apk-sizes-on-v0113) on every upgrade.
   Repeating `llvm-strip --strip-all` on `e55e042e` saved only 1,200 raw
