@@ -144,7 +144,7 @@ class ProfileTest {
                 .isFailure()
                 .isInstanceOf<RpcException>()
               for (socket in listOf(resolver, fallback)) {
-                socket.soTimeout = 200
+                socket.soTimeout = 200.milliseconds.inWholeMilliseconds.toInt()
                 assertThat(runCatching { socket.receive(DatagramPacket(ByteArray(512), 512)) })
                   .isFailure()
                   .isInstanceOf<SocketTimeoutException>()

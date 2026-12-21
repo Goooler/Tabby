@@ -29,6 +29,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -116,7 +117,7 @@ class ConcordSmokeTest {
         // The stream task releases its ID asynchronously after cancellation.
         var reply = request(2, "core.hello", hello)
         while (reply["id"] == JsonNull) {
-          delay(10)
+          delay(10.milliseconds)
           reply = request(2, "core.hello", hello)
         }
         assertThat(reply.number("id")).isEqualTo(2L)
