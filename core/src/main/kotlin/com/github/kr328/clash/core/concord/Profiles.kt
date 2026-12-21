@@ -15,7 +15,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -150,6 +152,34 @@ internal data class Overlay(
 
 internal const val SYSTEM_PROXY_NAME = "tabby-system-http"
 
+// These settings belong to the Android host or are unsupported. A recipe retains
+// source keys by default, so omitting them from the overlay alone is insufficient.
+private val removedSettings =
+  setOf(
+    "external-controller",
+    "external-controller-tls",
+    "external-controller-cors",
+    "external-ui",
+    "external-ui-name",
+    "external-ui-url",
+    "secret",
+    "clash-for-android",
+    "geodata-mode",
+  )
+
+// Concord reads the large sections from the source and Tabby rewrites provider paths below.
+private val excludedSettings =
+  removedSettings +
+    setOf(
+      "rule",
+      "rules",
+      "sub-rules",
+      "proxies",
+      "proxy-groups",
+      "proxy-providers",
+      "rule-providers",
+    )
+
 internal fun androidOverlay(
   dir: File,
   base: JsonObject,
@@ -184,27 +214,9 @@ internal fun androidOverlay(
     for (key in listOf("redir-port", "tproxy-port")) if (base.number(key) != 0L) add(key)
   }
   val overlay = buildJsonObject {
-    // Concord supplies the heavy sections directly from the source document.
-    val excluded =
-      setOf(
-        "rule",
-        "rules",
-        "sub-rules",
-        "proxies",
-        "proxy-groups",
-        "external-controller",
-        "external-controller-tls",
-        "external-controller-cors",
-        "external-ui",
-        "external-ui-name",
-        "external-ui-url",
-        "secret",
-        "clash-for-android",
-        "proxy-providers",
-        "rule-providers",
-        "geodata-mode",
-      )
-    config.forEach { (key, value) -> if (key !in excluded && value != JsonNull) put(key, value) }
+    config.forEach { (key, value) ->
+      if (key !in excludedSettings && value != JsonNull) put(key, value)
+    }
     put("interface-name", "")
     put("routing-mark", 0)
     put("redir-port", 0)
@@ -263,7 +275,47 @@ internal fun androidOverlay(
   return Overlay(overlay, host, files, ignored)
 }
 
-internal fun profileRef(file: File) = buildJsonObject { put("path", file.absolutePath) }
+private fun profileRef(file: File) = buildJsonObject { put("path", file.absolutePath) }
+
+internal fun wholeProfile(
+  file: File,
+  host: JsonObject,
+  selections: Map<String, String> = emptyMap(),
+) = buildJsonObject {
+  putJsonObject("source") {
+    putJsonObject("whole") {
+      put("path", file.absolutePath)
+      put("host", host)
+      put("selection", JsonObject(selections.mapValues { JsonPrimitive(it.value) }))
+    }
+  }
+}
+
+internal fun Overlay.recipe(source: File, base: JsonObject) = buildJsonObject {
+  putJsonObject("compose") {
+    put("source", profileRef(source))
+    put(
+      "patch",
+      buildJsonArray {
+        for (key in removedSettings) {
+          addJsonObject {
+            put("op", "delete")
+            put("path", "/$key")
+          }
+        }
+        // Replace entire sections so filtered fields such as tun.stack stay removed.
+        for ((key, value) in config) {
+          if (value == base[key]) continue
+          addJsonObject {
+            put("op", "replace")
+            put("path", "/" + key.replace("~", "~0").replace("/", "~1"))
+            put("value", value)
+          }
+        }
+      },
+    )
+  }
+}
 
 internal suspend fun ConcordClient.prepareProfile(
   dir: File,
@@ -272,11 +324,11 @@ internal suspend fun ConcordClient.prepareProfile(
   selections: Map<String, String>,
   subscription: Subscription? = null,
   systemProxy: InetSocketAddress? = null,
-  apply: suspend (JsonObject, List<String>) -> Unit = { _, _ -> },
+  apply: suspend (JsonObject, Overlay) -> Unit = { _, _ -> },
 ) {
   // Validate and apply a single immutable input even if the subscription changes concurrently.
-  val source = File.createTempFile("profile-", ".yaml")
-  val built = File.createTempFile("merged-", ".yaml", home)
+  val source = File.createTempFile("profile-", ".yaml", home)
+  val recipe = source.resolveSibling("${source.nameWithoutExtension}.json")
   try {
     dir.resolve("config.yaml").copyTo(source, overwrite = true)
     val ref = profileRef(source)
@@ -287,41 +339,24 @@ internal suspend fun ConcordClient.prepareProfile(
     }
     val overlay = androidOverlay(dir, base, persistent, session, systemProxy)
     subscription?.providers(overlay.providers)
-    val params = buildJsonObject {
-      put("profile", ref)
-      put("overlay", overlay.config)
-    }
-    // Keep large rule sets out of the JSON-RPC reply and the Kotlin heap.
-    call(
-      "profile.build",
-      buildJsonObject {
-        params.forEach { (key, value) -> put(key, value) }
-        putJsonObject("output") { put("file", built.name) }
-      },
-    )
+    // Both RPCs read the same recipe. Large rule sets stay in the native core.
+    recipe.writeText(overlay.recipe(source, base).toString())
     val issues =
-      call("config.validate", buildJsonObject { put("profile", profileRef(built)) })
+      call("config.validate", buildJsonObject { put("profile", profileRef(recipe)) })
         .jsonObject
         .getValue("issues")
         .jsonArray
     require(issues.isEmpty()) {
       issues.joinToString("\n") { it.jsonObject.text("message").orEmpty() }
     }
-    apply(
-      buildJsonObject {
-        params.forEach { (key, value) -> put(key, value) }
-        put("host", overlay.host)
-        put("selection", JsonObject(selections.mapValues { JsonPrimitive(it.value) }))
-      },
-      overlay.ignored,
-    )
+    apply(wholeProfile(recipe, overlay.host, selections), overlay)
   } finally {
     source.delete()
-    built.delete()
+    recipe.delete()
   }
 }
 
-internal suspend fun ConcordClient.applyProfile(params: JsonObject): JsonObject {
+internal suspend fun ConcordClient.applyProfile(params: JsonObject, overlay: Overlay): JsonObject {
   suspend fun apply(): JsonObject {
     call("config.apply", params)
     val general = call("config.general").jsonObject
@@ -329,8 +364,10 @@ internal suspend fun ConcordClient.applyProfile(params: JsonObject): JsonObject 
     return general
   }
 
-  val overlay = params.obj("overlay")
-  if (overlay.obj("proxy-providers").isEmpty() && overlay.obj("rule-providers").isEmpty())
+  if (
+    overlay.config.obj("proxy-providers").isEmpty() &&
+      overlay.config.obj("rule-providers").isEmpty()
+  )
     return apply()
 
   // Even cached providers can load after config.apply returns. An empty group can

@@ -11,7 +11,7 @@ jvmTarget = "21"
 cmp = "1.13.0"
 koin = "4.2.2"
 # Renovate updates this GitHub release tag. Gradle fetches the assets via Ivy without a Maven repository.
-concord = "android-v0.1.0+3"
+concord = "android-v0.1.1+3"
 
 [libraries]
 concord-header = { module = "io.github.goooler.concord:concord", version.ref = "concord" }

@@ -31,7 +31,7 @@ implementation suggestions in the issue.
 
 | Topic | Decision and consequence |
 | --- | --- |
-| Android binaries | Upstream closed [#27](https://github.com/concord-net/concord/issues/27) as not planned. Use the [fork release](https://github.com/Goooler/concord/releases/tag/android-v0.1.0%2B3) and check the C ABI and RPC schema on each upgrade. |
+| Android binaries | Upstream closed [#27](https://github.com/concord-net/concord/issues/27) as not planned. Use the [fork release](https://github.com/Goooler/concord/releases/tag/android-v0.1.1%2B3) and check the C ABI and RPC schema on each upgrade. |
 | Downloads | Replace the proposed OkHttp client with Ktor CIO. The [transport](../core/src/main/kotlin/com/github/kr328/clash/core/concord/SubscriptionHttp.kt) compiles in KMP common code. Android owns file writes and URI access. |
 | Age | Retire key generation, key entry and decryption. Preserve existing Room columns and encrypted data. Users need an unencrypted copy to resume using a profile. |
 | System proxy | Use a separate loopback HTTP listener. Android cannot send the proposed host credentials. Other local apps can reach this listener, so its empty user list must never apply to the ordinary mixed port. |
@@ -44,7 +44,7 @@ Review [#492](https://github.com/Goooler/Tabby/pull/492) and the [Gradle artifac
   Prefix the upstream tag with `android-`, cache build inputs and skip complete
   releases. The release notes identify the upstream revision. The fork's tag
   identifies the packaging workflow. The [catalog](../gradle/libs.versions.toml)
-  selects `android-v0.1.0+3` for both ABI archives, `concord.h` and `api.json`.
+  selects `android-v0.1.1+3` for both ABI archives, `concord.h` and `api.json`.
   Pin the [interface hashes](../core/concord/SHA256SUMS) and verify the two
   shared libraries in each archive against its `dist.json`.
 - [x] Build the JNI bridge for API 28 and newer with NDK 30. Check ELF and
@@ -85,8 +85,10 @@ Review [#494](https://github.com/Goooler/Tabby/pull/494) and the [Ktor retest](#
 - [x] Inspect the profile and merge persistent then session overrides. Preserve
   DNS, listeners and providers, isolate caches per profile and apply Android
   defaults. [Profiles.kt](../core/src/main/kotlin/com/github/kr328/clash/core/concord/Profiles.kt)
-  builds and validates the result before `config.apply`. Pass host settings
-  and saved selections with the overlay. Use `config.patch` for mode changes.
+  writes a recipe with the snapshot path and Android patch. Pass the same
+  file to `config.validate` and `config.apply` so large rule sets stay out of
+  JSON-RPC responses. Set host options and saved selections under `source.whole`.
+  Use `config.patch` for mode changes.
   Keep `clash/override.json` and clear session overrides on exit.
 - [x] Map group snapshots, watches, selection and delay tests in
   [Proxies.kt](../core/src/main/kotlin/com/github/kr328/clash/core/concord/Proxies.kt).
@@ -293,13 +295,12 @@ separate from physical device tests.
 
 ## Upstream follow-up
 
-**Checked 2026-12-19.** Tabby pins the latest [Android release](https://github.com/Goooler/concord/releases/tag/android-v0.1.0%2B3),
-`android-v0.1.0+3`. It packages [upstream v0.1.0+3](https://github.com/concord-net/concord/releases/tag/v0.1.0%2B3)
-at `62ba5f98`. The fork tag points to packaging commit `2992847a`. Compare
-fixes against the **upstream source revision** in the release notes.
-The [reviewed main branch](https://github.com/concord-net/concord/compare/62ba5f98e7de41dc517dc0166fa4b15f241a26c4...3eb1c48768551095ed85057169bfd1ab760c0261)
-was 58 commits ahead. [FlClash](https://github.com/concord-net/FlClash/commit/75e06dad8d33cb9967868e1c9e45e313b7fc7b99)
-already used `08d5aa52` from that range.
+**Checked 2026-12-21.** Tabby pins [android-v0.1.1+3](https://github.com/Goooler/concord/releases/tag/android-v0.1.1%2B3).
+It packages [upstream v0.1.1+3](https://github.com/concord-net/concord/releases/tag/v0.1.1%2B3)
+at `fcd534e1`. The fork tag points to packaging commit `6560bff5`.
+The C header is unchanged. The new RPC schema removes `profile.build`,
+`profile.outbounds` and `config.read`. Only `profile.build` was used by Tabby.
+Both profile activation and shutdown now use the new `config.apply` source format.
 
 ### Waiting for an upstream fix
 
@@ -322,12 +323,10 @@ The [Motorola and Lenovo service destruction delay](#two-distinct-stop-delays)
 and the [three VMess timeouts on both builds](#existing-subscription-and-live-exits)
 remain separate investigations.
 
-### Merged upstream and awaiting release
+### Upstream changes included in the Android release
 
-Each commit below is an ancestor of `3eb1c487` and absent from `62ba5f98`.
-Track the first shipping Android tag and the Tabby retest separately for
-each row. The [host fixes](#runtime-review) are present in the local
-test build and address different failure paths.
+The [changes since the previous pin](https://github.com/concord-net/concord/compare/62ba5f98e7de41dc517dc0166fa4b15f241a26c4...fcd534e14290150415c52bff02509ad330499105)
+include the following fixes. Track the Tabby retests separately for each row.
 
 | Area | Upstream change | Check on the first Android build containing it |
 | --- | --- | --- |
@@ -591,7 +590,7 @@ actions and check the VPN network ID, mixed port and actual exit after each burs
 - Phase 5.3 injected an `engine.state` TUN failure in the JNI test. The native
   listener closed, the Android socket pair stayed open and the same profile
   could start the listener again. This tests Tabby's response to a fault.
-  Repeat with an actual fatal read after upgrading past upstream `fcc50791`.
+  Repeat with an actual fatal read on `android-v0.1.1+3` or later.
 - On the API 37 emulator, first verify the separate probe can reach the private
   canary with the VPN off. Grant the probe local network access for this check.
   All six requests timed out during invalid startup. Repair restored B and a

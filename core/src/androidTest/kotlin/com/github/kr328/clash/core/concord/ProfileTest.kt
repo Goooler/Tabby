@@ -288,7 +288,7 @@ class ProfileTest {
             if (reject && request.text("method") == "config.apply") {
               reject = false
               // Simulate an input failure after config.validate, at the native commit boundary.
-              val path = checkNotNull(request.obj("params").obj("profile").text("path"))
+              val path = checkNotNull(request.obj("params").obj("source").obj("whole").text("path"))
               File(path).writeText("rules: ['NOT-A-RULE,x,DIRECT']")
             }
             return native.send(message)

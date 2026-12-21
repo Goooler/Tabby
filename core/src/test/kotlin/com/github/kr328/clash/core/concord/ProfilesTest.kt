@@ -74,6 +74,35 @@ class ProfilesTest {
   }
 
   @Test
+  fun recipeRemovesHostSettingsAndReplacesFilteredSections() {
+    val source = folder.newFile("source.yaml")
+    val base =
+      Json.parseToJsonElement(
+          """
+        {
+          "external-controller": "0.0.0.0:8080", "secret": "subscription",
+          "tun": {"enable": true, "stack": "gvisor"},
+          "mixed-port": 7890, "proxies": null, "rule": null
+        }
+        """,
+        )
+        .jsonObject
+    val overlay = androidOverlay(folder.root, base, defaults, defaults)
+    val recipe = overlay.recipe(source, base).obj("compose")
+    assertThat(recipe.obj("source").text("path")).isEqualTo(source.absolutePath)
+    val edits = recipe.array("patch").map { it.jsonObject }.associateBy { it.text("path") }
+    assertThat(edits.getValue("/external-controller").text("op")).isEqualTo("delete")
+    assertThat(edits.getValue("/secret").text("op")).isEqualTo("delete")
+    val tun = edits.getValue("/tun")
+    assertThat(tun.text("op")).isEqualTo("replace")
+    assertThat(tun.obj("value")).doesNotContainKey("stack")
+    assertThat(tun.obj("value").flag("enable")).isFalse()
+    assertThat(edits).doesNotContainKey("/mixed-port")
+    assertThat(edits).doesNotContainKey("/proxies")
+    assertThat(edits).doesNotContainKey("/rule")
+  }
+
+  @Test
   fun systemProxyIsLocalAndDoesNotChangeOtherListeners() {
     val profile =
       Json.parseToJsonElement(

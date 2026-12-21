@@ -351,7 +351,7 @@ class ConcordSmokeTest {
       val file = dir.resolve("config.yaml")
       // Two full 25-warning Binder replies and a partial final reply.
       val nodes = List(53) { "Unsupported-$it" }
-      val unsupported = nodes.joinToString("") { "  - {name: $it, type: easytier}\n" }
+      val unsupported = nodes.joinToString("") { "  - {name: $it, type: tabby-unknown}\n" }
       file.writeText(
         TEST_PROFILE.replace("proxies:\n", "proxies:\n$unsupported") +
           "external-ui: ignored\nexternal-controller-tls: 127.0.0.1:8888\ngeodata-mode: true\n",

@@ -119,7 +119,7 @@ and adapt the bindings before updating the affected hashes in `core/concord/SHA2
 To obtain the new hashes, substitute the proposed tag in this command.
 
 ```bash
-gh release view android-v0.1.0+3 -R Goooler/concord --json assets \
+gh release view android-v0.1.1+3 -R Goooler/concord --json assets \
   --jq '.assets[] | select(.name == "concord.h" or .name == "api.json")
         | (.digest | ltrimstr("sha256:")) + "  " + .name'
 ```
@@ -148,9 +148,14 @@ fails, keep the descriptor and the profile and override receivers alive. Report
 the blocked state separately from service liveness so users can recover or stop.
 Only a successful commit starts the reader. Proxy-only startup errors stop the service.
 
-Tabby builds and validates the merged profile before switching. The embedded core can
-install a DIRECT fallback on a rejected apply, so Tabby stops listeners and the TUN reader
-before committing. It holds the Android VPN descriptor across reloads. On shutdown Tabby
+Tabby snapshots the subscription and writes a temporary Concord recipe.
+`config.validate` and `config.apply` read the same recipe via file paths.
+The Android overlay must explicitly delete unsupported and host-owned settings
+because a recipe retains unmodified source keys. Validation runs before switching.
+
+The embedded core can install a DIRECT fallback on a rejected apply, so Tabby
+stops listeners and the TUN reader before committing. It holds the Android VPN
+descriptor across reloads. On shutdown Tabby
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
 controller. Keep the native `proxy.watch` subscription until cleanup finishes, even
 when Android cancels the service. Removing the last route subscriber during
@@ -206,9 +211,10 @@ rapid restarts, revocation and late cleanup.
 
 Each successful VPN profile commit owns an `engine.state` subscription. A reported
 TUN fault retires the reader and listeners while the Android descriptor stays
-open for recovery. The pinned release predates upstream commit `fcc50791`, so it
-can miss read failures after startup. The device test injects the fault event
-and uses native listeners and a socket pair to verify cleanup and recovery.
+open for recovery. The pinned release includes upstream commit `fcc50791`,
+which retries temporary reads and reports a stopped stack. The device test
+injects the fault event and uses native listeners and a socket pair to verify
+cleanup and recovery. It does not trigger a real TUN read failure.
 
 Dynamic notifications reuse the runtime's `traffic.watch` samples. Pause the
 notification collector while the screen is off and continue to publish profile
