@@ -103,8 +103,10 @@ Review [#494](https://github.com/Goooler/Tabby/pull/494) and the [Ktor retest](#
 [ConcordRuntime](../core/src/main/kotlin/com/github/kr328/clash/core/concord/ConcordRuntime.kt)
 serializes profile changes. Validation failures during reload preserve the last
 working routes. Pause listeners and the TUN reader before applying a new
-profile because a rejected apply can install a DIRECT fallback. Check
-`fellBack` and await provider publication before resuming traffic.
+profile. A rejected apply can install a fallback that closes existing client
+connections and refuses new ones. Intercepted DNS and core-initiated traffic
+remain possible. Check `fellBack` and await provider publication before
+resuming traffic.
 
 On first-load failure, retain the VPN and allow repair or explicit stop.
 Proxy-only mode stops on initial failure. On shutdown, stop the TUN reader
@@ -243,7 +245,9 @@ devices remains unknown.
    checks [system memory](https://developer.android.com/reference/android/app/ActivityManager#getMemoryInfo%28android.app.ActivityManager.MemoryInfo%29)
    once per coalesced background trim on those releases. Low memory raises
    pressure from 1 to 2. There is no timer. Only a critical signal requests
-   `core.releaseMemory` during forwarding because it resets outbound sessions.
+   `core.releaseMemory` during forwarding. Since [`8710a33a`](https://github.com/concord-net/concord/commit/8710a33a08b624f0305d8b0de62e0c90a8ecff04),
+   manual release keeps active outbound sessions open. The core's memory
+   watchdog can still close them when enforcing a limit.
    Level 3 was tested synthetically. [Android's reference](https://developer.android.com/reference/android/content/ComponentCallbacks2#TRIM_MEMORY_RUNNING_CRITICAL)
    describes per-app LOW and CRITICAL signals from API 38.
 6. **Empty package names** · `e55e042e`. The [Android ABI](https://github.com/concord-net/concord/blob/62ba5f98e7de41dc517dc0166fa4b15f241a26c4/bins/android/src/abi.rs#L71-L86)
@@ -476,6 +480,15 @@ kept the VPN and system proxy endpoint and reloaded the valid file. The socket
 error means the transition was not lossless. Counts depend on response latency.
 A malformed file tests validation failure. The JNI test
 `rejectedCommitStopsForwardingUntilRecovery` separately injects failure at commit.
+
+**Android v0.1.1+3.** On API 33 ARM64 the [native fallback test](../core/src/androidTest/kotlin/com/github/kr328/clash/core/concord/ProfileTest.kt)
+bypassed Tabby's validation and pause to trigger a rejected apply during a TCP
+transfer. The existing stream closed. After reopening the mixed port in direct
+mode, a SOCKS5 attempt did not reach the loopback origin. Applying a valid
+profile restored forwarding. A separate test exchanged bytes in both directions
+on the same loopback VMess connection before and after `core.releaseMemory`.
+These checks cover client TCP and manual release. They do not exercise UDP
+or a watchdog-enforced memory limit.
 
 **Original startup failure.** Both tested revisions terminated on invalid YAML before a
 working tunnel existed. The direct responses came over the underlying Android

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 // API 34–37 omits the running trim levels and onLowMemory. Check once per coalesced
-// background trim. Device-wide low memory alone must not reset active outbound sessions.
+// background trim to distinguish backgrounding from system-wide pressure.
 private fun systemLowMemory(): Boolean {
   if (Build.VERSION.SDK_INT !in 34..37) return false
   return try {
@@ -29,8 +29,8 @@ private fun systemLowMemory(): Boolean {
   }
 }
 
-// Concord holds host pressure for 60 seconds. Never lower a pending signal or
-// reset outbound sessions just because the last activity became hidden.
+// Concord holds host pressure for 60 seconds. Never lower a pending signal
+// or request an explicit purge just because the last activity became hidden.
 internal class MemoryPressure(private val isLowMemory: () -> Boolean = ::systemLowMemory) {
   private val pending = MutableStateFlow(0)
 
@@ -71,6 +71,7 @@ internal class MemoryPressure(private val isLowMemory: () -> Boolean = ::systemL
 
 internal suspend fun ConcordClient.reportPressure(level: Int) {
   call("core.setPressure", buildJsonObject { put("level", level) })
+  // Manual release trims pools and free heap while preserving active outbound sessions.
   if (level == 3) call("core.releaseMemory")
   Logger.d("Concord memory pressure level=$level")
 }

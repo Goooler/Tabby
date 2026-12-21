@@ -122,8 +122,8 @@ internal class ConcordRuntime(
         selections,
         systemProxy = vpn?.systemProxy,
       ) { params, overlay ->
-        // A rejected embedded apply can install DIRECT before its error is delivered.
-        // Never let a live listener or inherited TUN observe that intermediate state.
+        // The fallback refuses client traffic, but a successful apply may still be
+        // waiting for providers. Resume listeners and the TUN only after publication.
         tunMonitor?.cancel()
         activeProfile = null
         try {

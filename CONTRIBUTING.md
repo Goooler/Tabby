@@ -153,11 +153,13 @@ Tabby snapshots the subscription and writes a temporary Concord recipe.
 The Android overlay must explicitly delete unsupported and host-owned settings
 because a recipe retains unmodified source keys. Validation runs before switching.
 
-The embedded core can install a DIRECT fallback on a rejected apply, so Tabby
-stops listeners and the TUN reader before committing. It holds the Android VPN
-descriptor across reloads. On shutdown Tabby
-closes connections and applies an idle REJECT profile to retire DNS, providers and the
-controller. Cancel watches when their collectors exit. The pinned core fixes
+If the core rejects an apply and installs its fallback, it closes existing
+client connections and refuses new ones. Intercepted DNS and the core's own
+downloads and probes can still run. Tabby stops listeners and the TUN reader
+before committing and holds the Android VPN descriptor across reloads.
+On shutdown Tabby closes connections and applies an idle REJECT profile to
+retire DNS, providers and the controller. Cancel watches when their collectors
+exit. The pinned core fixes
 the [route subscription deadlock](https://github.com/concord-net/concord/issues/35).
 
 External proxy and rule providers can publish asynchronously after `config.apply`.
@@ -219,7 +221,8 @@ Dynamic notifications reuse the runtime's `traffic.watch` samples. Pause the
 notification collector while the screen is off and continue to publish profile
 changes. Keep memory pressure handling scoped to the current runtime. UI hiding
 does not signal pressure. Only critical pressure calls `core.releaseMemory`
-during normal operation because it resets outbound sessions in this release.
+during forwarding. Manual release trims buffer pools and returns free heap
+memory while keeping active outbound sessions open.
 
 ### Bridge and runtime tests
 
