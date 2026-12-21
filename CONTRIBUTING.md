@@ -151,7 +151,10 @@ fails, keep the descriptor and the profile and override receivers alive. Report
 the blocked state separately from service liveness so users can recover or stop.
 Only a successful commit starts the reader. Proxy-only startup errors stop the service.
 
-Tabby snapshots the subscription and writes a temporary Concord recipe.
+Tabby stores the subscription snapshot and temporary Concord recipe in
+`profile-snapshots/` under the Concord home. Each preparation deletes its own
+pair on exit. Only the background process clears abandoned pairs at startup,
+before concurrent subscription validation and profile loading can begin.
 `config.validate` and `config.apply` read the same recipe via file paths.
 The Android overlay must explicitly delete unsupported and host-owned settings
 because a recipe retains unmodified source keys. Validation runs before switching.

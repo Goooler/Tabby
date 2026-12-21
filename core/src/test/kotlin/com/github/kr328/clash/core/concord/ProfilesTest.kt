@@ -30,6 +30,32 @@ class ProfilesTest {
   private val defaults = ConfigurationOverride()
 
   @Test
+  fun startupCleanupOnlyRemovesGeneratedSnapshots() {
+    val home = folder.root
+    val snapshots = folder.newFolder("profile-snapshots")
+    val imported = folder.newFolder("imported")
+    val keep =
+      listOf(
+        folder.newFile("config.yaml"),
+        folder.newFile("profile-work.yaml"),
+        folder.newFile("profile-123.txt"),
+        folder.newFolder("profile-456.json"),
+        imported.resolve("profile-123.yaml").apply { writeText("user profile") },
+      )
+    val stale =
+      listOf(home, snapshots).flatMap { directory ->
+        listOf("profile-123.yaml", "profile-123.json").map {
+          directory.resolve(it).apply { writeText("temporary") }
+        }
+      }
+
+    clearStaleProfileSnapshots(home)
+
+    for (file in stale) assertThat(file.exists(), file.name).isFalse()
+    for (file in keep) assertThat(file.exists(), file.name).isTrue()
+  }
+
+  @Test
   fun systemDnsFollowsTheProfileAndExplicitOverrideWithoutDuplicates() {
     fun servers(enabled: Boolean, append: Boolean? = null, system: Boolean = false): List<String> {
       val base = buildJsonObject {

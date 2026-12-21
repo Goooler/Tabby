@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -53,6 +54,43 @@ class ProfileTest {
   private val socketTimeoutMillis = 5.seconds.inWholeMilliseconds.toInt()
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
   private val dir = context.filesDir.resolve("imported/test").apply { mkdirs() }
+
+  @Test
+  fun overlappingProfilePreparationsCleanUpOnlyTheirOwnFiles() = runBlocking {
+    withTimeout(15.seconds) {
+      dir.resolve("config.yaml").writeText(TEST_PROFILE)
+      val blank = ConfigurationOverride()
+      val snapshots = context.filesDir.resolve("profile-snapshots")
+      fun inputs(params: JsonObject): List<File> {
+        val recipe = File(checkNotNull(params.obj("source").obj("whole").text("path")))
+        val source =
+          Json.parseToJsonElement(recipe.readText()).jsonObject.obj("compose").obj("source")
+        return listOf(recipe, File(checkNotNull(source.text("path"))))
+      }
+      ConcordClient().use { client ->
+        client.init(context)
+        var outer = emptyList<File>()
+        client.prepareProfile(dir, blank, blank, emptyMap()) { params, _ ->
+          outer = inputs(params)
+          assertThat(outer.all { it.parentFile == snapshots && it.isFile }).isTrue()
+          ConcordClient().use { second ->
+            second.init(context)
+            var inner = emptyList<File>()
+            val failure = runCatching {
+              second.prepareProfile(dir, blank, blank, emptyMap()) { nested, _ ->
+                inner = inputs(nested)
+                error("interrupted apply")
+              }
+            }
+            assertThat(failure.exceptionOrNull()?.message).isEqualTo("interrupted apply")
+            assertThat(inner.none { it.exists() }).isTrue()
+          }
+          assertThat(outer.all { it.isFile }).isTrue()
+        }
+        assertThat(outer.none { it.exists() }).isTrue()
+      }
+    }
+  }
 
   @Test
   fun clearingAndroidDnsDoesNotQueryThePreviousOrDefaultServer() = runBlocking {

@@ -2,6 +2,7 @@ package com.github.kr328.clash.core.concord
 
 import android.content.Context
 import android.os.Build
+import co.touchlab.kermit.Logger
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.core.model.Provider
 import java.io.File
@@ -317,6 +318,22 @@ internal fun Overlay.recipe(source: File, base: JsonObject) = buildJsonObject {
   }
 }
 
+private const val SNAPSHOT_DIR = "profile-snapshots"
+
+// Only the background process prepares profiles. Run once at its startup, before any clients
+// can be validating a subscription or loading the active profile concurrently.
+fun clearStaleProfileSnapshots(home: File) {
+  val snapshot = Regex("""profile-[0-9]+\.(yaml|json)""")
+  // Older builds wrote the same temporary files directly under the Concord home.
+  for (directory in listOf(home, home.resolve(SNAPSHOT_DIR))) {
+    directory.listFiles()?.forEach { file ->
+      if (snapshot.matches(file.name) && file.isFile && !file.delete()) {
+        Logger.w("Could not remove a stale Concord profile snapshot")
+      }
+    }
+  }
+}
+
 internal suspend fun ConcordClient.prepareProfile(
   dir: File,
   persistent: ConfigurationOverride,
@@ -327,7 +344,8 @@ internal suspend fun ConcordClient.prepareProfile(
   apply: suspend (JsonObject, Overlay) -> Unit = { _, _ -> },
 ) {
   // Validate and apply a single immutable input even if the subscription changes concurrently.
-  val source = File.createTempFile("profile-", ".yaml", home)
+  val snapshots = home.resolve(SNAPSHOT_DIR).apply { mkdirs() }
+  val source = File.createTempFile("profile-", ".yaml", snapshots)
   val recipe = source.resolveSibling("${source.nameWithoutExtension}.json")
   try {
     dir.resolve("config.yaml").copyTo(source, overwrite = true)
