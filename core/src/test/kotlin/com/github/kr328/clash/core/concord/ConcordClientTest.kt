@@ -11,7 +11,6 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isTrue
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -136,13 +135,12 @@ class ConcordClientTest {
   }
 
   @Test
-  fun deferOnlyTheFinalWatchCancellationUntilShutdownCompletes() = runBlocking {
+  fun cancelPendingAndActiveWatchesByOriginalRequestId() = runBlocking {
     withTimeout(5.seconds) {
       for (pending in listOf(true, false)) {
         val wire = Transport()
         ConcordClient(wire).use { client ->
-          val lifetime = Job()
-          val updates = async { client.watch("proxy.watch", cancelAfter = lifetime).collect {} }
+          val updates = async { client.watch("proxy.watch").collect {} }
           val first = wire.next("proxy.watch").getValue("id")
           wire.receive(""""id":$first,"result":{"sub":21,"snapshot":{}}""")
           wire.next("$/credit")
@@ -154,11 +152,6 @@ class ConcordClientTest {
             wire.next("$/credit")
           }
           updates.cancelAndJoin()
-          val stop = async { client.call("engine.stop") }
-          val id = wire.next("engine.stop").getValue("id")
-          wire.receive(""""id":$id,"result":{}""")
-          stop.await()
-          lifetime.complete()
           assertThat(wire.next("$/cancel").getValue("params").jsonObject["id"]).isEqualTo(last)
         }
       }

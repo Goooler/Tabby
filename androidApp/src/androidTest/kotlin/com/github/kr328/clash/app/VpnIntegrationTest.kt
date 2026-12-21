@@ -153,6 +153,13 @@ class VpnIntegrationTest {
       command("STOP_CORE")
       withTimeout(15.seconds) { broadcasts.coreRunningFlow.first { !it } }
       expectExit("DIRECT")
+      config.writeText(valid)
+      command("START_CORE")
+      withTimeout(15.seconds) { broadcasts.profileLoadedFlow.first { it } }
+      expectExit("PROXY")
+      command("STOP_CORE")
+      withTimeout(15.seconds) { broadcasts.coreRunningFlow.first { !it } }
+      expectExit("DIRECT")
     } finally {
       if (broadcasts.coreRunning) command("STOP_CORE")
       store.activeProfile = null

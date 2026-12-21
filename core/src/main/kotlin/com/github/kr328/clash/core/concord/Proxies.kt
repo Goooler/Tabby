@@ -8,7 +8,6 @@ import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.core.model.TunnelState
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,8 +39,8 @@ internal class Proxies(private val client: ConcordClient) {
     snapshot = Snapshot(client.call("proxy.groups").jsonObject, snapshot.delays)
   }
 
-  suspend fun watch(lifetime: Job) {
-    client.watch("proxy.watch", cancelAfter = lifetime).collect {
+  suspend fun watch() {
+    client.watch("proxy.watch").collect {
       // Re-read on deltas so removals, ordering and nested group changes are applied together.
       refresh()
     }

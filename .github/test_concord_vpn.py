@@ -77,7 +77,8 @@ def main():
             APP + ".test/androidx.test.runner.AndroidJUnitRunner",
         )
         print(result)
-        if "OK (1 test)" not in result or server.routes != [b"DIRECT"] + [b"PROXY"] * 5 + [b"DIRECT"]:
+        expected = [b"DIRECT"] + [b"PROXY"] * 5 + [b"DIRECT", b"PROXY", b"DIRECT"]
+        if "OK (1 test)" not in result or server.routes != expected:
             print("Observed routes:", server.routes)
             raise SystemExit("VPN integration test failed")
 

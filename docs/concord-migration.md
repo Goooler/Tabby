@@ -110,7 +110,7 @@ On first-load failure, retain the VPN and allow repair or explicit stop.
 Proxy-only mode stops on initial failure. On shutdown, stop the TUN reader
 and engine, then close connections. Apply an idle REJECT profile to retire
 DNS, controllers and provider workers. Clear runtime network state and
-release memory. Keep the last proxy subscription until cleanup ends.
+release memory. Cancel each watch when its collector exits.
 
 ## Phase 3 — Compatibility and UI
 
@@ -164,10 +164,8 @@ changes in [#497](https://github.com/Goooler/Tabby/pull/497). The results below 
 
 - **Concord cleanup.** `04449ced` reproduced an [Android 11 timeout](#android-11-shutdown-timeout)
   by cancelling the last `proxy.watch` or `route.watch` subscription before
-  `engine.stop`. `208c0867` stops consuming events immediately and defers the
-  final cancellation through cleanup. The [new order](#tabby-shutdown-order)
-  passed 100,000 isolated cycles and ten consecutive JNI runs. Track the
-  underlying lock order in [Concord #35](https://github.com/concord-net/concord/issues/35).
+  `engine.stop`. The [upstream fix](#route-subscription-deadlock) shipped in
+  `android-v0.1.1+3`. Tabby no longer defers cancellation through cleanup.
 - **Android service destruction.** [Tabby #398](https://github.com/Goooler/Tabby/pull/398)
   and `7cb56214` concern a roughly 6.6-second delay after `stopSelf()` on
   affected hardware. Keep UI and tile state tied to cleanup completion. A
@@ -302,22 +300,16 @@ The C header is unchanged. The new RPC schema removes `profile.build`,
 `profile.outbounds` and `config.read`. Only `profile.build` was used by Tabby.
 Both profile activation and shutdown now use the new `config.apply` source format.
 
-### Waiting for an upstream fix
+### Route subscription deadlock
 
-**[Concord #35](https://github.com/concord-net/concord/issues/35) is open.**
-Cancelling the last `proxy.watch` or `route.watch` before `engine.stop` can
-stall the core and prevent even a fresh session from answering. Tabby
-`208c0867` [defers the last cancellation](#tabby-shutdown-order). Keep this
-workaround until a released fix passes the original reproducers.
-
-- [ ] **Before 2026-12-26**, follow up on the [needs-info notice](https://github.com/concord-net/concord/issues/35#issuecomment-7862204102).
-  The label was applied on December 19. The [upstream bug form](https://github.com/concord-net/concord/blob/3eb1c48768551095ed85057169bfd1ab760c0261/.github/ISSUE_TEMPLATE/1-bug.yml)
-  requires a reference comparison. Complete the report and verify label
-  removal. Automatic closure after seven days would leave the defect unresolved.
-- [ ] Record the upstream fix and first Android release containing it. Run
-  [both original cancel-before-stop cases](#android-11-shutdown-timeout)
-  in fresh processes without the workaround. Verify `engine.stop` completes,
-  a second session answers `core.hello`, and VPN stop and restart still work.
+- [x] [Concord #35](https://github.com/concord-net/concord/issues/35) includes a
+  standalone IPC reproducer. The `needs-info` label was removed on December 19.
+  The issue was still open on December 21.
+- [x] [`0c99d4d4`](https://github.com/concord-net/concord/commit/0c99d4d4eb9e71e4bee4649f52e02adb077bb42d)
+  moved subscription changes off the route state lock and deferred wakeups
+  until after unlocking. The first fork release with the fix is `android-v0.1.1+3`.
+  [Both original reproducers and a VPN restart](#tabby-shutdown-order)
+  passed without the workaround.
 
 The [Motorola and Lenovo service destruction delay](#two-distinct-stop-delays)
 and the [three VMess timeouts on both builds](#existing-subscription-and-live-exits)
@@ -693,10 +685,9 @@ Tabby sends the stopped broadcast. The [upstream report](https://github.com/conc
 includes a standalone IPC reproducer. The official macOS ARM64 binary also
 stalled at indices 49 and 4829 with two Tokio workers.
 
-Tabby stops collecting events immediately and defers the final `proxy.watch`
-cancellation until the runtime finishes cleanup, including on parent cancellation.
-This also covers a pending snapshot. Resubscription still retires the stale
-stream immediately. A lost transport can terminate a subscription independently.
+On `android-v0.1.0+3`, Tabby `208c0867` deferred the final `proxy.watch`
+cancellation through cleanup, including on parent cancellation and while
+a snapshot was pending. Resubscription retired the stale stream immediately.
 
 On the same API 30 emulator, the deferred cancellation passed 100,000 cycles
 using `client.watch("proxy.watch", cancelAfter = coroutineContext.job).first()`
@@ -706,6 +697,14 @@ the order of `engine.stop`, `core.releaseMemory` and proxy cancellation on norma
 return and service cancellation, plus recovery after a disconnect. Release VPN
 checks passed rapid restarts, takeover by another VPN and reauthorization.
 Exit B, IPv6 and DNS returned after recovery, and the mixed listener closed on stop.
+
+On December 21, the original cancel-before-stop loops ran against
+`android-v0.1.1+3` on API 33 ARM64 in separate fresh processes. Each of
+`proxy.watch` and `route.watch` completed 100,000 cycles with a two-second
+timeout per cycle. A second session answered `core.hello` after each loop.
+The permanent JNI check runs 256 cycles per method. The VPN fixture now
+also checks that explicit stop, restart and stop route through DIRECT,
+the SOCKS5 proxy and DIRECT again. The original API 30 guest was not retested.
 
 Track [#398](https://github.com/Goooler/Tabby/pull/398) separately. On the
 Motorola XT2603-1 the original delay followed `stopSelf()`. Record stop request,

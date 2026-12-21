@@ -157,9 +157,8 @@ The embedded core can install a DIRECT fallback on a rejected apply, so Tabby
 stops listeners and the TUN reader before committing. It holds the Android VPN
 descriptor across reloads. On shutdown Tabby
 closes connections and applies an idle REJECT profile to retire DNS, providers and the
-controller. Keep the native `proxy.watch` subscription until cleanup finishes, even
-when Android cancels the service. Removing the last route subscriber during
-`engine.stop` can [deadlock Concord](https://github.com/concord-net/concord/issues/35).
+controller. Cancel watches when their collectors exit. The pinned core fixes
+the [route subscription deadlock](https://github.com/concord-net/concord/issues/35).
 
 External proxy and rule providers can publish asynchronously after `config.apply`.
 Subscribe to `events.watch` before applying and check `provider.list` on snapshots
@@ -250,7 +249,7 @@ VPN consent and removes both packages on exit.
 It probes from the shell UID. A loopback fixture distinguishes direct requests
 from requests routed through the SOCKS5 proxy and never forwards to the Internet.
 The test covers blocked startup, repair, background process death, invalid live
-reload and stop. It terminates only the target app's worker and requires a new
+reload, stop and restart. It terminates only the target app's worker and requires a new
 worker PID, a new Android VPN network and the same SOCKS5 exit without a start
 command.
 

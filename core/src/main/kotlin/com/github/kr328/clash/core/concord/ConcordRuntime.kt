@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,16 +62,13 @@ internal class ConcordRuntime(
   private lateinit var scope: CoroutineScope
 
   suspend fun run(block: suspend () -> Unit) = coroutineScope {
-    // Concord can deadlock if the last route subscriber leaves during engine.stop.
-    // Keep the native subscription through shutdown even when the service is cancelled.
-    val lifetime = coroutineContext.job
     try {
       client.whileConnected {
         coroutineScope {
           scope = this
           client.call("traffic.reset")
           launch { memory.collect(client::reportPressure) }
-          launch { proxies.watch(lifetime) }
+          launch { proxies.watch() }
           launch {
             client.watch("traffic.watch").collect { update ->
               val data =
