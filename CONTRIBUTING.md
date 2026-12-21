@@ -107,8 +107,8 @@ ABI list for releases. The packaging check independently requires both
 `arm64-v8a` and `x86_64`.
 
 [Renovate](.github/renovate.json5) tracks stable `android-v` releases and updates only `concord` in
-`gradle/libs.versions.toml`. Each update opens a draft PR with automatic merging
-disabled. For a manual upgrade, change the same catalog entry.
+`gradle/libs.versions.toml`. Each update opens a PR with automatic merging disabled.
+For a manual upgrade, change the same catalog entry.
 
 For every Concord update, check the JNI bridge against the pinned C header
 (`concord.h`) and the JSON-RPC client against the pinned schema (`api.json`).

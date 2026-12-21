@@ -184,7 +184,7 @@ changes in [#497](https://github.com/Goooler/Tabby/pull/497). The results below 
 | 6.4 Profile matrix | Seven protocols, four group strategies, HTTP and inline providers, YAML and MRS, Fake-IP and quarantine warnings. | [One existing subscription](#existing-subscription-and-live-exits) preserved 164 nodes, 11 selectors and 1,030 rules. AnyTLS and VLESS exits matched. The same three VMess nodes timed out on both builds. |
 | 6.5 Sustained operation | [All 200 earlier stops](#earlier-start-and-stop-cycles) released the TUN descriptors. The [Phase 6 Release](#phase-6-release-endurance-test) ran for one hour on both page sizes in parallel. | All 31 transfer and routing rounds passed on API 36. API 37 completed 721 exchanges on one TCP connection. Both guests released all TUN descriptors on stop. |
 | 6.6 VPN regression | `e11ff1a7`, `9e3c524c` and `ff6ed2bc` cover blocked startup, repair, worker death, a fresh VPN network, invalid reload and teardown. | The [VPN integration test](../.github/scripts/test_concord_vpn.py) passed locally on both ARM64 guests and in [API 35 x86_64 CI](https://github.com/Goooler/Tabby/actions/runs/50472559023/job/155739666919) on `ed6f93f0`. |
-| 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a draft PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. Verify the first live Renovate PR against the next fork release. |
+| 6.7 Core updates | [Renovate](../.github/renovate.json5) updates only the catalog version in a PR with automatic merging disabled. [Build](../.github/workflows/build.yml) checks the pinned interfaces and native libraries and runs the emulator tests. | Offline simulation covered an unchanged tag and `+3` to `+10`. Gradle accepted repackaged ZIPs and rejected modified libraries, headers and schemas. [#521](https://github.com/Goooler/Tabby/pull/521) changed only the catalog version and [CI](https://github.com/Goooler/Tabby/actions/runs/50706734509) rejected the changed `api.json`. |
 
 ### What automatic recovery protects
 
@@ -364,7 +364,7 @@ for completed checks. The remaining checks are listed below.
    run `git merge-base --is-ancestor <fix> <upstream-revision>` for each row.
    For backports with different hashes, inspect the patch and link it.
 2. Follow the [upgrade procedure](../CONTRIBUTING.md#concord-android-artifacts).
-   Confirm that the Renovate draft PR changes only the catalog version.
+   Confirm that the Renovate PR changes only the catalog version.
    Review any header or schema changes before updating the interface hashes.
    Check the Build results, including the VPN integration test.
 3. Record the source revision, Android tag, Tabby build and test evidence in
