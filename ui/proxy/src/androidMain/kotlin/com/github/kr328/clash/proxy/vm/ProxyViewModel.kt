@@ -318,7 +318,7 @@ internal class ProxyViewModel(private val uiStore: UiStore) : ViewModel() {
     )
   }
 
-  @JvmInline value class SelectedProxy(val name: String)
+  inline value class SelectedProxy(val name: String)
 
   sealed interface EventState {
     data object ReLaunch : EventState
