@@ -6,8 +6,10 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
-@OptIn(ExperimentalKotlinGradlePluginApi::class)
-parcelize { implicitlyAddParcelableSupertype.set(true) }
+parcelize {
+  @OptIn(ExperimentalKotlinGradlePluginApi::class)
+  implicitlyAddParcelableSupertype = true
+}
 
 kotlin {
   jvm()
