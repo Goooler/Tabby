@@ -1,18 +1,15 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+
 plugins {
   id("tabby.android.kmp")
   alias(libs.plugins.kotlin.parcelize)
   alias(libs.plugins.kotlin.serialization)
 }
 
-kotlin {
-  compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+parcelize { implicitlyAddParcelableSupertype.set(true) }
 
-  android {
-    compilerOptions.freeCompilerArgs.addAll(
-      "-P",
-      "plugin:org.jetbrains.kotlin.parcelize:additionalAnnotation=com.github.kr328.clash.core.model.Parcelize",
-    )
-  }
+kotlin {
   jvm()
 
   sourceSets {
