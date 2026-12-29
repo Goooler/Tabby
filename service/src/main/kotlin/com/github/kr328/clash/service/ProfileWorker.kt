@@ -1,5 +1,6 @@
 package com.github.kr328.clash.service
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Binder
@@ -28,16 +29,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Suppress("MissingPermission") // We don't care whether the permission is granted.
 class ProfileWorker : BaseService() {
   private val service: ProfileWorker
     get() = this
 
   private val jobs = mutableListOf<Job>()
+  private lateinit var notifications: NotificationManagerCompat
 
   override fun onCreate() {
     super.onCreate()
 
+    notifications = NotificationManagerCompat.from(this)
     createChannels()
 
     foreground()
@@ -100,29 +102,28 @@ class ProfileWorker : BaseService() {
   }
 
   private fun createChannels() {
-    NotificationManagerCompat.from(this)
-      .createNotificationChannelsCompat(
-        listOf(
-          NotificationChannelCompat.Builder(
-              SERVICE_CHANNEL,
-              NotificationManagerCompat.IMPORTANCE_LOW,
-            )
-            .setName(getString(R.string.profile_service_status))
-            .build(),
-          NotificationChannelCompat.Builder(
-              STATUS_CHANNEL,
-              NotificationManagerCompat.IMPORTANCE_LOW,
-            )
-            .setName(getString(R.string.profile_process_status))
-            .build(),
-          NotificationChannelCompat.Builder(
-              RESULT_CHANNEL,
-              NotificationManagerCompat.IMPORTANCE_DEFAULT,
-            )
-            .setName(getString(R.string.profile_process_result))
-            .build(),
-        ),
-      )
+    notifications.createNotificationChannelsCompat(
+      listOf(
+        NotificationChannelCompat.Builder(
+            SERVICE_CHANNEL,
+            NotificationManagerCompat.IMPORTANCE_LOW,
+          )
+          .setName(getString(R.string.profile_service_status))
+          .build(),
+        NotificationChannelCompat.Builder(
+            STATUS_CHANNEL,
+            NotificationManagerCompat.IMPORTANCE_LOW,
+          )
+          .setName(getString(R.string.profile_process_status))
+          .build(),
+        NotificationChannelCompat.Builder(
+            RESULT_CHANNEL,
+            NotificationManagerCompat.IMPORTANCE_DEFAULT,
+          )
+          .setName(getString(R.string.profile_process_result))
+          .build(),
+      ),
+    )
   }
 
   private fun foreground() {
@@ -139,10 +140,15 @@ class ProfileWorker : BaseService() {
     startForegroundCompat(R.id.nf_profile_worker, notification)
   }
 
-  private suspend inline fun processing(name: String, block: () -> Unit) {
+  private inline fun postNotification(build: (Int) -> Notification): Int? {
+    if (!notifications.areNotificationsEnabled()) return null
     val id = UndefinedIds.next()
+    notifications.notify(id, build(id))
+    return id
+  }
 
-    val notification =
+  private suspend inline fun processing(name: String, block: () -> Unit) {
+    val id = postNotification {
       NotificationCompat.Builder(this, STATUS_CHANNEL)
         .setContentTitle(getString(R.string.profile_updating))
         .setContentText(name)
@@ -152,12 +158,11 @@ class ProfileWorker : BaseService() {
         .setOnlyAlertOnce(true)
         .setGroup(STATUS_CHANNEL)
         .build()
-
-    NotificationManagerCompat.from(applicationContext).notify(id, notification)
+    }
     try {
       block()
     } finally {
-      withContext(NonCancellable) { NotificationManagerCompat.from(applicationContext).cancel(id) }
+      if (id != null) withContext(NonCancellable) { notifications.cancel(id) }
     }
   }
 
@@ -183,32 +188,25 @@ class ProfileWorker : BaseService() {
   }
 
   private fun completed(uuid: Uuid, name: String) {
-    val id = UndefinedIds.next()
-
-    val notification =
+    postNotification { id ->
       resultBuilder(id, uuid)
         .setContentTitle(getString(R.string.update_successfully))
         .setContentText(getString(R.string.format_update_complete, name))
         .build()
-
-    NotificationManagerCompat.from(this).notify(id, notification)
+    }
 
     sendProfileUpdateCompleted(uuid)
   }
 
   private fun failed(uuid: Uuid, name: String, reason: String) {
-    val id = UndefinedIds.next()
-
-    val content = getString(R.string.format_update_failure, name, reason)
-
-    val notification =
+    postNotification { id ->
+      val content = getString(R.string.format_update_failure, name, reason)
       resultBuilder(id, uuid)
         .setContentTitle(getString(R.string.update_failure))
         .setContentText(content)
         .setStyle(NotificationCompat.BigTextStyle().bigText(content))
         .build()
-
-    NotificationManagerCompat.from(this).notify(id, notification)
+    }
 
     sendProfileUpdateFailed(uuid, reason)
   }
