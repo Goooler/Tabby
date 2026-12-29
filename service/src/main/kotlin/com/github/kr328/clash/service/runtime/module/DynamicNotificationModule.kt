@@ -1,9 +1,13 @@
 package com.github.kr328.clash.service.runtime.module
 
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.core.content.getSystemService
+import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.core.ProxyCore
 import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.core.util.trafficDownload
@@ -11,16 +15,16 @@ import com.github.kr328.clash.core.util.trafficUpload
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.receiveAsFlow
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun notificationUpdates(
@@ -71,14 +75,25 @@ class DynamicNotificationModule(service: Service) : NotificationModule(service) 
   }
 
   override suspend fun run() {
-    val interactive =
-      receiveBroadcast(false, Channel.CONFLATED) {
+    val power = service.getSystemService<PowerManager>()
+    val interactive = callbackFlow {
+      val receiver =
+        object : BroadcastReceiver() {
+          override fun onReceive(context: Context, intent: Intent) {
+            trySend(Unit)
+          }
+        }
+      val filter =
+        IntentFilter().apply {
           addAction(Intent.ACTION_SCREEN_ON)
           addAction(Intent.ACTION_SCREEN_OFF)
         }
-        .receiveAsFlow()
-        .map { it.action == Intent.ACTION_SCREEN_ON }
-        .onStart { emit(service.getSystemService<PowerManager>()?.isInteractive ?: true) }
+      service.registerReceiverCompat(receiver, filter)
+      trySend(Unit)
+      awaitClose { service.unregisterReceiver(receiver) }
+    }
+      .conflate()
+      .map { power?.isInteractive ?: true }
 
     notificationUpdates(
         StatusProvider.profile,

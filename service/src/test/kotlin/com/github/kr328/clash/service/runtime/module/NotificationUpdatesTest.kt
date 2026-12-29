@@ -9,6 +9,7 @@ import com.github.kr328.clash.core.model.Traffic
 import com.github.kr328.clash.core.model.TrafficSnapshot
 import com.github.kr328.clash.service.StatusProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -93,6 +94,48 @@ class NotificationUpdatesTest {
     notificationsEnabled.value = true
     runCurrent()
     assertThat(posts).containsExactly(running to TrafficSnapshot(), blocked to null)
+  }
+
+  @Test
+  fun reEnablingNotificationsWhileAsleepWaitsForWakeBeforeCollectingTraffic() = runTest {
+    updates.launchIn(backgroundScope)
+    runCurrent()
+    notificationsEnabled.value = false
+    runCurrent()
+    assertThat(interactive.subscriptionCount.value).isEqualTo(0)
+    interactive.value = false
+    val latest = TrafficSnapshot(Traffic(7))
+    traffic.value = latest
+    notificationsEnabled.value = true
+    runCurrent()
+    assertThat(interactive.subscriptionCount.value).isEqualTo(1)
+    assertThat(traffic.subscriptionCount.value).isEqualTo(0)
+    traffic.value = TrafficSnapshot(Traffic(9))
+    runCurrent()
+    assertThat(posts).containsExactly(running to TrafficSnapshot(), running to latest)
+    interactive.value = true
+    runCurrent()
+    assertThat(traffic.subscriptionCount.value).isEqualTo(1)
+    assertThat(posts.last()).isEqualTo(running to traffic.value)
+  }
+
+  @Test
+  fun duplicatePermissionSignalsDoNotRestartNotificationUpdates() = runTest {
+    val enabled = MutableSharedFlow<Boolean>(replay = 1)
+    notificationUpdates(profiles, interactive, traffic, enabled)
+      .onEach { posts += it }
+      .launchIn(backgroundScope)
+    repeat(2) {
+      enabled.emit(true)
+      runCurrent()
+    }
+    assertThat(posts).containsExactly(running to TrafficSnapshot())
+    repeat(2) {
+      enabled.emit(false)
+      runCurrent()
+    }
+    assertThat(interactive.subscriptionCount.value).isEqualTo(0)
+    assertThat(traffic.subscriptionCount.value).isEqualTo(0)
   }
 
   @Test
