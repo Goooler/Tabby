@@ -28,6 +28,34 @@ class NotificationUpdatesTest {
     notificationUpdates(profiles, interactive, traffic, notificationsEnabled).onEach { posts += it }
 
   @Test
+  fun staticNotificationsObserveOnlyTheLatestProfileWhenEnabled() = runTest {
+    notificationsEnabled.value = false
+    val statuses = mutableListOf<StatusProvider.Profile>()
+    profiles
+      .whileNotificationsEnabled(notificationsEnabled)
+      .onEach { statuses += it }
+      .launchIn(backgroundScope)
+    runCurrent()
+    assertThat(profiles.subscriptionCount.value).isEqualTo(0)
+    val blocked = StatusProvider.Profile(blocked = true)
+    profiles.value = blocked
+    runCurrent()
+    assertThat(statuses).isEmpty()
+
+    notificationsEnabled.value = true
+    runCurrent()
+    assertThat(statuses).containsExactly(blocked)
+    notificationsEnabled.value = false
+    runCurrent()
+    profiles.value = running
+    runCurrent()
+    assertThat(statuses).containsExactly(blocked)
+    notificationsEnabled.value = true
+    runCurrent()
+    assertThat(statuses).containsExactly(blocked, running)
+  }
+
+  @Test
   fun disabledNotificationsSkipTrafficAndReplayLatestStateOnGrant() = runTest {
     notificationsEnabled.value = false
     updates.launchIn(backgroundScope)
